@@ -15,7 +15,7 @@ El servidor (API y web) corre en Docker: Docker Desktop en un PC con Windows o m
 | `ci-docker-test.sh`, `backup-lib.test.mjs` | Las pruebas de Docker: `bash infra/ci-docker-test.sh` levanta contenedores de prueba aparte (`finanzas-ci-*`, puerto 18787) y no toca el servidor de verdad. |
 
 Fuera del repo, en la carpeta de configuración (`.finanzas` en tu carpeta de usuario: `%USERPROFILE%\.finanzas` en Windows, `~/.finanzas` en Linux y macOS):
-- `manifest.json` y `saldos.json`: tus cuentas y sus saldos. El ejemplo, en `fixtures/inventados/`. Sin `manifest.json`, la API arranca igual pero no puede importar, y lo avisa en los logs.
+- `manifest.json` y `saldos.json` (opcionales): si ya los tenías, tus cuentas y sus saldos. El ejemplo, en `fixtures/inventados/`. Las cuentas nuevas se dan de alta desde la web y se suman a las del manifiesto, si lo hay.
 - `rclone/rclone.conf`: el acceso a Google Drive y el remoto cifrado.
 - `enable-banking/<id-de-la-aplicación>.pem`, si usas Enable Banking.
 
@@ -52,7 +52,7 @@ docker compose -f infra/docker-compose.yml exec api node dist/cli.js --stats
 docker compose -f infra/docker-compose.yml exec api node dist/cli.js --verify /config/saldos.json
 ```
 
-La CLI usa la misma base y el mismo manifiesto que la API, sin pasar `--db` ni `--manifest`.
+La CLI usa la misma base y el mismo manifiesto (si lo hay) que la API, sin pasar `--db` ni `--manifest`.
 
 ## Entrar desde el móvil: Tailscale
 
@@ -112,7 +112,7 @@ rclone --config $env:USERPROFILE\.finanzas\rclone\rclone.conf lsf gdrive-crypt:f
 
 La imagen sale también para `arm64`. En la máquina nueva:
 
-1. Instalar Docker y Tailscale; clonar el repo; copiar el `.env` y la carpeta de configuración (`manifest.json`, `saldos.json`, `rclone/rclone.conf`). Si no tienes el `rclone.conf`, vuelve a configurarlo con la **misma** contraseña y *salt* del `crypt`.
+1. Instalar Docker y Tailscale; clonar el repo; copiar el `.env` y la carpeta de configuración (`manifest.json` y `saldos.json`, si los usas, y `rclone/rclone.conf`). Si no tienes el `rclone.conf`, vuelve a configurarlo con la **misma** contraseña y *salt* del `crypt`.
 2. `export FINANZAS_CONFIG_DIR=/ruta/a/la/config` (en Linux) y `docker compose -f infra/docker-compose.yml up -d --build`.
 3. Restaurar la última copia como arriba (`restore` y después `apply` con la API parada).
 4. `tailscale serve --bg 8787` en la máquina nueva y, en el PC viejo, `tailscale serve reset` y `docker compose -f infra/docker-compose.yml down`.
