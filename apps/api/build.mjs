@@ -1,5 +1,5 @@
 /**
- * Empaqueta el servidor y la CLI con esbuild: `dist/server.js` y `dist/cli.js`, autocontenidos
+ * Empaqueta el servidor y la CLI con esbuild: `dist/server.js`, `dist/cli.js` y `dist/libro-nuevo.js`, autocontenidos
  * (incluyen los paquetes del workspace y las dependencias). En producción no se usa tsx.
  */
 import { rmSync } from "node:fs";
@@ -12,7 +12,11 @@ rmSync(dist, { recursive: true, force: true });
 
 await build({
   absWorkingDir: fileURLToPath(here),
-  entryPoints: { server: "src/server.ts", cli: "src/cli/import.ts" },
+  entryPoints: {
+    server: "src/server.ts",
+    cli: "src/cli/import.ts",
+    "libro-nuevo": "src/cli/libro-nuevo.ts",
+  },
   outdir: "dist",
   bundle: true,
   platform: "node",
