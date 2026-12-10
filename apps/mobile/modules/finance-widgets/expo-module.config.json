@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["es.finanzas.widgets.FinanceWidgetsModule"]
+  }
+}

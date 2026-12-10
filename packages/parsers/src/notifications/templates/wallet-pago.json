@@ -1,0 +1,14 @@
+{
+  "id": "wallet-pago",
+  "packageName": "com.google.android.apps.walletnfcrel",
+  "channelId": "tapandpay.transactions.low",
+  "titlePattern": "^(?<merchant>.*)$",
+  "textPattern": "^(?<amount>\\d[\\d.]*(?:,\\d{1,2})?)\\s*€\\s+con\\s+(?<alias>.+?)\\s+••(?<last4>\\d{4})$",
+  "kind": "EXPENSE",
+  "fields": {
+    "amount": "text.amount",
+    "merchant": "title.merchant",
+    "cardAlias": "text.alias",
+    "cardLast4": "text.last4"
+  }
+}

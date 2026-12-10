@@ -1,0 +1,510 @@
+/* Lo que las pantallas de antes ya usaban (tablas, formularios, listas), vestido de Cristal
+   (encargo 002, P1). Las piezas nuevas están en theme/cristal.css; los colores, en tokens.css. */
+
+h2 {
+  margin: 0;
+}
+h3 {
+  margin: 0;
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: var(--w-titleMedium);
+}
+a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+p {
+  margin: 0;
+}
+
+/* Tablas: sin rejilla, filas con una línea fina, cifras tabulares. */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-bodyMedium);
+  line-height: var(--l-bodyMedium);
+}
+th,
+td {
+  text-align: left;
+  padding: 9px 10px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+thead th {
+  border-top: 0;
+  color: var(--ink-2);
+  font-size: var(--t-labelLarge);
+  line-height: var(--l-labelLarge);
+  font-weight: var(--w-labelLarge);
+}
+tbody tr:first-child td {
+  border-top: 1px solid var(--line);
+}
+.tabla {
+  overflow-x: auto;
+  margin: 0 -10px;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Gastos en tinta, nunca en rojo (diseno.md, «Cifras y formato»). */
+.money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.muted {
+  color: var(--ink-2);
+}
+.small {
+  font-size: var(--t-bodySmall);
+  line-height: var(--l-bodySmall);
+}
+.error {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ok {
+  color: var(--ink);
+}
+.clickable {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .clickable:hover td {
+    background: var(--chip);
+  }
+}
+.detail {
+  padding: 10px 12px;
+  background: var(--chip);
+  border-radius: 12px;
+}
+code {
+  font-size: var(--t-bodySmall);
+  word-break: break-word;
+}
+
+/* Formularios */
+.filters,
+.month,
+form.inline,
+.tarjeta.filters {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--t-labelMedium);
+  line-height: var(--l-labelMedium);
+  font-weight: var(--w-labelMedium);
+  color: var(--ink-2);
+}
+label > input,
+label > select {
+  color: var(--ink);
+}
+input,
+select,
+textarea {
+  font-size: var(--t-bodyLarge);
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--chip);
+  color: var(--ink);
+}
+input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+input[type="checkbox"] {
+  height: auto;
+  accent-color: var(--ink);
+}
+input[type="color"] {
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border-radius: 12px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+input[type="file"] {
+  height: auto;
+  padding: 8px 12px;
+}
+select option {
+  background: var(--opaque);
+  color: var(--ink);
+}
+/* Los botones de las pantallas son píldoras secundarias (las de Pildora llevan su clase). */
+button:where(:not(.pildora, .item, .grupo, .redondo, .t)) {
+  appearance: none;
+  font-size: var(--t-labelLarge);
+  font-weight: var(--w-labelLarge);
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+  white-space: nowrap;
+  --estado: 0%;
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor var(--estado), transparent) 0 0
+  );
+}
+@media (hover: hover) {
+  button:where(:not(.pildora, .item, .grupo, .redondo, .t)):hover {
+    --estado: 8%;
+  }
+}
+button:where(:not(.pildora, .item, .grupo, .redondo, .t)):active {
+  --estado: 10%;
+}
+button[type="submit"]:not(.pildora) {
+  background: var(--primary);
+  color: var(--primary-ink);
+  box-shadow: none;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Entrada */
+.login {
+  position: relative;
+  z-index: 1;
+  max-width: 400px;
+  margin: 12vh auto 0;
+  padding: 0 16px;
+}
+.login .tarjeta {
+  padding: 24px;
+  gap: 16px;
+}
+.login .marca {
+  padding: 0;
+}
+.login .marca h1 {
+  font-size: var(--t-headlineMedium);
+  line-height: var(--l-headlineMedium);
+}
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Listas en tarjetas: la cola, los grupos de reglas */
+.groups {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+}
+/* Lo que se lee ocupa la fila entera; las acciones (selector y píldoras) van seguidas. */
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.group > div:not(.picker) {
+  flex-basis: 100%;
+}
+.group:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+.acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Selector de categoría: lista en cristal oscuro */
+.picker {
+  position: relative;
+}
+.picker .options {
+  position: absolute;
+  z-index: 20;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 15rem;
+  padding: 6px;
+  border-radius: 18px;
+}
+.picker .options button {
+  height: auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  text-align: left;
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-weight: 500;
+}
+.picker .options button.active {
+  background: rgba(255, 255, 255, 0.14);
+}
+.picker .options .muted {
+  padding: 6px 12px;
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* Importar */
+.drop {
+  border: 2px dashed var(--line);
+  border-radius: 22px;
+  padding: 28px 20px;
+  text-align: center;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+.drop.over {
+  border-color: var(--ink);
+  background: var(--chip);
+}
+
+/* Barras del dashboard (hasta P2) */
+.bars {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.bars li {
+  display: grid;
+  grid-template-columns: 12rem 1fr 15rem;
+  gap: 12px;
+  align-items: center;
+}
+.track {
+  position: relative;
+  height: 6px;
+  background: var(--track);
+  border-radius: 3px;
+}
+.bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+}
+.avg {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink-2);
+}
+.bars .value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tree,
+.rules {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tree li,
+.rules li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.tree li button,
+.rules li button {
+  height: 40px;
+  padding: 0 12px;
+  font-size: var(--t-labelLarge);
+  margin-left: 4px;
+}
+.tree li:first-child,
+.rules li:first-child {
+  border-top: 0;
+}
+.tree ul {
+  list-style: none;
+  padding-left: 20px;
+}
+.archived {
+  opacity: 0.7;
+  text-decoration: line-through;
+}
+@media (max-width: 40rem) {
+  .bars li {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Avisos en línea (contenido oculto por Android, tope de la IA): amarillos, como el del banco. */
+.warning {
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--warning);
+  color: var(--warning-ink);
+  font-weight: 500;
+}
+.bank-card {
+  display: grid;
+  gap: 8px;
+}
+.bank-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.bank-card h3 .muted,
+.bank-card h3 .error {
+  font-size: var(--t-labelMedium);
+  font-weight: var(--w-labelMedium);
+  margin-left: 6px;
+}
+
+/* Modo privado (010): el ojo de la cabecera. Relleno y con la tinta fuerte cuando está puesto. */
+.cab-acc {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ojo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .ojo:hover {
+    color: var(--ink);
+  }
+}
+.ojo:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.ojo.puesto {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-color: transparent;
+}
+
+/* El chip del mes de Inicio y «El mes empieza» (encargo 010, P2). */
+.chip-mes {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-labelLarge);
+  cursor: pointer;
+}
+.chip-mes:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.mes-empieza .opciones {
+  border: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.mes-empieza .opciones legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.mes-empieza .opcion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.mes-empieza .marcar-nomina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+/* Limpieza de Revisión (014): un bloque por categoría propuesta, desplegable. */
+.bloque-limpieza {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.bloque-limpieza:first-of-type {
+  border-top: 0;
+}
+.bloque-limpieza > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.bloque-limpieza > summary .titulo {
+  font-weight: var(--w-titleMedium);
+  font-size: var(--t-titleMedium);
+}
+.bloque-limpieza > .acc {
+  margin: 8px 0 4px;
+}
+.bloque-limpieza .marca {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.candidatos {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.candidatos li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}

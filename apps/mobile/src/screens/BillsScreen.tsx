@@ -1,0 +1,143 @@
+import { BILL_TEXTS, type BillTab, billsOfflineText, shiftMonth } from "@finanzas/panel";
+import type { BillsMonth } from "@finanzas/schema";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { ScrollView, View } from "react-native";
+import {
+  Banda,
+  BarraSuperior,
+  Cristal,
+  Esqueleto,
+  EstadoCentro,
+  Pildora,
+  Texto as Text,
+  texto,
+  useTema,
+  useTituloFuera,
+} from "../cristal";
+import type { PanelApi } from "../home/client";
+import { useCarga } from "./bills/carga";
+import { styles } from "./bills/estilos";
+import { ColorCategoria } from "./bills/Filas";
+import { Listo } from "./bills/Listo";
+
+/** Lo que Recibos pide al servidor (en la app, el cliente del panel). */
+export type BillsApi = Pick<
+  PanelApi,
+  | "getBills"
+  | "getBill"
+  | "getBillProposals"
+  | "createBill"
+  | "deleteBill"
+  | "dismissProposal"
+  | "undismissProposal"
+> &
+  /** Las categorías, para las pestañas Casa y Préstamos (015); sin ellas, cada una es su madre. */
+  Partial<Pick<PanelApi, "getCategories">>;
+
+export interface BillsScreenProps {
+  api: BillsApi;
+  /** Abre la ficha de un préstamo (las cuotas se gestionan en Patrimonio). */
+  onFicha: (id: string) => void;
+  /** La pestaña con la que se abre (la ficha Suscripciones de Inicio, 015); sin ella, «Todo». */
+  ver?: BillTab;
+}
+
+function Cargando() {
+  return (
+    <View style={styles.cargando} accessibilityLabel="Cargando Recibos">
+      <Esqueleto alto={28} ancho="50%" />
+      <Esqueleto alto={56} ancho="80%" />
+      <Cristal>
+        {[0, 1, 2].map((i) => (
+          <Esqueleto key={i} />
+        ))}
+      </Cristal>
+    </View>
+  );
+}
+
+/**
+ * Recibos en el móvil (encargo 007, P5; variante A): lo que queda por pagar del mes con su barra
+ * «Pagado», «Libre hasta la nómina» (hoja con el desglose), los posibles recibos (hoja con Añadir y
+ * «No es un recibo»), la lista por estados o la agenda por días, las cuotas de préstamo (solo
+ * lectura: abren la ficha del 006) y «A tus cuentas». Todo se calcula en el servidor al leer.
+ */
+export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): ReactNode {
+  const tx = texto(useTema());
+  const [mes, setMes] = useState<string | undefined>();
+  const pedir = useCallback(() => api.getBills(mes), [api, mes]);
+  const { estado, recargar } = useCarga<BillsMonth>(pedir);
+  const { fuera, alDesplazar } = useTituloFuera();
+  const [madres, setMadres] = useState<ReadonlyMap<string, string>>(new Map());
+  const [colores, setColores] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    let vivo = true;
+    void api
+      .getCategories?.()
+      .then((r) => {
+        if (!vivo || !r.ok) return;
+        const cats = r.data.categories;
+        setMadres(new Map(cats.map((c) => [c.id, c.parentId ?? c.id])));
+        setColores(new Map(cats.map((c) => [c.id, c.color])));
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [api]);
+  const topOf = useCallback((id: string) => madres.get(id) ?? id, [madres]);
+  // El logo sin marca lleva el color de la categoría de primer nivel del recibo (015).
+  const colorDe = useCallback(
+    (id: string | null) => (id === null ? undefined : colores.get(topOf(id))),
+    [colores, topOf],
+  );
+  return (
+    <View style={styles.flex}>
+      <ScrollView
+        contentContainerStyle={styles.lista}
+        testID="recibos"
+        onScroll={alDesplazar}
+        scrollEventThrottle={16}
+      >
+        <Text style={tx.pantalla} accessibilityRole="header">
+          {BILL_TEXTS.title}
+        </Text>
+        {estado.status === "loading" && <Cargando />}
+        {estado.status === "error" && estado.offline && (
+          <Cristal>
+            <EstadoCentro icono="cloud_off" frase={billsOfflineText(null)} alerta>
+              <Pildora label="Reintentar" variante="prim" onPress={recargar} />
+            </EstadoCentro>
+          </Cristal>
+        )}
+        {estado.status === "error" && !estado.offline && (
+          <Cristal>
+            <EstadoCentro icono="cloud_off" titulo="No he podido calcular los recibos" alerta>
+              <Text style={[tx.sub, styles.centrado]}>No he cambiado nada. ({estado.cause})</Text>
+              <Pildora label="Reintentar" variante="prim" onPress={recargar} />
+            </EstadoCentro>
+          </Cristal>
+        )}
+        {estado.status === "ok" && estado.offlineAt !== undefined && (
+          <Banda tipo="aviso" icono="cloud_off" texto={billsOfflineText(estado.offlineAt)}>
+            <Pildora label="Reintentar" mini variante="prim" onPress={recargar} />
+          </Banda>
+        )}
+        {estado.status === "ok" && (
+          <ColorCategoria.Provider value={colorDe}>
+            <Listo
+              m={estado.data}
+              api={api}
+              onMes={(delta) => setMes((previo) => shiftMonth(previo ?? estado.data.month, delta))}
+              recargar={recargar}
+              onFicha={onFicha}
+              ver={ver}
+              topOf={topOf}
+            />
+          </ColorCategoria.Provider>
+        )}
+      </ScrollView>
+      <BarraSuperior titulo={BILL_TEXTS.title} visible={fuera} />
+    </View>
+  );
+}

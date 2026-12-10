@@ -1,0 +1,21 @@
+{
+  "id": "bbva-cuenta",
+  "bank": "BBVA",
+  "format": "xlsx",
+  "requiredColumns": ["F.Valor", "Fecha", "Concepto", "Movimiento", "Importe", "Disponible"],
+  "columns": {
+    "date": "Fecha",
+    "valueDate": "F.Valor",
+    "description": ["Concepto", "Movimiento"],
+    "amount": "Importe",
+    "balance": "Disponible",
+    "currency": "Divisa"
+  },
+  "dateFormat": "DD/MM/YYYY",
+  "amountFormat": {
+    "decimalSeparator": ".",
+    "thousandsSeparator": ""
+  },
+  "currency": "EUR",
+  "order": "newest-first"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "bbva-pias",
+  "bank": "BBVA",
+  "format": "xlsx",
+  "requiredColumns": ["Fecha", "Concepto", "Importe"],
+  "columns": {
+    "date": "Fecha",
+    "description": ["Concepto"],
+    "amount": "Importe"
+  },
+  "dateFormat": "DD/MM/YYYY",
+  "amountFormat": {
+    "decimalSeparator": ",",
+    "thousandsSeparator": "."
+  },
+  "currency": "EUR",
+  "order": "newest-first"
+}

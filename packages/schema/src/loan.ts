@@ -1,0 +1,402 @@
+/**
+ * Tipos de los préstamos (encargo 006). El tipo de interés lleva decimales, así que es un entero
+ * en millonésimas (`RateE6`: 2,35 % = 23 500), nunca un `float` (regla 8). El resto de tipos del
+ * plan (alta, ficha, cola, patrimonio) los añaden los paquetes siguientes.
+ */
+import { z } from "zod";
+
+// `Cents` vive en index.ts, que reexporta este fichero: se repite aquí para no crear un ciclo.
+const Cents = z.int();
+
+/** Tipo en millonésimas: 2,35 % = `23_500`. También sirve para los porcentajes de la comisión. */
+export const RateE6 = z.int().min(0);
+export type RateE6 = z.infer<typeof RateE6>;
+
+/** Cobro a fin de mes (`EOM`) o un día fijo del mes (`DAY`). */
+export const DueRule = z.enum(["EOM", "DAY"]);
+export type DueRule = z.infer<typeof DueRule>;
+
+/** Si la cuota cae en sábado o domingo: el día hábil anterior (`PREVIOUS`) o ese mismo día. */
+export const BusinessDay = z.enum(["PREVIOUS", "NONE"]);
+export type BusinessDay = z.infer<typeof BusinessDay>;
+
+/** Base de los intereses: días comerciales sobre 360 (cada mes = 30 días) o naturales sobre 365. */
+export const DayCount = z.enum(["30_360", "ACT_365"]);
+export type DayCount = z.infer<typeof DayCount>;
+
+/**
+ * Periodo de ajuste (de la firma a la primera cuota): `NONE` (la primera cuota es un mes más),
+ * `WITH_FIRST` (esos intereses, por días naturales/365, van dentro de la primera cuota) o
+ * `SEPARATE` (se cobran aparte y no cuentan en el cuadro).
+ */
+export const Adjustment = z.enum(["NONE", "WITH_FIRST", "SEPARATE"]);
+export type Adjustment = z.infer<typeof Adjustment>;
+
+/** Un tramo de la comisión por amortizar antes. `toMonths: null` = sin tope. */
+export const FeeTier = z
+  .object({
+    pctE6: RateE6,
+    basis: z.enum(["YEARS_SINCE_SIGNING", "TIME_REMAINING"]),
+    fromMonths: z.int().min(0),
+    toMonths: z.int().min(0).nullable(),
+    isMax: z.boolean(),
+  })
+  .refine((t) => t.toMonths === null || t.toMonths > t.fromMonths, {
+    message: "El tramo tiene que acabar después de empezar",
+    path: ["toMonths"],
+  });
+export type FeeTier = z.infer<typeof FeeTier>;
+
+/** Las condiciones de un préstamo, tal como salen del contrato. */
+export const LoanTerms = z
+  .object({
+    principalCents: Cents.positive(),
+    signedOn: z.iso.date(),
+    firstDueOn: z.iso.date(),
+    termMonths: z.int().min(1).max(480),
+    rateE6: RateE6,
+    dueRule: DueRule,
+    dueDay: z.int().min(1).max(31).nullable(),
+    businessDay: BusinessDay,
+    dayCount: DayCount,
+    adjustment: Adjustment,
+  })
+  .refine((t) => t.dueRule === "EOM" || t.dueDay !== null, {
+    message: "Con cobro en un día fijo hay que decir el día",
+    path: ["dueDay"],
+  });
+export type LoanTerms = z.infer<typeof LoanTerms>;
+
+/** Lo que rehace el cuadro desde un punto, sin tocar lo anterior. */
+export const LoanEvent = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("RATE_CHANGE"), fromInstallment: z.int().min(1), rateE6: RateE6 }),
+  z.object({
+    kind: z.literal("PREPAYMENT"),
+    on: z.iso.date(),
+    amountCents: Cents.positive(),
+    mode: z.enum(["REDUCE_PAYMENT", "REDUCE_TERM"]),
+  }),
+  z.object({ kind: z.literal("BALANCE_SET"), on: z.iso.date(), pendingCents: Cents.min(0) }),
+]);
+export type LoanEvent = z.infer<typeof LoanEvent>;
+
+/** Una fila del cuadro de amortización. */
+export const ScheduleRow = z.object({
+  n: z.int().min(1),
+  dueOn: z.iso.date(),
+  paymentCents: Cents,
+  principalCents: Cents,
+  interestCents: Cents,
+  pendingCents: Cents,
+});
+export type ScheduleRow = z.infer<typeof ScheduleRow>;
+
+/** «¿Y si amortizo X?». */
+export const SimulateRequest = z.object({
+  amountCents: Cents.min(0),
+  on: z.iso.date(),
+  mode: z.enum(["REDUCE_PAYMENT", "REDUCE_TERM"]),
+});
+export type SimulateRequest = z.infer<typeof SimulateRequest>;
+
+const SimulateSide = z.object({
+  paymentCents: Cents,
+  endsOn: z.iso.date(),
+  interestLeftCents: Cents,
+});
+
+/** Frente a no amortizar. `after: null` si no hay importe o si se paga todo (`paysOff`). */
+export const SimulateResult = z.object({
+  before: SimulateSide,
+  after: SimulateSide.nullable(),
+  savedInterestCents: Cents,
+  installmentsSaved: z.int(),
+  feeCents: Cents,
+  feeIsMax: z.boolean(),
+  paysOff: z.boolean(),
+});
+export type SimulateResult = z.infer<typeof SimulateResult>;
+
+// ---------------------------------------------------------------------------
+// Alta, ficha y ajustes (P2)
+// ---------------------------------------------------------------------------
+
+const Name = z.string().trim().min(1);
+
+/** Lo que el usuario escribe al dar de alta un préstamo (H1). */
+export const LoanInput = z
+  .object({
+    name: Name,
+    lender: Name,
+    /** La cuenta del banco desde la que se paga. */
+    payAccountId: z.string().min(1),
+    /** Texto que identifica sus cargos en el concepto del banco. */
+    conceptPattern: Name,
+    /** Mi parte del préstamo, en %: 100 por defecto, 50 en una reforma a medias. */
+    sharePct: z.int().min(1).max(100).default(100),
+    /** Concepto de la transferencia con la que me devuelve su parte, y quién es. */
+    compensationPattern: Name.nullable().default(null),
+    compensationName: Name.nullable().default(null),
+    terms: LoanTerms,
+    feeTiers: z.array(FeeTier).max(4).default([]),
+    /** Si es la hipoteca de la vivienda: la tarjeta de la vivienda enseña lo que queda de ella. */
+    securesHome: z.boolean().default(false),
+    /** Lo que ve el usuario en el banco o en el cuadro firmado, a esa fecha. */
+    statedPending: z.object({ on: z.iso.date(), cents: Cents.min(0) }),
+  })
+  .refine((l) => (l.compensationPattern === null) === (l.compensationName === null), {
+    message: "La compensación necesita el concepto y el nombre, o ninguno",
+    path: ["compensationPattern"],
+  })
+  .refine((l) => l.statedPending.cents <= l.terms.principalCents, {
+    message: "El saldo pendiente no puede ser mayor que el capital inicial",
+    path: ["statedPending", "cents"],
+  })
+  .refine((l) => l.statedPending.on >= l.terms.signedOn, {
+    message: "El saldo pendiente no puede ser de antes de la firma",
+    path: ["statedPending", "on"],
+  });
+export type LoanInput = z.infer<typeof LoanInput>;
+
+/** «La app calculaba X; tú dices Y» (H1). `matchedPayments` y `toReview` los rellena P3. */
+export const LoanPreview = z.object({
+  computedPendingCents: Cents,
+  statedPendingCents: Cents,
+  diffCents: z.int(),
+  matchedPayments: z.int().min(0),
+  toReview: z.int().min(0),
+});
+export type LoanPreview = z.infer<typeof LoanPreview>;
+
+/** Una línea de «Debo»: lo que queda de un préstamo y cuándo acaba. */
+export const LoanSummary = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  lender: z.string(),
+  sharePct: z.int().min(1).max(100),
+  /** Lo que se debe hoy según el libro; `null` si aún no se ha puesto el saldo. */
+  pendingCents: Cents.nullable(),
+  myPendingCents: Cents.nullable(),
+  paidPct: z.int().min(0).max(100),
+  endsOn: z.iso.date().nullable(),
+  installmentsLeft: z.int().min(0),
+  paymentCents: Cents,
+  rateE6: RateE6,
+  closedOn: z.iso.date().nullable(),
+  /** Si es la deuda de la vivienda (P9). Opcional con valor por defecto: la app ya instalada no lo pide. */
+  securesHome: z.boolean().default(false),
+});
+export type LoanSummary = z.infer<typeof LoanSummary>;
+
+/**
+ * Lo que pasa con la parte que devuelve la otra persona (una reforma a medias): `monthPending` es el
+ * mes (YYYY-MM) de la última cuota pagada cuya devolución aún no ha llegado, o `null`.
+ */
+export const LoanCompensation = z.object({
+  name: z.string(),
+  monthPending: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/)
+    .nullable(),
+  lastOn: z.iso.date().nullable(),
+  lastCents: Cents.nullable(),
+});
+export type LoanCompensation = z.infer<typeof LoanCompensation>;
+
+/** Una fila del cuadro con su estado: `paid` (pagada o cubierta por el saldo puesto) y `next` (la que toca). */
+export const LoanRowState = ScheduleRow.extend({ paid: z.boolean(), next: z.boolean() });
+export type LoanRowState = z.infer<typeof LoanRowState>;
+
+/** La ficha: sus condiciones, el cuadro entero y los intereses. */
+export const LoanDetail = LoanSummary.extend({
+  terms: LoanTerms,
+  feeTiers: z.array(FeeTier),
+  rows: z.array(LoanRowState),
+  compensation: LoanCompensation.nullable().default(null),
+  interestPaidCents: Cents,
+  interestLeftCents: Cents,
+});
+export type LoanDetail = z.infer<typeof LoanDetail>;
+
+/** Cambio del tipo aplicado (H7): desde qué cuota y a cuánto. Sin `confirm`, solo la vista previa. */
+export const RateChangeRequest = z.object({
+  rateE6: RateE6,
+  fromInstallment: z.int().min(1),
+  confirm: z.boolean().default(false),
+});
+export type RateChangeRequest = z.infer<typeof RateChangeRequest>;
+
+export const RateChangeResult = z.object({
+  paymentBeforeCents: Cents,
+  paymentAfterCents: Cents,
+  /** La cuota desde la que cambia ya venció: se rehace el cuadro desde ahí. */
+  rewritesPast: z.boolean(),
+  applied: z.boolean(),
+});
+export type RateChangeResult = z.infer<typeof RateChangeResult>;
+
+/** Ajuste del saldo pendiente (H1): sin `confirm`, solo la diferencia. */
+export const BalanceSetRequest = z.object({
+  on: z.iso.date(),
+  pendingCents: Cents.min(0),
+  confirm: z.boolean().default(false),
+});
+export type BalanceSetRequest = z.infer<typeof BalanceSetRequest>;
+
+/**
+ * Cómo se resuelve un aviso de préstamo de la cola (H8): `PAYMENT` (es su cuota), `PREPAYMENT`
+ * (amortización: todo a capital; con `mode`), `INTEREST` (son intereses), `NOT_LOAN` (no es del
+ * préstamo), `ACCEPT` y `REJECT` (pasar a cuota un cargo con categoría puesta a mano, o dejarlo)
+ * y `ACK` (entendido, una cuota que no llegó).
+ */
+export const ResolveLoanItem = z
+  .object({
+    resolution: z.enum([
+      "PAYMENT",
+      "PREPAYMENT",
+      "INTEREST",
+      "NOT_LOAN",
+      "ACCEPT",
+      "REJECT",
+      "ACK",
+    ]),
+    mode: z.enum(["REDUCE_PAYMENT", "REDUCE_TERM"]).optional(),
+  })
+  .refine((r) => r.resolution !== "PREPAYMENT" || r.mode !== undefined, {
+    message: "Una amortización necesita decir si baja la cuota o acorta el plazo",
+    path: ["mode"],
+  });
+export type ResolveLoanItem = z.infer<typeof ResolveLoanItem>;
+
+// ---------------------------------------------------------------------------
+// Valores a mano y reglas de transferencia (P4)
+// ---------------------------------------------------------------------------
+
+/**
+ * Qué se valora a mano: la vivienda (`home`) o una cuenta cuyo saldo es una valoración, como los
+ * PIAS (`account:bbva-pias`).
+ */
+export const ValuationTarget = z.union([
+  z.literal("home"),
+  z.string().regex(/^account:[a-z0-9-]+$/),
+]);
+export type ValuationTarget = z.infer<typeof ValuationTarget>;
+
+/** Un valor que escribe el usuario, con su fecha. Cambiarlo no es ingreso ni gasto: no crea asientos. */
+export const Valuation = z.object({
+  target: ValuationTarget,
+  valueCents: Cents.min(0),
+  asOf: z.iso.date(),
+});
+export type Valuation = z.infer<typeof Valuation>;
+
+/**
+ * Lo que se sabe del valor de algo: el último valor (o, en una cuenta, ese valor más lo aportado
+ * desde entonces; sin valor a mano, el saldo del libro con \`asOf: null\`), de cuándo es y si ya es
+ * viejo (vivienda: más de 12 meses; cuenta: más de 35 días). \`null\` si no hay valor ni cuenta.
+ */
+export const ValuationInfo = z.object({
+  target: ValuationTarget,
+  valueCents: Cents.nullable(),
+  asOf: z.iso.date().nullable(),
+  stale: z.boolean(),
+  history: z.array(Valuation),
+});
+export type ValuationInfo = z.infer<typeof ValuationInfo>;
+
+/** Una regla «concepto → cuenta»: lo que llega de BBVA con ese texto es una transferencia a esa cuenta. */
+export const TransferRule = z.object({
+  id: z.string().min(1),
+  pattern: z.string().min(1),
+  toAccountId: z.string().min(1),
+  active: z.boolean(),
+});
+export type TransferRule = z.infer<typeof TransferRule>;
+
+export const TransferRulesResponse = z.object({ rules: z.array(TransferRule) });
+export type TransferRulesResponse = z.infer<typeof TransferRulesResponse>;
+
+/** Activar o desactivar una regla y/o cambiar el texto que busca. */
+export const PutTransferRule = z
+  .object({ active: z.boolean().optional(), pattern: z.string().trim().min(1).optional() })
+  .refine((r) => r.active !== undefined || r.pattern !== undefined, {
+    message: "Hay que cambiar algo: activar o desactivar la regla, o su texto",
+  });
+export type PutTransferRule = z.infer<typeof PutTransferRule>;
+
+// ---------------------------------------------------------------------------
+// Patrimonio (P5; H13 y H14)
+// ---------------------------------------------------------------------------
+
+/** Una fila de «Tengo»: cuentas, fondo del 003, PIAS o vivienda; sin valor, `valueCents: null` (nunca 0 €). */
+export const NetWorthItem = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["ACCOUNTS", "FUND", "PIAS", "HOME"]),
+  name: z.string(),
+  valueCents: Cents.nullable(),
+  /** Fecha del dato (precio, valor a mano); `null` si es el saldo del libro de hoy. */
+  asOf: z.iso.date().nullable(),
+  stale: z.boolean(),
+  note: z.string().nullable(),
+  /**
+   * Solo en la vivienda (P9), todo opcional con valor por defecto: los préstamos vinculados, mi parte
+   * de lo que queda por pagar de ellos, lo que ya es mío (valor − pendiente) y su porcentaje (0-100).
+   * `ownedCents` y `ownedPct` son `null` si falta el valor o el saldo de alguna deuda vinculada.
+   */
+  loanIds: z.array(z.string()).default([]),
+  linkedPendingCents: Cents.nullable().default(null),
+  ownedCents: Cents.nullable().default(null),
+  ownedPct: z.int().min(0).max(100).nullable().default(null),
+  /** Qué falta para calcularlo: `VALUE` (sin valor), `PENDING` (una deuda sin saldo) o `LOAN` (sin deuda vinculada). */
+  ownedMissing: z.enum(["VALUE", "PENDING", "LOAN"]).nullable().default(null),
+});
+export type NetWorthItem = z.infer<typeof NetWorthItem>;
+
+/** Marcar o desmarcar un préstamo como la deuda de la vivienda (`POST /api/loans/:id/home`). */
+export const SetSecuresHome = z.object({ securesHome: z.boolean() });
+export type SetSecuresHome = z.infer<typeof SetSecuresHome>;
+
+/**
+ * `GET /api/net-worth`: neto = Tengo − Debo (mi parte de cada préstamo). Los préstamos sin saldo
+ * puesto no entran en el neto y salen en `missingPending`; los pagados van aparte.
+ */
+export const NetWorthResponse = z.object({
+  netCents: Cents,
+  assetsCents: Cents,
+  debtsCents: Cents,
+  assets: z.array(NetWorthItem),
+  loans: z.array(LoanSummary),
+  paidOff: z.array(LoanSummary),
+  missingPending: z.array(z.string()),
+  /** El neto del último día del mes anterior (con los saldos del libro); `null` sin historia. */
+  previousNetCents: Cents.nullable(),
+  dataAt: z.iso.datetime(),
+});
+export type NetWorthResponse = z.infer<typeof NetWorthResponse>;
+
+/** El bloque del panel de Inicio: la tarjeta «Patrimonio neto». */
+export const PanelNetWorth = z.object({
+  netCents: Cents,
+  assetsCents: Cents,
+  debtsCents: Cents,
+  previousNetCents: Cents.nullable(),
+});
+export type PanelNetWorth = z.infer<typeof PanelNetWorth>;
+
+/** Una cuota del mes en «Cuotas de préstamo»: lo que cuesta, lo que devuelve la otra persona y si ya se cobró. */
+export const PanelLoanPayment = z.object({
+  loanId: z.string().min(1),
+  name: z.string(),
+  paymentCents: Cents,
+  /** La cuota menos lo que ya devolvió la otra persona este mes. */
+  netCents: Cents,
+  paidOn: z.iso.date().nullable(),
+  compensationName: z.string().nullable().default(null),
+  compensationPending: z.boolean(),
+  /** Lo que se espera que devuelva la otra persona (su parte de la cuota) mientras falta; si no, `null`. */
+  compensationExpectedCents: Cents.nullable().default(null),
+  /** De la cuota: lo que baja la deuda (capital) y lo que cuesta (intereses), con los del cuadro. */
+  capitalCents: Cents.nullable().default(null),
+  interestCents: Cents.nullable().default(null),
+});
+export type PanelLoanPayment = z.infer<typeof PanelLoanPayment>;

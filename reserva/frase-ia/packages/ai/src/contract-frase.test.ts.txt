@@ -1,0 +1,313 @@
+
+// ---------------------------------------------------------------------------------------------
+// writeSentence (encargo 002, P5, H3): la frase del mes. Mismo juego con Claude (red simulada) y el
+// falso. Ninguna llamada real.
+// ---------------------------------------------------------------------------------------------
+
+const FACTS: AiFacts = {
+  month: "2026-11",
+  day: 20,
+  daysInMonth: 30,
+  expenseCents: 101800,
+  incomeCents: 200000,
+  expenseAverage3Cents: 174000,
+  netCents: 98200,
+  balanceChangeCents: -20000,
+  topRise: { group: "Casa", deltaCents: 10000, percent: 133 },
+  topFall: { group: "otro grupo", deltaCents: -59000, percent: 69 },
+  previousMonths: [{ month: "2026-10", expenseCents: 174000, incomeCents: 200000 }],
+  numbers: [20, 30, 69, 100, 133, 590, 982, 1018, 1740, 2000, 200],
+};
+const SENTENCE_REQUEST: SentenceRequest = {
+  facts: FACTS,
+  previous: ["Vas más tranquilo que el mes pasado.", "Casa pesa un poco más de lo normal."],
+};
+const SENTENCE = "Llevas 1.018 € gastados y Casa pesa 100 € más de lo normal.";
+
+interface SentenceScenario {
+  text?: string;
+  usage?: { inputTokens: number; outputTokens: number; searchRequests: number };
+  /** Claude contesta sin ningún bloque de texto. */
+  noText?: boolean;
+  error?: 401 | 429 | 500 | 503 | 400 | "network";
+}
+
+interface SentenceHarness {
+  provider: AiProvider;
+  /** Lo que salió de casa en cada llamada. */
+  sent: () => unknown[];
+  bodies?: () => unknown[];
+}
+
+function claudeSentence(s: SentenceScenario): SentenceHarness {
+  const respond = (): Response => {
+    if (s.error === "network") throw new TypeError("fetch failed");
+    if (s.error !== undefined) return apiError(s.error);
+    const content: Block[] = s.noText ? [] : [{ type: "text", text: s.text ?? SENTENCE }];
+    return json(message(content, "end_turn", s.usage));
+  };
+  const net = fakeFetch([respond]);
+  const provider = new ClaudeProvider({ apiKey: "sk-test", fetch: net.fetch, maxRetries: 0 });
+  const data = (b: unknown) => {
+    const { system, messages } = b as { system: unknown; messages: unknown };
+    return { system, messages };
+  };
+  return { provider, sent: () => net.bodies.map(data), bodies: () => net.bodies };
+}
+
+function fakeSentence(s: SentenceScenario): SentenceHarness {
+  const errors = { 401: "AUTH", 429: "RATE_LIMIT", 500: "SERVER", 503: "SERVER" } as const;
+  const provider = new FakeProvider(() => ({}), {
+    sentence: () => {
+      if (s.error === "network") return { error: new AiUnavailableError("NETWORK") };
+      if (s.error === 400) return { error: new AiUnavailableError("HTTP_400") };
+      if (s.error !== undefined) return { error: new AiUnavailableError(errors[s.error]) };
+      return {
+        text: s.noText ? "" : (s.text ?? SENTENCE),
+        ...(s.usage ? { usage: s.usage } : {}),
+      };
+    },
+  });
+  return { provider, sent: () => provider.sentenceCalls };
+}
+
+const sentenceAdapters: Array<[string, (s: SentenceScenario) => SentenceHarness]> = [
+  ["claude (red simulada)", claudeSentence],
+  ["fake", fakeSentence],
+];
+
+describe.each(sentenceAdapters)("contrato de writeSentence: %s", (_, make) => {
+  it("devuelve el texto, el consumo y el modelo", async () => {
+    const usage = { inputTokens: 900, outputTokens: 40, searchRequests: 0 };
+    const h = make({ usage });
+    const result = await h.provider.writeSentence(SENTENCE_REQUEST, signal());
+    expect(result.text).toBe(SENTENCE);
+    expect(result.usage).toEqual(usage);
+    expect(typeof result.model).toBe("string");
+  });
+
+  it("sin texto en la respuesta → texto vacío (se tratará como no válido)", async () => {
+    const h = make({ noText: true });
+    const result = await h.provider.writeSentence(SENTENCE_REQUEST, signal());
+    expect(result.text).toBe("");
+  });
+
+  it("H3: lo que sale de casa son los hechos agregados y las frases anteriores, nada más", async () => {
+    const h = make({});
+    await h.provider.writeSentence(SENTENCE_REQUEST, signal());
+    const sent = JSON.stringify(h.sent());
+    for (const re of LEAKS) expect(sent).not.toMatch(re);
+    expect(sent).not.toContain("ES91");
+  });
+
+  it.each([
+    [401, "AUTH"],
+    [429, "RATE_LIMIT"],
+    [500, "SERVER"],
+    [503, "SERVER"],
+    [400, "HTTP_400"],
+    ["network", "NETWORK"],
+  ] as const)("error %s → AiUnavailableError %s", async (error, code) => {
+    const h = make({ error });
+    const failure = await h.provider
+      .writeSentence(SENTENCE_REQUEST, signal())
+      .catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(AiUnavailableError);
+    expect((failure as AiUnavailableError).code).toBe(code);
+  });
+
+  it("tiempo agotado (señal abortada) → AiUnavailableError TIMEOUT", async () => {
+    const h = make({});
+    const failure = await h.provider
+      .writeSentence(SENTENCE_REQUEST, AbortSignal.abort())
+      .catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(AiUnavailableError);
+    expect((failure as AiUnavailableError).code).toBe("TIMEOUT");
+  });
+});
+
+describe("fake: writeSentence", () => {
+  it("apunta cada petición tal cual: solo `facts` y `previous`", async () => {
+    const h = fakeSentence({});
+    await h.provider.writeSentence(SENTENCE_REQUEST, signal());
+    expect(h.sent()).toEqual([{ facts: FACTS, previous: SENTENCE_REQUEST.previous }]);
+    expect(Object.keys((h.sent()[0] ?? {}) as object).sort()).toEqual(["facts", "previous"]);
+  });
+
+  it("sin guion de frases contesta texto vacío, y la clasificación sigue como siempre", async () => {
+    const p = new FakeProvider(() => ({ answer: ANSWER }));
+    expect((await p.writeSentence(SENTENCE_REQUEST, signal())).text).toBe("");
+    expect(p.sentenceCalls).toHaveLength(1);
+    expect((await p.classify(request, signal())).answer).toEqual(ANSWER);
+  });
+
+  it("el guion recibe la petición y el número de llamada", async () => {
+    const seen: number[] = [];
+    const p = new FakeProvider(() => ({}), {
+      sentence: (req, call) => {
+        seen.push(call, req.previous.length);
+        return { text: `llamada ${call}` };
+      },
+    });
+    expect((await p.writeSentence(SENTENCE_REQUEST, signal())).text).toBe("llamada 1");
+    expect((await p.writeSentence({ ...SENTENCE_REQUEST, previous: [] }, signal())).text).toBe(
+      "llamada 2",
+    );
+    expect(seen).toEqual([1, 2, 2, 0]);
+  });
+});
+
+describe("adaptador de Claude: la petición de la frase", () => {
+  it("modelo, esfuerzo, sin herramientas y con las instrucciones en caché", async () => {
+    const h = claudeSentence({});
+    await h.provider.writeSentence(SENTENCE_REQUEST, signal());
+    const body = h.bodies?.()[0] as Record<string, unknown>;
+    expect(body.model).toBe("claude-haiku-5-5");
+    expect(body.max_tokens).toBe(400);
+    expect(body.output_config).toEqual({ effort: "low" });
+    expect(body.tools).toBeUndefined();
+    const system = body.system as Array<Record<string, unknown>>;
+    expect(system[0]?.cache_control).toEqual({ type: "ephemeral" });
+    // Las instrucciones son estables: ni fechas ni cifras de los hechos.
+    expect(String(system[0]?.text)).toBe(SENTENCE_SYSTEM_PROMPT);
+    expect(String(system[0]?.text)).not.toMatch(/20\d\d/);
+    expect(String(system[0]?.text)).not.toContain("1.018");
+  });
+
+  it("el mensaje lleva los hechos en euros enteros y las frases anteriores", async () => {
+    const h = claudeSentence({});
+    await h.provider.writeSentence(SENTENCE_REQUEST, signal());
+    const body = h.bodies?.()[0] as { messages: Array<{ role: string; content: string }> };
+    expect(body.messages).toHaveLength(1);
+    expect(body.messages[0]).toEqual({
+      role: "user",
+      content: buildSentenceMessage(SENTENCE_REQUEST),
+    });
+    const text = body.messages[0]?.content ?? "";
+    expect(text).toContain("1.018 €");
+    expect(text).toContain("Vas más tranquilo que el mes pasado.");
+    // En céntimos no se manda nada: el modelo no tiene que dividir.
+    expect(text).not.toContain("101800");
+  });
+
+  it("concatena varios bloques de texto y recorta los espacios de los extremos", async () => {
+    const net = fakeFetch([
+      () =>
+        json(
+          message(
+            [
+              { type: "text", text: "  Hola" },
+              { type: "text", text: " mundo.\n" },
+            ],
+            "end_turn",
+            undefined,
+          ),
+        ),
+    ]);
+    const p = new ClaudeProvider({ apiKey: "k", fetch: net.fetch, maxRetries: 0 });
+    expect((await p.writeSentence(SENTENCE_REQUEST, signal())).text).toBe("Hola mundo.");
+  });
+
+  it("cuenta como entrada los tokens leídos y escritos en caché", async () => {
+    const m = message([{ type: "text", text: SENTENCE }], "end_turn", {
+      inputTokens: 10,
+      outputTokens: 5,
+      searchRequests: 0,
+    });
+    m.usage.cache_creation_input_tokens = 100;
+    m.usage.cache_read_input_tokens = 1000;
+    const net = fakeFetch([() => json(m)]);
+    const p = new ClaudeProvider({ apiKey: "k", fetch: net.fetch });
+    const result = await p.writeSentence(SENTENCE_REQUEST, signal());
+    expect(result.usage).toEqual({ inputTokens: 1110, outputTokens: 5, searchRequests: 0 });
+    expect(result.model).toBe(DEFAULT_CLAUDE_MODEL);
+  });
+
+  it("un fallo inesperado de la red se traduce a NETWORK, no se escapa tal cual", async () => {
+    const boom = (async () => {
+      throw new RangeError("boom");
+    }) as unknown as typeof fetch;
+    const p = new ClaudeProvider({ apiKey: "k", fetch: boom, maxRetries: 0 });
+    const failure = await p.writeSentence(SENTENCE_REQUEST, signal()).catch((e: unknown) => e);
+    expect((failure as AiUnavailableError).code).toBe("NETWORK");
+  });
+});
+
+describe("buildSentenceMessage", () => {
+  it("cuenta los hechos con palabras, en euros enteros y con el punto de miles", () => {
+    const text = buildSentenceMessage(SENTENCE_REQUEST);
+    expect(text).toContain("día 20 de 30 de noviembre");
+    expect(text).toContain("Gastado en lo que va de mes: 1.018 €");
+    expect(text).toContain("Ingresado en lo que va de mes: 2.000 €");
+    expect(text).toContain("1.740 €");
+    expect(text).toContain("entran 982 € más de lo que salen");
+    expect(text).toContain("ha bajado 200 €");
+    expect(text).toContain("Casa ya lleva 100 € más que en un mes normal (133 %");
+    expect(text).toContain("otro grupo va 590 € por debajo de lo normal");
+    expect(text).toContain("octubre: gastó 1.740 €, ingresó 2.000 €");
+    expect(text).toContain("20, 30, 69, 100, 133, 590, 982, 1018, 1740, 2000, 200");
+  });
+
+  it("redondea a la mitad hacia arriba, igual que los hechos", () => {
+    const text = buildSentenceMessage({
+      ...SENTENCE_REQUEST,
+      facts: { ...FACTS, expenseCents: 150, incomeCents: 149, netCents: -1 },
+    });
+    expect(text).toContain("Gastado en lo que va de mes: 2 €");
+    expect(text).toContain("Ingresado en lo que va de mes: 1 €");
+    expect(text).toContain("ingresos y gastos van a la par");
+  });
+
+  it("sin datos: sin media, sin cierre, sin subidas ni bajadas, sin meses ni frases anteriores", () => {
+    const text = buildSentenceMessage({
+      facts: {
+        ...FACTS,
+        expenseAverage3Cents: null,
+        balanceChangeCents: null,
+        topRise: null,
+        topFall: null,
+        previousMonths: [],
+      },
+      previous: [],
+    });
+    expect(text).toContain("no hay media con la que comparar");
+    expect(text).toContain("Saldo frente al cierre del mes pasado: sin datos");
+    expect(text).toContain("Grupo que más sube: ninguno");
+    expect(text).toContain("Grupo que va por debajo: ninguno");
+    expect(text).toContain("Meses anteriores: sin datos");
+    expect(text).toContain("Todavía no has escrito ninguna");
+  });
+
+  it("el saldo que sube, y los gastos que superan a los ingresos", () => {
+    const text = buildSentenceMessage({
+      ...SENTENCE_REQUEST,
+      facts: { ...FACTS, balanceChangeCents: 20000, netCents: -98200 },
+    });
+    expect(text).toContain("ha subido 200 €");
+    expect(text).toContain("salen 982 € más de lo que entran");
+  });
+
+  it("el saldo que no se mueve", () => {
+    const text = buildSentenceMessage({
+      ...SENTENCE_REQUEST,
+      facts: { ...FACTS, balanceChangeCents: 0 },
+    });
+    expect(text).toContain("Saldo frente al cierre del mes pasado: igual");
+  });
+
+  it("las cifras de más de tres dígitos llevan punto de miles: 128.451 €", () => {
+    const text = buildSentenceMessage({
+      ...SENTENCE_REQUEST,
+      facts: { ...FACTS, expenseCents: 12845072 },
+    });
+    expect(text).toContain("128.451 €");
+  });
+});
+
+describe("instrucciones de la frase", () => {
+  it("piden una frase corta, solo con las cifras dadas, y sin inventar nombres de grupo", () => {
+    expect(SENTENCE_SYSTEM_PROMPT).toMatch(/solo.*cifras/is);
+    expect(SENTENCE_SYSTEM_PROMPT).toMatch(/150 caracteres/);
+    expect(SENTENCE_SYSTEM_PROMPT).toMatch(/otro grupo/);
+  });
+});

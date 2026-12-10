@@ -1,0 +1,121 @@
+/**
+ * El detalle del mes (encargo 014, `GET /api/reports/month`): «¿en qué se me ha ido?». Las
+ * categorías de gasto de primer nivel del periodo, de mayor a menor, con su media, sus detalles,
+ * sus comercios y sus gastos (netos de lo que les devolvieron, con lo devuelto a la vista).
+ *
+ * Mismo cálculo que el panel: el periodo y «lo normal» salen de `yearPeriods` y `normalOf`, y los
+ * totales de `dashboardRange` (que lee `ledgerRows`, neto de devoluciones). Así la cifra de la
+ * tarjeta «Gasto de <mes>» y la de esta página son siempre la misma.
+ */
+import { normalizeMerchant } from "@finanzas/categorizer";
+import type { Period } from "@finanzas/schema";
+import type { MonthCategory, MonthDetailResponse, MonthEntry } from "@finanzas/schema/api";
+import { dashboardRange, ledgerRows, nextDay } from "../books/dashboard";
+import { periodWithPrevious } from "../books/period";
+import { allReimbursements } from "../books/reimbursements";
+import type { Db } from "../db/db";
+import { normalOf, topCategories, yearPeriods } from "./spending";
+
+const UNCLASSIFIED = "Sin clasificar";
+
+/** El periodo pedido y sus anteriores: de la gráfica si es uno de sus 12; si no, el del libro. */
+function periodsOf(db: Db, today: string, month: string | undefined) {
+  const year = yearPeriods(db, today);
+  const at = month === undefined ? year.length - 1 : year.findIndex((p) => p.month === month);
+  if (at >= 0) {
+    return { year, period: year[at] as Period, previous: year.slice(0, at) };
+  }
+  const { period, previous } = periodWithPrevious(db, today, month, 3);
+  return { year, period, previous };
+}
+
+export function monthDetail(db: Db, today: string, month?: string): MonthDetailResponse {
+  const { year, period, previous } = periodsOf(db, today, month);
+  const dash = dashboardRange(db, period.month, period, previous.slice(-3));
+  const { topOf, isExpense } = topCategories(db);
+
+  // Los gastos del periodo, con su descripción y lo que les devolvieron.
+  const rows = ledgerRows(db, period.from, nextDay(period.to)).filter(isExpense);
+  const refunded = new Map<string, number>();
+  for (const r of allReimbursements(db)) {
+    refunded.set(r.expenseEntryId, (refunded.get(r.expenseEntryId) ?? 0) + r.cents);
+  }
+  const descriptions = new Map<string, string>();
+  const select = db.prepare("SELECT description FROM journal_entries WHERE id = ?");
+  for (const r of rows) {
+    descriptions.set(r.entryId, (select.get(r.entryId) as { description: string }).description);
+  }
+  const byTop = new Map<string, MonthEntry[]>();
+  for (const r of rows) {
+    const description = descriptions.get(r.entryId) ?? "";
+    const key = topOf(r.categoryId)?.id ?? "";
+    const list = byTop.get(key) ?? [];
+    list.push({
+      id: r.entryId,
+      date: r.date,
+      description,
+      merchant: normalizeMerchant(description) || description,
+      accountId: r.ownAccount,
+      cents: -r.amount,
+      refundedCents: refunded.get(r.entryId) ?? 0,
+      categoryId: r.categoryId,
+    });
+    byTop.set(key, list);
+  }
+
+  const expense = dash.categories.filter((c) => c.kind === "EXPENSE");
+  const result: MonthCategory[] = expense
+    .filter((c) => c.parentId === null)
+    .map((c) => {
+      const entries = (byTop.get(c.categoryId ?? "") ?? []).sort(
+        (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id),
+      );
+      const merchants = new Map<string, { name: string; totalCents: number; count: number }>();
+      for (const e of entries) {
+        const m = merchants.get(e.merchant) ?? { name: e.merchant, totalCents: 0, count: 0 };
+        m.totalCents += e.cents;
+        m.count += 1;
+        merchants.set(e.merchant, m);
+      }
+      return {
+        categoryId: c.categoryId,
+        name: c.categoryId === null ? UNCLASSIFIED : c.name,
+        color: c.color,
+        totalCents: c.totalCents,
+        normalCents: c.averagePrevious3Cents,
+        details: expense
+          .filter(
+            (d) =>
+              d.categoryId !== null &&
+              d.parentId !== null &&
+              topOf(d.categoryId)?.id === c.categoryId,
+          )
+          .map((d) => ({
+            categoryId: d.categoryId as string,
+            name: d.name,
+            totalCents: d.totalCents,
+          })),
+        merchants: [...merchants.values()].sort(
+          (a, b) => b.totalCents - a.totalCents || a.name.localeCompare(b.name, "es"),
+        ),
+        entries,
+      };
+    })
+    // Solo lo que tiene gasto este mes; «Sin clasificar» al final, es lo que falta por revisar.
+    .filter((c) => c.totalCents !== 0 || c.entries.length > 0)
+    .sort(
+      (a, b) =>
+        Number(a.categoryId === null) - Number(b.categoryId === null) ||
+        b.totalCents - a.totalCents ||
+        a.name.localeCompare(b.name, "es"),
+    );
+  return {
+    month: period.month,
+    period,
+    months: year.map((p) => p.month),
+    totalCents: dash.totals.expenseCents,
+    normalCents: normalOf(db, previous),
+    incomeCents: dash.totals.incomeCents,
+    categories: result,
+  };
+}

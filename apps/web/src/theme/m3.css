@@ -1,0 +1,57 @@
+/* Escala de letra y curvas de Cristal 1.2 (D23): Material 3. Salen de @finanzas/panel
+   (TIPO y CURVAS en packages/panel/src); m3.test.ts comprueba que coinciden. */
+
+:root {
+  --t-displayLarge: 57px;
+  --l-displayLarge: 64px;
+  --w-displayLarge: 300;
+  --t-displayMedium: 45px;
+  --l-displayMedium: 52px;
+  --w-displayMedium: 400;
+  --t-displaySmall: 36px;
+  --l-displaySmall: 44px;
+  --w-displaySmall: 400;
+  --t-headlineLarge: 32px;
+  --l-headlineLarge: 40px;
+  --w-headlineLarge: 700;
+  --t-headlineMedium: 28px;
+  --l-headlineMedium: 36px;
+  --w-headlineMedium: 700;
+  --t-headlineSmall: 24px;
+  --l-headlineSmall: 32px;
+  --w-headlineSmall: 500;
+  --t-titleLarge: 22px;
+  --l-titleLarge: 28px;
+  --w-titleLarge: 500;
+  --t-titleMedium: 16px;
+  --l-titleMedium: 24px;
+  --w-titleMedium: 600;
+  --t-titleSmall: 14px;
+  --l-titleSmall: 20px;
+  --w-titleSmall: 500;
+  --t-bodyLarge: 16px;
+  --l-bodyLarge: 24px;
+  --w-bodyLarge: 400;
+  --t-bodyMedium: 14px;
+  --l-bodyMedium: 20px;
+  --w-bodyMedium: 400;
+  --t-bodySmall: 12px;
+  --l-bodySmall: 16px;
+  --w-bodySmall: 400;
+  --t-labelLarge: 14px;
+  --l-labelLarge: 20px;
+  --w-labelLarge: 500;
+  --t-labelMedium: 12px;
+  --l-labelMedium: 16px;
+  --w-labelMedium: 500;
+  --t-labelSmall: 11px;
+  --l-labelSmall: 16px;
+  --w-labelSmall: 500;
+  --curva-estandar: cubic-bezier(0.2, 0, 0, 1);
+  --curva-entrada: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Web, Cristal 1.6 (D27): entrar, salir, pulsar y la cifra que viaja; y la hoja. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-hoja: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Espaciado entre letras (D27): −0,02 em en los display (36 o más); 0 en el resto. */
+  --s-display: -0.02em;
+}

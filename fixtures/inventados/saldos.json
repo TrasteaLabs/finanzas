@@ -1,0 +1,59 @@
+{
+  "BBVA seguro de hogar": {
+    "tipo": "seguro",
+    "fecha": "2026-11-01",
+    "saldoCents": 0,
+    "origen": "manual",
+    "detalle": {
+      "reciboMensualCents": 2715
+    }
+  },
+  "BBVA hipoteca": {
+    "tipo": "deuda",
+    "fecha": "2026-11-01",
+    "saldoCents": 11250000,
+    "origen": "manual",
+    "detalle": {
+      "vencimiento": "2050-06-30",
+      "proximoPagoCents": 54820
+    }
+  },
+  "BBVA préstamo personal": {
+    "tipo": "deuda",
+    "fecha": "2026-11-01",
+    "saldoCents": 512340,
+    "origen": "manual",
+    "detalle": {
+      "vencimiento": "2029-08-31",
+      "proximoPagoCents": 17640,
+      "proximoRecibo": "2026-11-30"
+    }
+  },
+  "Movimientos Mi Cuenta MyInvestor ES0099990002000000000003.csv": {
+    "cuenta": "ES0099990002000000000003",
+    "tipo": "cuenta",
+    "fecha": "2026-11-01",
+    "saldoCents": 53852,
+    "origen": "manual"
+  },
+  "Movimientos PIAS Ahorro.xlsx": {
+    "tipo": "pias",
+    "fecha": "2026-11-01",
+    "saldoCents": 62040,
+    "origen": "manual"
+  },
+  "Movimientos cuenta ahorro compartida ES0099990001000000000002.xlsx": {
+    "cuenta": "ES0099990001000000000002",
+    "tipo": "cuenta",
+    "fecha": "2026-11-01",
+    "saldoCents": 306287,
+    "origen": "extracto"
+  },
+  "Movimientos cuenta personal ES0099990001000000000001.xlsx": {
+    "cuenta": "ES0099990001000000000001",
+    "tipo": "cuenta",
+    "fecha": "2026-10-30",
+    "saldoCents": 681029,
+    "origen": "extracto"
+  }
+}

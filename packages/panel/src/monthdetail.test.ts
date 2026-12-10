@@ -1,0 +1,125 @@
+/** El detalle del mes (encargo 014). Datos inventados. */
+import { describe, expect, it } from "vitest";
+import { formatCents, formatEuros } from "./format";
+import { type MonthDetailData, monthDetailView } from "./monthdetail";
+
+const cat = (
+  over: Partial<MonthDetailData["categories"][number]>,
+): MonthDetailData["categories"][number] => ({
+  categoryId: "comida",
+  name: "Comida",
+  totalCents: 0,
+  normalCents: 0,
+  details: [],
+  merchants: [],
+  entries: [],
+  ...over,
+});
+
+const base: MonthDetailData = {
+  month: "2026-11",
+  period: { from: "2026-11-01", to: "2026-11-30", kind: "CALENDAR" },
+  months: ["2026-09", "2026-10", "2026-11"],
+  totalCents: 50000,
+  normalCents: 45000,
+  incomeCents: 200000,
+  categories: [],
+};
+
+describe("monthDetailView", () => {
+  it("título, rango, total, lo normal y los meses con anterior y siguiente", () => {
+    const v = monthDetailView(base);
+    expect(v).toMatchObject({
+      title: "Gasto de noviembre",
+      range: "del 1 al 30 nov",
+      total: formatCents(50000),
+      normal: `Lo normal: ${formatEuros(45000)}`,
+      income: `Entraron ${formatEuros(200000)}`,
+      previous: "2026-10",
+      next: null,
+      empty: "No hay gastos en este mes.",
+    });
+    expect(v.options[0]).toEqual({ month: "2026-09", label: "Septiembre 2026" });
+    const first = monthDetailView({ ...base, month: "2026-09" });
+    expect([first.previous, first.next]).toEqual([null, "2026-10"]);
+    const outside = monthDetailView({ ...base, month: "2025-01", normalCents: null });
+    expect([outside.previous, outside.next, outside.normal]).toEqual([null, null, null]);
+    const payday = monthDetailView({
+      ...base,
+      period: { from: "2026-10-27", to: "2026-11-26", kind: "PAYDAY" },
+    });
+    expect(payday.range).toBe("del 27 oct al 26 nov");
+  });
+
+  it("cada categoría con su barra, su marca y la comparación con lo normal", () => {
+    const v = monthDetailView({
+      ...base,
+      categories: [
+        cat({ categoryId: "casa", name: "Casa", totalCents: 40000, normalCents: 20000 }),
+        cat({ totalCents: 10000, normalCents: 10500 }),
+        cat({ categoryId: "ocio", name: "Ocio", totalCents: 3000, normalCents: 0 }),
+        cat({ categoryId: "ropa", name: "Ropa", totalCents: 2000, normalCents: 8000 }),
+        cat({ categoryId: "x", name: "X", totalCents: 0, normalCents: 0 }),
+        cat({ categoryId: "y", name: "Y", totalCents: 10300, normalCents: 10000 }),
+        cat({ categoryId: null, name: "Sin clasificar", totalCents: -500, normalCents: 0 }),
+      ],
+    });
+    expect(v.rows.map((r) => [r.key, r.part, r.mark, r.compare])).toEqual([
+      ["casa", 1, 0.5, `${formatEuros(20000)} más que lo normal`],
+      ["comida", 0.25, 10500 / 40000, "como siempre"],
+      ["ocio", 3000 / 40000, null, "nuevo este mes"],
+      ["ropa", 2000 / 40000, 0.2, `${formatEuros(6000)} menos que lo normal`],
+      ["x", 0, null, "como siempre"],
+      ["y", 10300 / 40000, 0.25, "como siempre"],
+      ["sin", 0, null, "como siempre"],
+    ]);
+    expect(v.empty).toBeNull();
+  });
+
+  it("detalles, comercios con sus veces y gastos con lo devuelto a la vista", () => {
+    const [row] = monthDetailView({
+      ...base,
+      categories: [
+        cat({
+          totalCents: 5000,
+          details: [{ categoryId: "restaurantes", name: "Restaurantes", totalCents: 5000 }],
+          merchants: [
+            { name: "CENA INVENTADA", totalCents: 1000, count: 1 },
+            { name: "BAR INVENTADO", totalCents: 4000, count: 2 },
+          ],
+          entries: [
+            {
+              id: "e1",
+              date: "2026-11-08",
+              description: "CENA INVENTADA",
+              merchant: "CENA INVENTADA",
+              accountId: "bbva",
+              cents: 1000,
+              refundedCents: 3000,
+            },
+            {
+              id: "e2",
+              date: "2026-11-02",
+              description: "BAR INVENTADO",
+              merchant: "BAR INVENTADO",
+              accountId: "bbva",
+              cents: 2000,
+              refundedCents: 0,
+            },
+          ],
+        }),
+      ],
+    }).rows;
+    expect(row?.details).toEqual([
+      { key: "restaurantes", name: "Restaurantes", value: formatEuros(5000) },
+    ]);
+    expect(row?.merchants.map((m) => m.count)).toEqual(["1 vez", "2 veces"]);
+    expect(row?.entries[0]?.refund).toBe(`${formatCents(4000)} − ${formatCents(3000)} devueltos`);
+    expect(row?.entries[1]?.refund).toBeNull();
+  });
+
+  it("sin nada en ninguna categoría, sin barras", () => {
+    const v = monthDetailView({ ...base, categories: [cat({})] });
+    expect(v.rows[0]).toMatchObject({ part: 0, mark: null });
+  });
+});

@@ -1,0 +1,143 @@
+/**
+ * Textos y resúmenes de Recibos (encargo 007, P3), iguales en la web y en el móvil (P5). Puro: no
+ * lee el reloj ni depende de `@finanzas/schema`; recibe lo mínimo de cada fila.
+ *
+ * Nada se entiende solo por color (H11): cada estado lleva palabra, y cada barra, su resumen en
+ * texto para el lector de pantalla.
+ */
+import { formatCents, formatSignedPercent, MINUS, shortDate } from "./format";
+import { spoken } from "./privacy";
+
+export type BillStatusName = "PAID" | "PENDING" | "LATE" | "STOPPED" | "NOT_THIS_MONTH";
+
+export const BILL_TEXTS = {
+  title: "Recibos",
+  left: "Queda por pagar de recibos",
+  paid: "Pagado",
+  free: "Libre hasta la nómina",
+  loans: "Cuotas de préstamo",
+  own: "A tus cuentas",
+  ownNote: "No es gasto: es dinero que pasa a otra cuenta tuya.",
+  loanNote: "Las cuotas se gestionan en Patrimonio.",
+  stopped: "Parados",
+  proposalsTitle: "Posibles recibos",
+  noProposals: "No he visto nada nuevo que se repita.",
+  tooLittle:
+    "Aún no veo recibos. Necesito al menos 3 meses de movimientos para saber cuáles se repiten.",
+  noPayday: "Aún no sé cuándo cobras. Elige cuál de tus ingresos es la nómina.",
+  noBalance: "No sé el saldo de esa cuenta.",
+  offline: "El servidor de casa no contesta.",
+  status: {
+    PAID: "Pagado",
+    PENDING: "Pendiente",
+    LATE: "Retrasado",
+    STOPPED: "Parado",
+    NOT_THIS_MONTH: "No toca este mes",
+  } satisfies Record<BillStatusName, string>,
+} as const;
+
+/**
+ * La frase de «sin conexión» (011, H10). Con la hora (`HH:MM`) de los últimos datos buenos, avisa de
+ * que se enseñan esos; sin ella, es la de la web.
+ */
+export function billsOfflineText(at: string | null): string {
+  return at === null
+    ? `${BILL_TEXTS.offline} Reintenta cuando vuelva; no he cambiado nada.`
+    : `${BILL_TEXTS.offline} Te enseño los recibos de las ${at}.`;
+}
+
+/** La fila mínima que necesitan los textos. */
+export interface BillRowText {
+  name: string;
+  status: BillStatusName;
+  dueOn: string | null;
+  paidOn: string | null;
+  paidCents: number | null;
+  expectedCents: number;
+  variable: boolean;
+  daysLate: number;
+}
+
+/** «unos 61 €» si el importe varía; con céntimos si es fijo. */
+export function amountText(row: Pick<BillRowText, "variable" | "expectedCents">): string {
+  return row.variable
+    ? `unos ${formatCents(row.expectedCents).replace(/,\d{2}/, "")}`
+    : formatCents(row.expectedCents);
+}
+
+/** Estado con fecha: «Pagado el 12 nov», «Retrasado desde el 8 nov», «Pendiente, vence el 26 nov». */
+export function statusLine(row: BillRowText): string {
+  const word = BILL_TEXTS.status[row.status];
+  if (row.status === "PAID" && row.paidOn) return `${word} el ${shortDate(row.paidOn)}`;
+  if (row.status === "LATE" && row.dueOn) return `${word} desde el ${shortDate(row.dueOn)}`;
+  if (row.status === "PENDING" && row.dueOn) return `${word}, vence el ${shortDate(row.dueOn)}`;
+  return word;
+}
+
+/** El `aria-label` de una fila: nombre, estado con fecha e importe. */
+export function billLabel(row: BillRowText): string {
+  const amount =
+    row.status === "PAID" && row.paidCents !== null ? formatCents(row.paidCents) : amountText(row);
+  return spoken(`${row.name}: ${statusLine(row)}, ${amount}`);
+}
+
+/** Lo pagado frente al total del mes: porcentaje (0-100) y su texto. */
+export function billsSummary(paidCents: number, leftCents: number): { pct: number; label: string } {
+  const total = paidCents + leftCents;
+  const pct = total === 0 ? 0 : Math.round((paidCents / total) * 100);
+  return {
+    pct,
+    label: spoken(
+      `${BILL_TEXTS.paid} ${pct} %: ${formatCents(paidCents)} de ${formatCents(total)}`,
+    ),
+  };
+}
+
+/** Resumen en texto de la gráfica de cargos de un recibo. */
+export function chargesSummary(name: string, amounts: readonly number[]): string {
+  if (amounts.length === 0) return `Todavía no hay cargos de ${name}.`;
+  const last = amounts[amounts.length - 1] as number;
+  const min = Math.min(...amounts);
+  const max = Math.max(...amounts);
+  const n = amounts.length === 1 ? "El único cargo" : `Últimos ${amounts.length} cargos`;
+  return min === max
+    ? `${n} de ${name}: ${formatCents(last)} siempre.`
+    : `${n} de ${name}: entre ${formatCents(min)} y ${formatCents(max)}; el último, ${formatCents(last)}.`;
+}
+
+export interface FreeText {
+  freeCents: number;
+  billsCents: number;
+  loansCents: number;
+  ownCents: number;
+  balanceCents: number;
+  count: number;
+  until: string;
+}
+
+/** «Te faltan 214,30 € hasta la nómina» o «Libre hasta la nómina del 4 dic: 1.200,00 €». */
+export function freeSummary(free: FreeText): string {
+  return free.freeCents < 0
+    ? `Te faltan ${formatCents(-free.freeCents)} hasta la nómina del ${shortDate(free.until)}`
+    : `${BILL_TEXTS.free} del ${shortDate(free.until)}: ${formatCents(free.freeCents)}`;
+}
+
+/** El desglose en una línea: «saldo − recibos − cuotas − a tus cuentas = libre» (sin cero). */
+export function freeBreakdown(free: FreeText): string {
+  const parts = [`saldo de hoy ${formatCents(free.balanceCents)}`];
+  if (free.billsCents > 0) parts.push(`${MINUS} recibos ${formatCents(free.billsCents)}`);
+  if (free.loansCents > 0) parts.push(`${MINUS} cuotas ${formatCents(free.loansCents)}`);
+  if (free.ownCents > 0) parts.push(`${MINUS} a tus cuentas ${formatCents(free.ownCents)}`);
+  return `${parts.join(" ")} = ${formatCents(free.freeCents)}`;
+}
+
+/** «Sube: de 39,90 € a 42,90 € desde el 26 oct (+7,5 %)»; «Baja» si el importe baja. */
+export function changeText(change: {
+  on: string;
+  fromCents: number;
+  toCents: number;
+  direction: "UP" | "DOWN";
+}): string {
+  const bp = Math.round(((change.toCents - change.fromCents) / change.fromCents) * 10_000);
+  return `${change.direction === "UP" ? "Sube" : "Baja"}: de ${formatCents(change.fromCents)} a ${formatCents(change.toCents)} desde el ${shortDate(change.on)} (${formatSignedPercent(bp)})`;
+}

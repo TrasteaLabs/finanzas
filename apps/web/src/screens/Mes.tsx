@@ -1,0 +1,218 @@
+import { type MonthCategoryRow, monthDetailView } from "@finanzas/panel";
+import { AccountsResponse, CategoriesResponse, MonthDetailResponse } from "@finanzas/schema/api";
+import { useState } from "react";
+import { useApi } from "../ApiContext";
+import { Cristal, Pildora } from "../cristal";
+import { EntrySheet } from "../entries/EntrySheet";
+import { formatDate } from "../format";
+import { Cabecera, Status } from "../ui";
+import { useLoad } from "../useLoad";
+import { Flujo } from "./home/Flujo";
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** El mes de la URL (`#/mes?mes=2026-10`); sin él, el de hoy. */
+function monthFromUrl(): string | undefined {
+  const m = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("mes") ?? "";
+  return MONTH.test(m) ? m : undefined;
+}
+
+const goMonth = (m: string) => {
+  window.location.hash = `#/mes?mes=${m}`;
+};
+
+/** Una categoría: su fila con barra y, abierta, sus detalles, comercios y gastos. */
+function Categoria({
+  row,
+  open,
+  onToggle,
+  onEntry,
+  accountName,
+}: {
+  row: MonthCategoryRow;
+  open: boolean;
+  onToggle: () => void;
+  onEntry: (id: string) => void;
+  accountName: (id: string) => string;
+}) {
+  const pct = (v: number) => `${Math.min(1, v) * 100}%`;
+  return (
+    <li className={open ? "mc abierta" : "mc"}>
+      <button
+        type="button"
+        className="mc-fila t"
+        aria-expanded={open}
+        onClick={onToggle}
+        data-testid="mes-categoria"
+      >
+        <span className="mc-n">{row.name}</span>
+        <span className="mc-v">{row.value}</span>
+        <span className="mc-barra" aria-hidden="true">
+          <i
+            className={row.categoryId === null ? "sin" : undefined}
+            style={{ width: pct(row.part) }}
+          />
+          {row.mark !== null && <b style={{ left: pct(row.mark) }} />}
+        </span>
+        <span className="mc-s">{row.compare}</span>
+        <span className="mc-flecha" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="mc-detalle">
+          {row.details.length > 1 && (
+            <div className="mc-bloque">
+              <h4>Por detalle</h4>
+              <ul>
+                {row.details.map((d) => (
+                  <li key={d.key}>
+                    <span>{d.name}</span>
+                    <span className="v">{d.value}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="mc-bloque">
+            <h4>Comercios</h4>
+            <ul>
+              {row.merchants.map((m) => (
+                <li key={m.key}>
+                  <span>
+                    {m.name} <span className="mc-veces">· {m.count}</span>
+                  </span>
+                  <span className="v">{m.value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="mc-bloque mc-movs">
+            <h4>Movimientos</h4>
+            <ul>
+              {row.entries.map((e) => (
+                <li key={e.id}>
+                  <button type="button" className="mc-mov t" onClick={() => onEntry(e.id)}>
+                    <span className="d">{formatDate(e.date)}</span>
+                    <span className="n">
+                      {e.description}
+                      <span className="mc-veces"> · {accountName(e.accountId)}</span>
+                    </span>
+                    <span className="v">
+                      {e.value}
+                      {e.refund && <span className="mc-devuelto">{e.refund}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * El detalle del mes (014, `#/mes?mes=…`): «¿en qué se me ha ido?». El selector de mes, la cifra
+ * con lo normal (la misma que «Gasto de <mes>» de Inicio), las categorías de mayor a menor con su
+ * barra y su comparación y, al abrir una, sus comercios y movimientos (con lo devuelto a la vista).
+ * Un movimiento abre la misma hoja que en Movimientos. Debajo, adónde fue el dinero.
+ */
+export function Mes() {
+  const api = useApi();
+  const [month] = useState(monthFromUrl);
+  const [version, setVersion] = useState(0);
+  const s = useLoad(
+    () => api.get("/api/reports/month", MonthDetailResponse, month ? { month } : {}),
+    `mes-${month ?? "hoy"}-${version}`,
+  );
+  const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats-mes");
+  const accounts = useLoad(() => api.get("/api/accounts", AccountsResponse), "cuentas-mes");
+  const [open, setOpen] = useState<string | null>(null);
+  const [entry, setEntry] = useState<string | null>(null);
+  const view = s.data ? monthDetailView(s.data) : null;
+  const accName = (id: string) => accounts.data?.accounts.find((a) => a.id === id)?.name ?? id;
+  return (
+    <section className="pantalla mes-detalle ancha">
+      <Cabecera titulo={view?.title ?? "Gasto del mes"}>
+        <Pildora mini href="#/inicio">
+          Volver a Inicio
+        </Pildora>
+      </Cabecera>
+      <Status s={s} filas={6}>
+        {(d) => {
+          const v = monthDetailView(d);
+          return (
+            <>
+              <div className="mes-selector">
+                <Pildora
+                  mini
+                  aria-label="Mes anterior"
+                  disabled={v.previous === null}
+                  onClick={() => v.previous && goMonth(v.previous)}
+                >
+                  <span aria-hidden="true">‹</span>
+                </Pildora>
+                <label>
+                  <span className="sr-only">Mes</span>
+                  <select value={d.month} onChange={(e) => goMonth(e.target.value)}>
+                    {!d.months.includes(d.month) && <option value={d.month}>{d.month}</option>}
+                    {v.options.map((o) => (
+                      <option key={o.month} value={o.month}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Pildora
+                  mini
+                  aria-label="Mes siguiente"
+                  disabled={v.next === null}
+                  onClick={() => v.next && goMonth(v.next)}
+                >
+                  <span aria-hidden="true">›</span>
+                </Pildora>
+              </div>
+              <div className="mes-cifra">
+                <span className="que">{v.range}</span>
+                <span className="mes-v grande" data-testid="mes-total">
+                  {v.total}
+                </span>
+                {v.normal && <span className="pie">{v.normal}</span>}
+                <span className="pie">{v.income}</span>
+              </div>
+              <Cristal as="section" aria-labelledby="mes-cats-t" className="mes-cats">
+                <h3 id="mes-cats-t">En qué se ha ido</h3>
+                {v.empty ? (
+                  <p className="vacio-txt">{v.empty}</p>
+                ) : (
+                  <ul className="mc-lista">
+                    {v.rows.map((r) => (
+                      <Categoria
+                        key={r.key}
+                        row={r}
+                        open={open === r.key}
+                        onToggle={() => setOpen(open === r.key ? null : r.key)}
+                        onEntry={setEntry}
+                        accountName={accName}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Cristal>
+              <Flujo version={`${d.period.from}-${version}`} month={d.month} />
+            </>
+          );
+        }}
+      </Status>
+      {entry && (
+        <EntrySheet
+          entryId={entry}
+          categories={cats.data?.categories ?? []}
+          accountName={accName}
+          onClose={() => setEntry(null)}
+          onChanged={() => setVersion((n) => n + 1)}
+        />
+      )}
+    </section>
+  );
+}

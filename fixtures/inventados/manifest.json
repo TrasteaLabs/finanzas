@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "bbva-personal",
+      "name": "BBVA cuenta personal",
+      "institution": "BBVA",
+      "iban": "ES0099990001000000000001",
+      "openingDate": "2025-08-18",
+      "openingBalanceCents": 385210,
+      "openingSource": {
+        "kind": "extract-first-balance",
+        "note": "Saldo 'Disponible' tras el primer movimiento (3.783,85 €) menos su importe (-68,25 €)."
+      },
+      "parsers": [
+        "bbva-cuenta",
+        "bbva-cuenta-fecha-valor"
+      ],
+      "files": [
+        "Movimientos cuenta personal ES0099990001000000000001.xlsx"
+      ],
+      "cards": [
+        {
+          "last4": "4821",
+          "alias": "Tarjeta BBVA"
+        }
+      ],
+      "notificationPackages": [
+        "com.bbva.bbvacontigo"
+      ]
+    },
+    {
+      "id": "bbva-ahorro",
+      "name": "BBVA cuenta de ahorro compartida",
+      "institution": "BBVA",
+      "iban": "ES0099990001000000000002",
+      "openingDate": "2024-09-06",
+      "openingBalanceCents": 61250,
+      "openingSource": {
+        "kind": "extract-first-balance",
+        "note": "Saldo 'Disponible' tras el primer movimiento (677,50 €) menos su importe (65,00 €)."
+      },
+      "parsers": [
+        "bbva-cuenta",
+        "bbva-cuenta-fecha-valor"
+      ],
+      "files": [
+        "Movimientos cuenta ahorro compartida ES0099990001000000000002.xlsx"
+      ]
+    },
+    {
+      "id": "myinvestor-cuenta",
+      "name": "MyInvestor cuenta",
+      "institution": "MyInvestor",
+      "iban": "ES0099990002000000000003",
+      "openingDate": "2025-10-08",
+      "openingBalanceCents": 1250,
+      "openingSource": {
+        "kind": "independent",
+        "note": "Saldo de la app de MyInvestor antes del primer movimiento del extracto (12,50 €), apuntado a mano; no sale de saldos.json."
+      },
+      "parsers": [
+        "myinvestor"
+      ],
+      "files": [
+        "Movimientos Mi Cuenta MyInvestor ES0099990002000000000003.csv"
+      ]
+    },
+    {
+      "id": "bbva-pias",
+      "name": "BBVA PIAS",
+      "institution": "BBVA",
+      "openingDate": "2026-02-16",
+      "openingBalanceCents": 0,
+      "openingSource": {
+        "kind": "unknown",
+        "note": "El extracto solo trae las aportaciones desde febrero de 2026; no se conoce el saldo previo; se deja 0."
+      },
+      "parsers": [
+        "bbva-pias"
+      ],
+      "files": [
+        "Movimientos PIAS Ahorro.xlsx"
+      ],
+      "excludeFromVerify": {
+        "reason": "Su saldo es una valoración (aportaciones más rentabilidad): hacen falta apuntes de valoración para cuadrarlo."
+      }
+    },
+    {
+      "id": "efectivo",
+      "name": "Efectivo",
+      "openingDate": "2026-11-04",
+      "openingBalanceCents": 0,
+      "openingSource": {
+        "kind": "independent",
+        "note": "La cuenta de efectivo empieza con 0 € el 2026-11-04."
+      },
+      "excludeFromVerify": {
+        "reason": "No hay extracto: el saldo es lo que se apunta a mano y las retiradas de cajero que se confirman."
+      }
+    }
+  ]
+}

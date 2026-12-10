@@ -1,0 +1,223 @@
+/**
+ * La vista del gasto del panel de escritorio (encargo 014): la tarjeta «Gasto de <mes>» con sus
+ * tres fichas y la gráfica apilada de 12 meses. Solo textos y números ya decididos; la web (y el
+ * móvil, después) los pinta. Los colores los pone el cliente por `slot` (paleta de categorías de
+ * Cristal en claro y oscuro); «Sin clasificar» va en gris y «Otras» agrupa lo que no cabe.
+ */
+import { formatCents, formatEuros, monthName, shortMonth } from "./format";
+
+/** Lo que llega en `PanelResponse.spending` (sin depender de Zod). */
+export interface SpendingData {
+  month: string;
+  totalCents: number;
+  normalCents: number | null;
+  loans: { cents: number; count: number; paidCount: number } | null;
+  subscriptions: { monthlyCents: number; count: number; proratedCount: number };
+  rest: {
+    cents: number;
+    top: { categoryId: string | null; name: string; cents: number } | null;
+  };
+  year: {
+    months: readonly string[];
+    firstMonth: string | null;
+    series: readonly {
+      categoryId: string | null;
+      name: string;
+      color: string | null;
+      cents: readonly number[];
+    }[];
+  };
+}
+
+/** A dónde lleva cada ficha: el cliente decide la ruta. */
+export type SpendingTarget = "LOANS" | "SUBSCRIPTIONS" | "MONTH";
+
+export interface SpendingCardView {
+  target: SpendingTarget;
+  title: string;
+  /** «1.234,56 €» (o la máscara del modo privado). */
+  amount: string;
+  line: string;
+}
+
+/** Categorías con color propio en la gráfica; las demás van juntas en «Otras». */
+export const CHART_SLOTS = 5;
+
+/** Un tramo de una barra: `slot` 0..4 son las categorías, `OTHER` las demás y `NONE` sin clasificar. */
+export type ChartSlot = number | "OTHER" | "NONE";
+
+export interface ChartLegendItem {
+  slot: ChartSlot;
+  name: string;
+  /** El id de la categoría (`null` en «Otras» y «Sin clasificar»). */
+  categoryId: string | null;
+}
+
+export interface ChartMonthView {
+  month: string;
+  /** «nov». */
+  label: string;
+  /** «noviembre de 2026: 1.234 €». */
+  title: string;
+  current: boolean;
+  /** Antes del primer mes con datos: la barra no se pinta (no es un cero). */
+  noData: boolean;
+  totalCents: number;
+  totalText: string;
+  /** De abajo arriba, en el orden de la leyenda; sin tramos a cero. */
+  segments: { slot: ChartSlot; name: string; cents: number; text: string }[];
+}
+
+export interface YearChartView {
+  months: ChartMonthView[];
+  legend: ChartLegendItem[];
+  /** El mes más alto (0 sin datos). */
+  maxCents: number;
+  /** El eje: su tope redondo (las barras se miden contra él) y sus marcas, de 0 hacia arriba. */
+  axis: { topCents: number; ticks: { cents: number; text: string }[] };
+  /** Media de los meses con datos, para la línea de referencia; `null` con menos de 3. */
+  averageCents: number | null;
+  averageText: string | null;
+  empty: boolean;
+}
+
+export interface SpendingView {
+  /** «Gasto de noviembre». */
+  title: string;
+  amount: string;
+  /** «Lo normal: 1.100 €» o `null` sin meses anteriores. */
+  normal: string | null;
+  cards: SpendingCardView[];
+  year: YearChartView;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function loansCard(loans: NonNullable<SpendingData["loans"]>): SpendingCardView {
+  // El importe es lo ya cargado; la línea dice cuántas cuotas faltan por pasar este mes.
+  const { count, paidCount } = loans;
+  const line =
+    count === 0
+      ? "Pagos sin cuota asignada"
+      : count === 1
+        ? paidCount === 1
+          ? "Ya ha pasado"
+          : "Aún no ha pasado"
+        : paidCount === count
+          ? `Las ${count} ya han pasado`
+          : `${paidCount} de ${count} ya han pasado`;
+  return { target: "LOANS", title: "Préstamos", amount: formatCents(loans.cents), line };
+}
+
+function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
+  const line =
+    s.count === 0
+      ? "Ningún recibo en Suscripciones"
+      : s.proratedCount === 0
+        ? `${plural(s.count, "activa", "activas")} · al mes`
+        : `${plural(s.count, "activa", "activas")} · ${s.proratedCount === 1 ? "la no mensual, prorrateada" : `${s.proratedCount} no mensuales, prorrateadas`}`;
+  return {
+    target: "SUBSCRIPTIONS",
+    title: "Suscripciones",
+    amount: formatCents(s.monthlyCents),
+    line,
+  };
+}
+
+function restCard(rest: SpendingData["rest"]): SpendingCardView {
+  return {
+    target: "MONTH",
+    title: "Resto del gasto",
+    amount: formatCents(rest.cents),
+    line: rest.top ? `Lo que más pesa: ${rest.top.name}` : "Nada más este mes",
+  };
+}
+
+/** Media de céntimos con la mitad hacia arriba (los totales de la gráfica nunca son negativos). */
+function average(values: readonly number[]): number {
+  const sum = values.reduce((a, b) => a + b, 0);
+  return Math.floor((2 * sum + values.length) / (2 * values.length));
+}
+
+/**
+ * Marcas del eje: 0 y pasos redondos (1, 2 o 5 por una potencia de 10) hasta cubrir `max`; como
+ * mucho cuatro por encima de 0. Sin gasto, solo el 0.
+ */
+export function axisTicks(maxCents: number): number[] {
+  if (maxCents <= 0) return [0];
+  const raw = maxCents / 4;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * pow).find((x) => x >= raw) as number;
+  const steps = Math.ceil(maxCents / step);
+  return Array.from({ length: steps + 1 }, (_, i) => i * step);
+}
+
+/** La gráfica: las `CHART_SLOTS` categorías que más pesan en el año, «Otras» y «Sin clasificar». */
+export function yearChart(year: SpendingData["year"]): YearChartView {
+  const total = (cents: readonly number[]) => cents.reduce((a, b) => a + b, 0);
+  const classified = year.series.filter((s) => s.categoryId !== null);
+  const ranked = [...classified].sort((a, b) => total(b.cents) - total(a.cents));
+  const named = ranked.slice(0, CHART_SLOTS);
+  const others = ranked.slice(CHART_SLOTS);
+  const none = year.series.find((s) => s.categoryId === null);
+  const legend: ChartLegendItem[] = [
+    ...named.map((s, i) => ({ slot: i, name: s.name, categoryId: s.categoryId })),
+    ...(others.length > 0 ? [{ slot: "OTHER" as const, name: "Otras", categoryId: null }] : []),
+    ...(none ? [{ slot: "NONE" as const, name: "Sin clasificar", categoryId: null }] : []),
+  ];
+  const firstAt =
+    year.firstMonth === null ? year.months.length : year.months.indexOf(year.firstMonth);
+  const last = year.months.length - 1;
+  const months = year.months.map((month, i): ChartMonthView => {
+    const segments = [
+      ...named.map((s, slot) => ({ slot, name: s.name, cents: s.cents[i] ?? 0 })),
+      { slot: "OTHER" as const, name: "Otras", cents: total(others.map((s) => s.cents[i] ?? 0)) },
+      { slot: "NONE" as const, name: "Sin clasificar", cents: none?.cents[i] ?? 0 },
+    ]
+      .filter((s) => s.cents > 0)
+      .map((s) => ({ ...s, text: formatEuros(s.cents) }));
+    const totalCents = segments.reduce((n, s) => n + s.cents, 0);
+    const name = `${monthName(month)} de ${month.slice(0, 4)}`;
+    return {
+      month,
+      label: shortMonth(month),
+      title: `${name}: ${formatEuros(totalCents)}`,
+      current: i === last,
+      noData: i < firstAt,
+      totalCents,
+      totalText: formatEuros(totalCents),
+      segments,
+    };
+  });
+  const withData = months.filter((m) => !m.noData).map((m) => m.totalCents);
+  const averageCents = withData.length < 3 ? null : average(withData);
+  const maxCents = Math.max(0, ...months.map((m) => m.totalCents));
+  const ticks = axisTicks(maxCents);
+  return {
+    months,
+    legend,
+    maxCents,
+    axis: {
+      topCents: ticks[ticks.length - 1] as number,
+      ticks: ticks.map((cents) => ({ cents, text: formatEuros(cents) })),
+    },
+    averageCents,
+    averageText: averageCents === null ? null : `media ${formatEuros(averageCents)}`,
+    empty: year.series.length === 0,
+  };
+}
+
+/** Todo el bloque de gasto del panel. */
+export function spendingView(data: SpendingData): SpendingView {
+  return {
+    title: `Gasto de ${monthName(data.month)}`,
+    amount: formatCents(data.totalCents),
+    normal: data.normalCents === null ? null : `Lo normal: ${formatEuros(data.normalCents)}`,
+    cards: [
+      ...(data.loans ? [loansCard(data.loans)] : []),
+      subscriptionsCard(data.subscriptions),
+      restCard(data.rest),
+    ],
+    year: yearChart(data.year),
+  };
+}

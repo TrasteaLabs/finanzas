@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Finanzas",
+    "slug": "finanzas",
+    "scheme": "finanzas",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "es.finanzas.mobile"
+    },
+    "android": {
+      "package": "es.finanzas.mobile",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "color": "#1B6B5A"
+        }
+      ],
+      "./plugins/with-proguard-rules.js",
+      "./plugins/with-cxx-staging-dir.js",
+      "expo-web-browser",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/GoogleSansFlex-300.ttf",
+            "./assets/fonts/GoogleSansFlex-400.ttf",
+            "./assets/fonts/GoogleSansFlex-500.ttf",
+            "./assets/fonts/GoogleSansFlex-600.ttf",
+            "./assets/fonts/GoogleSansFlex-700.ttf"
+          ]
+        }
+      ]
+    ]
+  }
+}

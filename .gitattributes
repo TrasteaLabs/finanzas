@@ -1,0 +1,31 @@
+# LF en todo el repo, también al clonar en Windows (Biome y .editorconfig lo exigen).
+* text=auto eol=lf
+
+# Scripts de Windows, si algún día los hay.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binarios: sin conversión.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.jar binary
+*.keystore binary
+*.jks binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.sqlite binary
+*.db binary
+*.xlsx binary
+
+# Datos de prueba inventados: con el formato del banco (el CSV de MyInvestor, con CRLF), sin
+# conversión. Los escribe scripts/fixtures-inventados.ts.
+fixtures/inventados/** -text

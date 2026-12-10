@@ -1,0 +1,58 @@
+# Servidor en casa (fase 2, paquete 2e). Instrucciones en infra/README.md.
+#
+#   docker compose -f infra/docker-compose.yml up -d --build
+#
+# - api: API + web. Puerto publicado SOLO en 127.0.0.1 (regla 24); desde fuera se entra por
+#   Tailscale (`tailscale serve`).
+# - backup: copia diaria de la base, cifrada con rclone crypt y subida a Google Drive.
+#
+# La base vive en un volumen de Docker con nombre (`finanzas_data`), no en una carpeta de Windows:
+# SQLite con WAL sobre carpetas compartidas de Windows puede corromperse.
+# FINANZAS_CONFIG_DIR es la carpeta de configuración fuera del repo (manifiesto, saldos y
+# rclone/rclone.conf). Por defecto, `.finanzas` en la carpeta del usuario: USERPROFILE en
+# Windows, HOME en Linux y macOS.
+name: finanzas
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+      target: api
+    image: finanzas-api:latest
+    restart: unless-stopped
+    # Secretos (FINANZAS_TOKEN) en el .env de la raíz del repo, que no se versiona (regla 22).
+    env_file: ../.env
+    # Esto manda sobre el .env: dentro del contenedor las rutas y el host son estos.
+    environment:
+      FINANZAS_HOST: 0.0.0.0
+      FINANZAS_PORT: "8787"
+      FINANZAS_DB_PATH: /data/finanzas.sqlite
+      FINANZAS_MANIFEST: /config/manifest.json
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - data:/data
+      - ${FINANZAS_CONFIG_DIR:-${USERPROFILE:-${HOME}}/.finanzas}:/config:ro
+    # La API no necesita rclone.conf (acceso a Drive y contraseña del crypt): se tapa con una
+    # carpeta vacía en memoria.
+    tmpfs:
+      - /config/rclone
+
+  backup:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+      target: backup
+    image: finanzas-backup:latest
+    restart: unless-stopped
+    environment:
+      FINANZAS_DB_PATH: /data/finanzas.sqlite
+    volumes:
+      - data:/data
+      - backups:/backups
+      - ${FINANZAS_CONFIG_DIR:-${USERPROFILE:-${HOME}}/.finanzas}/rclone:/config/rclone:ro
+
+volumes:
+  data:
+  backups:

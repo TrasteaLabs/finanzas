@@ -1,0 +1,41 @@
+/** Un grupo que sube o baja, tal como sale de casa: el nombre ya es el permitido (`AiFacts`). */
+export interface AiGroupMove {
+  group: string;
+  deltaCents: number;
+  percent: number;
+}
+
+/**
+ * Lo único que sale de casa para la frase del mes (encargo 002, P5, H3): cifras agregadas y, como
+ * mucho, el nombre de un grupo por defecto (cualquier otro va como «otro grupo»). Es la forma de
+ * `MonthFacts` de `@finanzas/panel`; sin cuentas, conceptos, comercios ni IBAN.
+ */
+export interface AiFacts {
+  month: string;
+  day: number;
+  daysInMonth: number;
+  expenseCents: number;
+  incomeCents: number;
+  expenseAverage3Cents: number | null;
+  netCents: number;
+  balanceChangeCents: number | null;
+  topRise: AiGroupMove | null;
+  topFall: AiGroupMove | null;
+  previousMonths: { month: string; expenseCents: number; incomeCents: number }[];
+  /** Las únicas cifras que la frase puede decir (euros enteros, porcentajes, días). */
+  numbers: number[];
+}
+
+export interface SentenceRequest {
+  facts: AiFacts;
+  /** Las últimas frases escritas por la IA (nunca las de respaldo), para no repetirse. */
+  previous: string[];
+}
+
+export interface SentenceResult {
+  /** Lo que escribió el modelo, sin validar: se valida fuera con `checkSentence`. */
+  text: string;
+  usage: AiUsage;
+  model: string;
+}
+

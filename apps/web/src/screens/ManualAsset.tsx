@@ -1,0 +1,364 @@
+import type { ValuationInfo } from "@finanzas/schema";
+import { EntriesResponse } from "@finanzas/schema/api";
+import { useCallback, useState } from "react";
+import { useApi } from "../ApiContext";
+import { getTransferRules, getValuations, putTransferRule, putValuation } from "../api";
+import { Aviso, Banda, Cifra, Cristal, Pildora } from "../cristal";
+import { formatDate } from "../format";
+import { Cabecera, Empty, Money, Status } from "../ui";
+import { useLoad } from "../useLoad";
+import { parseMoney } from "./LoanNew";
+
+/** La cuenta de los PIAS y la regla que la sube sola con cada aportación. */
+const PIAS_TARGET = "account:bbva-pias";
+const PIAS_RULE = "tr_pias";
+
+/** Hoy en Madrid (YYYY-MM-DD): de noche, el día anterior en UTC no vale. */
+const madridDate = (d: Date): string =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(d);
+
+const daysBetween = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/** «Valor que ves» y «a fecha de»: el formulario de un valor a mano. Cambiarlo no es ingreso ni gasto. */
+function ValueForm({
+  idPrefix,
+  label,
+  initialCents,
+  today,
+  onSave,
+  busy,
+}: {
+  idPrefix: string;
+  label: string;
+  initialCents: number | null;
+  today: string;
+  onSave: (valueCents: number, asOf: string) => void;
+  busy: boolean;
+}) {
+  const [value, setValue] = useState(() =>
+    initialCents === null ? "" : (initialCents / 100).toFixed(2).replace(".", ","),
+  );
+  const [asOf, setAsOf] = useState(today);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const cents = parseMoney(value);
+        if (cents === null) {
+          setError("Escribe el valor, por ejemplo 215000 o 6.340,50.");
+          return;
+        }
+        if (!asOf || asOf > today) {
+          setError("Elige la fecha del valor (hoy o antes).");
+          return;
+        }
+        setError(null);
+        onSave(cents, asOf);
+      }}
+    >
+      <div className="filters">
+        <label>
+          {label}
+          <input
+            id={`${idPrefix}-valor`}
+            value={value}
+            inputMode="decimal"
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </label>
+        <label>
+          A fecha de
+          <input
+            id={`${idPrefix}-fecha`}
+            type="date"
+            value={asOf}
+            max={today}
+            onChange={(e) => setAsOf(e.target.value)}
+          />
+        </label>
+        <Pildora type="submit" variante="prim" icono="check" disabled={busy}>
+          Guardar el valor
+        </Pildora>
+      </div>
+      {error ? (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      ) : null}
+      <p className="muted small">Cambiar el valor no cuenta como ingreso ni gasto del mes.</p>
+    </form>
+  );
+}
+
+/** El valor con su fecha y, si ya es viejo, su aviso. */
+function ValueHero({
+  info,
+  title,
+  stale,
+  today,
+}: {
+  info: ValuationInfo;
+  title: string;
+  stale: string;
+  today: string;
+}) {
+  const days = info.asOf ? daysBetween(info.asOf, today) : 0;
+  return (
+    <>
+      <p className="muted">{title}</p>
+      {info.valueCents === null ? null : <Cifra cents={info.valueCents} />}
+      <p className="muted" role="status">
+        {info.asOf
+          ? `valor del ${formatDate(info.asOf)} · lo escribiste tú`
+          : "saldo de lo aportado: aún no has puesto el valor que ves en BBVA"}
+      </p>
+      {info.stale ? (
+        <Banda icono="schedule" amarilla>
+          {stale.replace("{dias}", String(days))}
+        </Banda>
+      ) : null}
+    </>
+  );
+}
+
+function useSaver(reload: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const closeMessage = useCallback(() => setMessage(null), []);
+  async function run(action: () => Promise<string>) {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      setMessage(await action());
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, message, closeMessage, run };
+}
+
+/**
+ * Los PIAS (encargo 006, P4; H11 y H12; solo en la web): su valor con fecha, la regla que los sube
+ * sola con cada «Cuotas sucesivas» de BBVA, las últimas aportaciones y el valor que ves en BBVA.
+ */
+export function Pias({ today = new Date() }: { today?: Date } = {}) {
+  const api = useApi();
+  const day = madridDate(today);
+  const info = useLoad(() => getValuations(api, PIAS_TARGET), "pias-info");
+  const rules = useLoad(() => getTransferRules(api), "pias-rules");
+  const entries = useLoad(
+    () => api.get("/api/entries", EntriesResponse, { accountId: "bbva-pias", limit: "6" }),
+    "pias-entries",
+  );
+  const reload = () => {
+    info.reload();
+    rules.reload();
+    entries.reload();
+  };
+  const { busy, error, message, closeMessage, run } = useSaver(reload);
+  const [pattern, setPattern] = useState<string | null>(null);
+
+  return (
+    <section className="pantalla">
+      <Cabecera titulo="PIAS" />
+      {message ? <Aviso className="ok" texto={message} onClose={closeMessage} /> : null}
+      {error ? (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      ) : null}
+      <Status s={info} filas={2}>
+        {(v) => (
+          <Cristal as="section" aria-labelledby="pias-valor">
+            <h3 id="pias-valor">Valor de los PIAS</h3>
+            <ValueHero
+              info={v}
+              title="Lo que valen hoy"
+              today={day}
+              stale="Este valor tiene {dias} días. Mira la app de BBVA y ponlo al día."
+            />
+            <ValueForm
+              idPrefix="pias"
+              label="Valor que ves en BBVA (€)"
+              initialCents={v.asOf ? v.valueCents : null}
+              today={day}
+              busy={busy}
+              onSave={(valueCents, asOf) =>
+                void run(async () => {
+                  await putValuation(api, { target: PIAS_TARGET, valueCents, asOf });
+                  return "Valor guardado.";
+                })
+              }
+            />
+          </Cristal>
+        )}
+      </Status>
+      <Status s={rules} filas={2}>
+        {({ rules: all }) => {
+          const rule = all.find((r) => r.id === PIAS_RULE);
+          if (!rule) return null;
+          const text = pattern ?? rule.pattern;
+          return (
+            <Cristal as="section" aria-labelledby="pias-regla">
+              <h3 id="pias-regla">Regla de aportación</h3>
+              <p className="muted small">
+                Cuando llegue de BBVA un cargo con el concepto «{rule.pattern}», lo sumo a los PIAS
+                como un traspaso entre tus cuentas: no es gasto ni ingreso. Es la misma regla que
+                usa MyInvestor.
+              </p>
+              <div className="filters">
+                <label>
+                  Concepto del cargo
+                  <input value={text} onChange={(e) => setPattern(e.target.value)} />
+                </label>
+                <label>
+                  <span>
+                    <input
+                      type="checkbox"
+                      checked={rule.active}
+                      disabled={busy}
+                      onChange={(e) => {
+                        // Se lee antes de esperar: el campo vuelve a su valor hasta que llega la respuesta.
+                        const next = e.target.checked;
+                        void run(async () => {
+                          await putTransferRule(api, rule.id, { active: next });
+                          return next ? "Regla activada." : "Regla desactivada.";
+                        });
+                      }}
+                    />{" "}
+                    Regla activa
+                  </span>
+                </label>
+                <Pildora
+                  type="button"
+                  variante="prim"
+                  disabled={busy || text.trim() === "" || text.trim() === rule.pattern}
+                  onClick={() =>
+                    void run(async () => {
+                      await putTransferRule(api, rule.id, { pattern: text });
+                      setPattern(null);
+                      return "Regla guardada.";
+                    })
+                  }
+                >
+                  Guardar la regla
+                </Pildora>
+              </div>
+              {rule.active ? null : (
+                <p className="muted small">
+                  Con la regla apagada, las aportaciones nuevas dejan de sumarse solas a los PIAS:
+                  suben cuando llegue su extracto. Lo ya sumado no se deshace.
+                </p>
+              )}
+            </Cristal>
+          );
+        }}
+      </Status>
+      <Status s={entries} filas={3}>
+        {({ entries: list }) => (
+          <Cristal as="section" aria-labelledby="pias-aport">
+            <h3 id="pias-aport">Últimas aportaciones</h3>
+            {list.length === 0 ? (
+              <Empty>Aún no hay aportaciones a los PIAS.</Empty>
+            ) : (
+              <ul className="datos">
+                {list.map((e) => (
+                  <li key={e.id}>
+                    <strong>{formatDate(e.effectiveDate)}</strong> · <Money cents={e.amountCents} />{" "}
+                    ·{" "}
+                    {e.status === "POSTED" && e.inferred
+                      ? "Esperando el extracto de los PIAS"
+                      : "Emparejada con el extracto"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Cristal>
+        )}
+      </Status>
+    </section>
+  );
+}
+
+/**
+ * La vivienda (encargo 006, P4; H12; solo en la web): su valor con fecha, que se escribe a mano.
+ * Sin valor no pone 0 €: lo pide con un solo botón.
+ */
+export function Vivienda({ today = new Date() }: { today?: Date } = {}) {
+  const api = useApi();
+  const day = madridDate(today);
+  const info = useLoad(() => getValuations(api, "home"), "vivienda");
+  const { busy, error, message, closeMessage, run } = useSaver(info.reload);
+  const [editing, setEditing] = useState(false);
+  const save = (valueCents: number, asOf: string) =>
+    void run(async () => {
+      await putValuation(api, { target: "home", valueCents, asOf });
+      setEditing(false);
+      return "Valor guardado.";
+    });
+
+  return (
+    <section className="pantalla">
+      <Cabecera titulo="Vivienda" />
+      {message ? <Aviso className="ok" texto={message} onClose={closeMessage} /> : null}
+      {error ? (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      ) : null}
+      <Status s={info} filas={2}>
+        {(v) =>
+          v.valueCents === null ? (
+            <Empty
+              acciones={
+                editing ? undefined : (
+                  <Pildora variante="prim" icono="check" onClick={() => setEditing(true)}>
+                    Poner el valor
+                  </Pildora>
+                )
+              }
+            >
+              Aún no me has dicho cuánto vale la casa. No pongo 0 € por mi cuenta: escribe el valor
+              que le das y lo sumo a lo que tienes.
+              {editing ? (
+                <ValueForm
+                  idPrefix="vivienda"
+                  label="Valor de la casa (€)"
+                  initialCents={null}
+                  today={day}
+                  busy={busy}
+                  onSave={save}
+                />
+              ) : null}
+            </Empty>
+          ) : (
+            <Cristal as="section" aria-labelledby="viv-valor">
+              <h3 id="viv-valor">Valor de la vivienda</h3>
+              <ValueHero
+                info={v}
+                title="Lo que vale la casa"
+                today={day}
+                stale="Este valor tiene más de 12 meses ({dias} días). Revísalo cuando puedas."
+              />
+              <ValueForm
+                idPrefix="vivienda"
+                label="Cambiar el valor (€)"
+                initialCents={v.valueCents}
+                today={day}
+                busy={busy}
+                onSave={save}
+              />
+            </Cristal>
+          )
+        }
+      </Status>
+    </section>
+  );
+}

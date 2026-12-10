@@ -1,0 +1,7 @@
+# Scripts
+
+- `fixtures-inventados.ts` (017): escribe `fixtures/inventados/` desde cero con una casa que no existe (extractos de BBVA y MyInvestor, Enable Banking, notificaciones, manifiesto y saldos). Determinista: `pnpm exec tsx scripts/fixtures-inventados.ts` da los mismos ficheros, y un test falla si los de la carpeta no son los que escribe. Si se cambia, se recalculan las cifras de los tests que dependen de ellos.
+- `casa.ts` y `casa-fuera.test.ts` (017): el cazador. Falla si entra en el repo algo de casa (rutas de un PC, correos personales, IBAN válidos, equipos de Tailscale, nombres por su huella). `casa-pendiente.json` es lo que queda por limpiar y solo puede bajar.
+- `backup.sh` (fase 2): `.backup` de SQLite + `rclone`.
+- `bank-sandbox.ts` (fase 4c): `pnpm run bank:sandbox` prueba el conector contra la sandbox de Enable Banking (bancos → autorizar en el navegador → cuentas, movimientos y saldo → renovar → desconectar). Necesita la clave (`ENABLE_BANKING_*` del `.env` o el único `.pem` de `~/.finanzas/enable-banking/`) y la redirect `http://localhost:8787/enable-banking/callback` en el panel. Fuera de `pnpm check` y de la CI.
+- `datos-inventados.mjs` (encargo 008 de la web): servidor de pruebas con una casa inventada desde cero (base temporal, reloj fijo, IA apagada) para hacer capturas sin datos reales. `node scripts/datos-inventados.mjs` tras compilar api y web; sirve en el puerto 18900 e imprime el token.

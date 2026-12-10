@@ -1,0 +1,12 @@
+{
+  "id": "bbva-bizum-recibido",
+  "packageName": "com.bbva.bbvacontigo",
+  "titlePattern": "^Pago Bizum",
+  "textPattern": "^Has recibido un BIZUM de (?<amount>\\d[\\d.]*(?:,\\d{1,2})?)\\s+EUR de (?<counterparty>.+?) por (?<concept>.+?)\\.?$",
+  "kind": "INCOME",
+  "fields": {
+    "amount": "text.amount",
+    "counterparty": "text.counterparty",
+    "concept": "text.concept"
+  }
+}

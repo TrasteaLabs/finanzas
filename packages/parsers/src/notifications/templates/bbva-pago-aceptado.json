@@ -1,0 +1,11 @@
+{
+  "id": "bbva-pago-aceptado",
+  "packageName": "com.bbva.bbvacontigo",
+  "titlePattern": "^Pago aceptado",
+  "textPattern": "^Aceptado el pago de (?<amount>\\d[\\d.]*(?:,\\d{1,2})?)\\s+EUR en (?<merchant>.+?)(?:\\s+con Bizum)?\\.?$",
+  "kind": "EXPENSE",
+  "fields": {
+    "amount": "text.amount",
+    "merchant": "text.merchant"
+  }
+}

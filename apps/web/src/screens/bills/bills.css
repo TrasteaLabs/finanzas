@@ -1,0 +1,371 @@
+/* Recibos (encargo 007, P3): lo propio de la pantalla sobre Cristal. Cristal solo en las barras
+   (D24); lo que queda por pagar va rayado; el naranja de aviso es solo de «Retrasado» y el canela,
+   solo de «hoy». Nada se entiende solo por color: cada estado lleva icono y palabra. */
+.recibos .controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.recibos .mes-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.recibos .mes-nav .mes-t {
+  min-width: 9rem;
+  text-align: center;
+  font-weight: 600;
+}
+.seg {
+  display: inline-flex;
+  border-radius: 22px;
+  padding: 3px;
+  background: var(--chip);
+}
+.seg button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+.recibos .hero .izq {
+  display: grid;
+  gap: 8px;
+}
+.recibos .libre,
+.card-recibos {
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  align-items: flex-start;
+}
+.recibos .libre {
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  gap: 6px;
+}
+.recibos .libre .l-cifra {
+  font-size: var(--t-headlineSmall);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.recibos .libre .l-sub {
+  color: var(--ink-2);
+}
+.grupo-r {
+  display: grid;
+  gap: 4px;
+}
+.grupo-r .g-cab {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.grupo-r .g-cab h3 {
+  margin: 0;
+  font-size: var(--t-titleMedium);
+}
+.grupo-r .g-cab .bm {
+  color: var(--ink-2);
+  font-size: var(--t-bodyMedium);
+}
+.grupo-r .nota {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-bodyMedium);
+}
+.fila-recibo {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 32px 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.fila-recibo:first-child {
+  border-top: 0;
+}
+.fila-recibo .ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--chip);
+}
+.fila-recibo.s-late .ico {
+  background: var(--warning);
+  color: var(--warning-ink);
+}
+.fila-recibo.s-stopped .ico,
+.fila-recibo.s-not_this_month .ico {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  border-style: dashed;
+}
+.fila-recibo .fr-txt {
+  display: grid;
+  min-width: 0;
+}
+.fila-recibo .n,
+.fila-recibo .s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fila-recibo .n {
+  font-size: var(--t-bodyLarge);
+  font-weight: 500;
+}
+.fila-recibo .s {
+  font-size: var(--t-bodyMedium);
+  color: var(--ink-2);
+}
+.fila-recibo .fr-v {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+.fila-recibo .v {
+  font-size: var(--t-bodyLarge);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.chip-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t-bodySmall);
+  line-height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+}
+.chip-estado.e-late {
+  background: var(--warning);
+  color: var(--warning-ink);
+}
+.chip-estado.e-stopped,
+.chip-estado.e-not_this_month {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.chip-estado .sube {
+  display: inline-flex;
+  transform: scaleY(-1);
+}
+details.plegado {
+  border-radius: 12px;
+}
+details.plegado > summary {
+  cursor: pointer;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.recibos .vacio-centro {
+  margin: 0;
+}
+/* La gráfica de cargos de un recibo: la esperada, rayada. */
+.grafica-cargos {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 96px;
+  padding-top: 6px;
+}
+.grafica-cargos i {
+  flex: 1;
+  min-width: 6px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bar);
+}
+.grafica-cargos i.prev {
+  background: var(--rayas), var(--track);
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.cargos-l {
+  display: grid;
+  gap: 2px;
+}
+.cargos-l .r {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hoja .banda-sube {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--chip);
+}
+.hoja .acciones-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hoja select {
+  min-height: 44px;
+  font-size: 16px;
+}
+.des-libre {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.des-libre > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.des-libre > div:first-child {
+  border-top: 0;
+}
+.des-libre dt,
+.des-libre dd {
+  margin: 0;
+}
+.des-libre .total {
+  font-weight: 700;
+}
+.propuesta {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.propuesta:first-child {
+  border-top: 0;
+}
+.propuesta h4 {
+  margin: 0;
+  font-size: var(--t-titleMedium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.propuesta p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-bodyMedium);
+}
+/* El calendario: 6 semanas, hasta 2 cargos por día y «+N más». */
+.calendario {
+  display: grid;
+  gap: 8px;
+}
+.cal-rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cal-cab {
+  text-align: center;
+  font-size: var(--t-bodySmall);
+  color: var(--ink-2);
+}
+.cal-dia {
+  appearance: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-height: 72px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: var(--chip);
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cal-dia.fuera {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.cal-dia[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.cal-dia .d {
+  font-weight: 600;
+  font-size: var(--t-bodyMedium);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-dia .hoy-p {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cinnamon);
+}
+.cal-dia .it {
+  font-size: var(--t-bodySmall);
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-dia .mas {
+  font-size: var(--t-bodySmall);
+  color: var(--ink-2);
+}
+.cal-dia .cobro {
+  font-size: var(--t-bodySmall);
+  font-weight: 600;
+}
+.rejilla [data-area="recibos"] {
+  grid-column: 1 / -1;
+}
+.card-recibos .l-cifra {
+  font-size: var(--t-headlineSmall);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.card-recibos {
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+}

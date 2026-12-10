@@ -1,0 +1,40 @@
+// SENTENCE_MAX_TOKENS = 400 (límite de la frase: 180 caracteres)
+
+  /**
+   * La frase del mes: una llamada de texto, sin herramientas ni búsquedas. Lo que contesta el modelo
+   * se devuelve tal cual (recortado); lo valida quien llama con `checkSentence`.
+   */
+  async writeSentence(req: SentenceRequest, signal: AbortSignal): Promise<SentenceResult> {
+    let response: Anthropic.Message;
+    try {
+      response = await this.client.messages.create(
+        {
+          model: this.model,
+          max_tokens: SENTENCE_MAX_TOKENS,
+          system: [
+            { type: "text", text: SENTENCE_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
+          ],
+          output_config: { effort: "low" },
+          messages: [{ role: "user", content: buildSentenceMessage(req) }],
+        },
+        { signal },
+      );
+    } catch (error) {
+      throw toUnavailable(error);
+    }
+    const u = response.usage;
+    const text = response.content
+      .map((block) => (block.type === "text" ? block.text : ""))
+      .join("")
+      .trim();
+    return {
+      text,
+      usage: {
+        inputTokens:
+          u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+        outputTokens: u.output_tokens,
+        searchRequests: 0,
+      },
+      model: response.model,
+    };
+  }

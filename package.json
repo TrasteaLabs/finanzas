@@ -1,0 +1,40 @@
+{
+  "name": "finanzas",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Asistente financiero personal: servidor + web + Android, autoalojado.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "type": "module",
+  "scripts": {
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "ci:local": "pnpm check && pnpm e2e",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p scripts/tsconfig.json",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "dev": "pnpm --filter @finanzas/api dev",
+    "bank:sandbox": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/bank-sandbox.ts",
+    "mcp-sizes": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/mcp/src/sizes.ts",
+    "bank-sync": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/bank-sync.ts",
+    "avisos": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/alerts.ts",
+    "fund-price": "tsx --disable-warning=ExperimentalWarning apps/api/src/cli/fund-price.ts",
+    "import": "tsx --disable-warning=ExperimentalWarning apps/api/src/cli/import.ts",
+    "medir:movil": "tsx scripts/medir-movil.ts",
+    "ai:smoke": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/ai-smoke.ts",
+    "eval:categorizer": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/eval-categorizer.ts",
+    "e2e": "pnpm --filter @finanzas/api build && pnpm --filter @finanzas/web build && pnpm --filter @finanzas/web e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^5.0.5",
+    "fflate": "^0.8.3",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.0",
+    "vitest": "^5.0.5"
+  }
+}

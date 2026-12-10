@@ -1,0 +1,40 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# Extractos reales: NUNCA al repo
+fixtures/raw/*
+!fixtures/raw/.gitkeep
+
+# Datos de la app
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.db
+
+# Claves
+*.pem
+*.key
+
+# Capturas que dejan los e2e (con datos inventados): se miran, no se versionan
+apps/web/e2e/capturas/
+
+# Claude Code: ajustes personales
+.claude/settings.local.json
+.claude/launch.json
+CLAUDE.local.md
+
+# Android
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/**/build/
+apps/mobile/android/local.properties
+*.keystore
+*.jks

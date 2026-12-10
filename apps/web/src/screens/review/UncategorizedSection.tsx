@@ -1,0 +1,463 @@
+/**
+ * La limpieza de Revisión (encargo 014): lo que está sin categoría, agrupado por la categoría que
+ * propone la IA, con «Aceptar todo el grupo» de un clic (ese clic es la confirmación humana); un
+ * grupo «Sin propuesta» donde se marcan varios comercios y se les pone categoría a la vez; y la
+ * zona de Bizum y transferencias de personas: los recibidos se enganchan a un gasto y los
+ * enviados se categorizan sin regla.
+ */
+import type { Category } from "@finanzas/schema";
+import {
+  AcceptBatchResponse,
+  type CategoryProposal,
+  CorrectionResponse,
+  type EntrySummary,
+  ReimbursementCandidatesResponse,
+  ReimbursementResponse,
+  ReviewEntryResponse,
+  type UncategorizedGroup,
+} from "@finanzas/schema/api";
+import { useState } from "react";
+import { useApi } from "../../ApiContext";
+import { CategoryPicker, categoryLabel } from "../../CategoryPicker";
+import { Cristal, Pildora } from "../../cristal";
+import { formatDate } from "../../format";
+import { Empty, Money } from "../../ui";
+import { ProposalNote } from "./ProposalNote";
+import type { Act } from "./tipos";
+
+type Props = {
+  uncategorized: UncategorizedGroup[];
+  categories: Category[];
+  busy: boolean;
+  act: Act;
+  correct: (group: UncategorizedGroup, categoryId: string) => Promise<void>;
+  accept: (group: UncategorizedGroup, proposal: CategoryProposal) => Promise<void>;
+};
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const nameOf = (g: UncategorizedGroup) => g.merchant || g.entries[0]?.description || "este grupo";
+
+/** Bloques por categoría propuesta, los de más comercios primero; «Sin propuesta» aparte. */
+export function blocksOf(groups: readonly UncategorizedGroup[]) {
+  const byCategory = new Map<string, UncategorizedGroup[]>();
+  const none: UncategorizedGroup[] = [];
+  for (const g of groups) {
+    const id = g.proposal?.categoryId;
+    if (id === undefined || id === null) {
+      none.push(g);
+      continue;
+    }
+    byCategory.set(id, [...(byCategory.get(id) ?? []), g]);
+  }
+  const blocks = [...byCategory].map(([categoryId, list]) => ({
+    categoryId,
+    groups: list,
+    count: list.reduce((n, g) => n + g.count, 0),
+    totalCents: list.reduce((n, g) => n + g.totalCents, 0),
+  }));
+  blocks.sort((a, b) => b.groups.length - a.groups.length || b.count - a.count);
+  return { blocks, none };
+}
+
+/** Un comercio: lo que se lee, la nota de la IA y sus acciones de siempre. */
+function MerchantRow({
+  g,
+  categories,
+  busy,
+  act,
+  correct,
+  accept,
+  check,
+}: Omit<Props, "uncategorized"> & {
+  g: UncategorizedGroup;
+  check?: { checked: boolean; onChange: (on: boolean) => void };
+}) {
+  const api = useApi();
+  return (
+    <li className="group" data-testid="group">
+      <div>
+        {check && (
+          <input
+            type="checkbox"
+            className="marca"
+            aria-label={`Marcar ${nameOf(g)}`}
+            checked={check.checked}
+            onChange={(e) => check.onChange(e.target.checked)}
+          />
+        )}
+        <strong>{g.merchant || "(sin comercio)"}</strong>
+        <span className="muted">
+          {" "}
+          · {plural(g.count, "movimiento", "movimientos")} · <Money cents={g.totalCents} />
+        </span>
+      </div>
+      <div className="muted small">
+        {g.entries
+          .slice(0, 3)
+          .map((e) => `${formatDate(e.effectiveDate)} ${e.description}`)
+          .join(" · ")}
+      </div>
+      {g.proposal && <ProposalNote proposal={g.proposal} categories={categories} />}
+      {g.proposal && g.proposal.categoryId !== null && (
+        <button type="button" disabled={busy} onClick={() => g.proposal && accept(g, g.proposal)}>
+          Aceptar
+        </button>
+      )}
+      <CategoryPicker
+        categories={categories}
+        label={`Categoría para ${nameOf(g)}`}
+        disabled={busy}
+        onPick={(id) => correct(g, id)}
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          act(async () => {
+            for (const e of g.entries)
+              await api.send(
+                "POST",
+                `/api/review/${encodeURIComponent(e.id)}/confirm`,
+                ReviewEntryResponse,
+              );
+            return "Dejado sin categoría.";
+          })
+        }
+      >
+        Dejar sin categoría
+      </button>
+    </li>
+  );
+}
+
+/** Acepta de una vez los comercios dados, cada uno con su categoría. */
+function useAcceptBatch(act: Act) {
+  const api = useApi();
+  return (items: Array<{ group: UncategorizedGroup; categoryId: string }>, label: string) =>
+    act(async () => {
+      const r = await api.send("POST", "/api/review/accept-batch", AcceptBatchResponse, {
+        items: items.flatMap(({ group, categoryId }) => {
+          const first = group.entries[0];
+          return first ? [{ entryId: first.id, categoryId }] : [];
+        }),
+      });
+      return `Apuntados en ${label}: ${plural(r.merchants, "comercio", "comercios")} y ${plural(r.entries, "movimiento", "movimientos")}. ${plural(r.rulesCreated + r.rulesUpdated, "regla", "reglas")} para los siguientes.`;
+    });
+}
+
+function ProposalBlock({
+  block,
+  ...rest
+}: Omit<Props, "uncategorized"> & { block: ReturnType<typeof blocksOf>["blocks"][number] }) {
+  const { categories, busy, act } = rest;
+  const acceptBatch = useAcceptBatch(act);
+  const category = categories.find((c) => c.id === block.categoryId);
+  const label = category ? categoryLabel(category, categories) : "la categoría propuesta";
+  return (
+    <details className="bloque-limpieza" data-testid="cleanup-block">
+      <summary>
+        <span className="titulo">{label}</span>
+        <span className="muted">
+          {plural(block.groups.length, "comercio", "comercios")} ·{" "}
+          {plural(block.count, "movimiento", "movimientos")} · <Money cents={block.totalCents} />
+        </span>
+      </summary>
+      <div className="acc">
+        <Pildora
+          variante="prim"
+          disabled={busy}
+          onClick={() =>
+            acceptBatch(
+              block.groups.map((group) => ({ group, categoryId: block.categoryId })),
+              label,
+            )
+          }
+        >
+          Aceptar todo el grupo
+        </Pildora>
+        <span className="muted small">
+          Si alguno no es de {label}, cámbialo antes con su selector.
+        </span>
+      </div>
+      <ul className="groups">
+        {block.groups.map((g) => (
+          <MerchantRow key={g.entries[0]?.id ?? g.merchant} g={g} {...rest} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function NoProposalBlock({
+  groups,
+  ...rest
+}: Omit<Props, "uncategorized"> & { groups: UncategorizedGroup[] }) {
+  const { categories, busy, act } = rest;
+  const acceptBatch = useAcceptBatch(act);
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const key = (g: UncategorizedGroup) => g.entries[0]?.id ?? g.merchant;
+  const chosen = groups.filter((g) => marked.has(key(g)));
+  const toggle = (g: UncategorizedGroup, on: boolean) =>
+    setMarked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(key(g));
+      else next.delete(key(g));
+      return next;
+    });
+  return (
+    <details className="bloque-limpieza" data-testid="cleanup-none" open>
+      <summary>
+        <span className="titulo">Sin propuesta</span>
+        <span className="muted">{plural(groups.length, "comercio", "comercios")}</span>
+      </summary>
+      <div className="acc">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            setMarked(chosen.length === groups.length ? new Set() : new Set(groups.map(key)))
+          }
+        >
+          {chosen.length === groups.length ? "Desmarcar todos" : "Marcar todos"}
+        </button>
+        <CategoryPicker
+          categories={categories}
+          label={`Categoría para los marcados (${chosen.length})`}
+          disabled={busy || chosen.length === 0}
+          onPick={(categoryId) => {
+            const category = categories.find((c) => c.id === categoryId);
+            const label = category ? categoryLabel(category, categories) : "la categoría";
+            void acceptBatch(
+              chosen.map((group) => ({ group, categoryId })),
+              label,
+            ).then(() => setMarked(new Set()));
+          }}
+        />
+      </div>
+      <ul className="groups">
+        {groups.map((g) => (
+          <MerchantRow
+            key={key(g)}
+            g={g}
+            {...rest}
+            check={{ checked: marked.has(key(g)), onChange: (on) => toggle(g, on) }}
+          />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const SHARE_LABEL = { HALF: "la mitad", THIRD: "un tercio", QUARTER: "un cuarto" } as const;
+
+/** Un Bizum recibido: «Es la parte de un gasto mío» y, al abrirlo, sus candidatos. */
+function ReceivedRow({ entry, busy, act }: { entry: EntrySummary; busy: boolean; act: Act }) {
+  const api = useApi();
+  const [candidates, setCandidates] = useState<ReimbursementCandidatesResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const open = async () => {
+    setError(null);
+    try {
+      setCandidates(
+        await api.get(
+          `/api/entries/${encodeURIComponent(entry.id)}/reimbursement-candidates`,
+          ReimbursementCandidatesResponse,
+        ),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <li className="group" data-testid="person-received">
+      <div>
+        <strong>{entry.description}</strong>
+        <span className="muted">
+          {" "}
+          · {formatDate(entry.effectiveDate)} · <Money cents={entry.amountCents} movimiento />
+        </span>
+      </div>
+      {candidates === null ? (
+        <button type="button" disabled={busy} onClick={() => void open()}>
+          Es la parte de un gasto mío
+        </button>
+      ) : candidates.candidates.length === 0 ? (
+        <div className="muted small">
+          No hay gastos de los 45 días anteriores que puedan ser de este ingreso.
+        </div>
+      ) : (
+        <div>
+          <p className="muted small">¿De qué gasto es? (los 45 días anteriores)</p>
+          <ul className="candidatos">
+            {candidates.candidates.map((c) => (
+              <li key={c.entry.id}>
+                <span>
+                  {formatDate(c.entry.effectiveDate)} · {c.entry.description} ·{" "}
+                  <Money cents={c.entry.amountCents} />
+                  {c.share && <span className="muted"> · es {SHARE_LABEL[c.share]}</span>}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    act(async () => {
+                      await api.send("POST", "/api/reimbursements", ReimbursementResponse, {
+                        incomeEntryId: entry.id,
+                        expenseEntryId: c.entry.id,
+                      });
+                      return `Enganchado a «${c.entry.description}»: ese gasto baja en su categoría.`;
+                    })
+                  }
+                >
+                  Enganchar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Un Bizum enviado: categoría para este movimiento, sin regla (el siguiente puede ser otra cosa). */
+function SentRow({
+  entry,
+  categories,
+  busy,
+  act,
+}: {
+  entry: EntrySummary;
+  categories: Category[];
+  busy: boolean;
+  act: Act;
+}) {
+  const api = useApi();
+  return (
+    <li className="group" data-testid="person-sent">
+      <div>
+        <strong>{entry.description}</strong>
+        <span className="muted">
+          {" "}
+          · {formatDate(entry.effectiveDate)} · <Money cents={entry.amountCents} movimiento />
+        </span>
+      </div>
+      <CategoryPicker
+        categories={categories}
+        label={`Categoría para ${entry.description}`}
+        disabled={busy}
+        onPick={(categoryId) =>
+          act(async () => {
+            await api.send(
+              "POST",
+              `/api/review/${encodeURIComponent(entry.id)}/correct`,
+              CorrectionResponse,
+              { categoryId, createRule: false },
+            );
+            const name = categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
+            return `Apuntado en ${name}, solo este (sin regla).`;
+          })
+        }
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          act(async () => {
+            await api.send(
+              "POST",
+              `/api/review/${encodeURIComponent(entry.id)}/confirm`,
+              ReviewEntryResponse,
+            );
+            return "Dejado sin categoría.";
+          })
+        }
+      >
+        Dejar sin categoría
+      </button>
+    </li>
+  );
+}
+
+function PeopleSection({
+  groups,
+  categories,
+  busy,
+  act,
+}: {
+  groups: UncategorizedGroup[];
+  categories: Category[];
+  busy: boolean;
+  act: Act;
+}) {
+  const entries = groups.flatMap((g) => g.entries);
+  const received = entries.filter((e) => e.amountCents > 0);
+  const sent = entries.filter((e) => e.amountCents < 0);
+  return (
+    <Cristal>
+      <h3>Bizum y transferencias de personas</h3>
+      <p className="muted small">
+        Lo que te devolvieron se engancha a su gasto (no cuenta como ingreso y el gasto baja). Lo
+        que mandaste es un gasto: dale categoría.
+      </p>
+      {received.length > 0 && (
+        <>
+          <h4>Recibidos ({received.length})</h4>
+          <ul className="groups">
+            {received.map((e) => (
+              <ReceivedRow key={e.id} entry={e} busy={busy} act={act} />
+            ))}
+          </ul>
+        </>
+      )}
+      {sent.length > 0 && (
+        <>
+          <h4>Enviados ({sent.length})</h4>
+          <ul className="groups">
+            {sent.map((e) => (
+              <SentRow key={e.id} entry={e} categories={categories} busy={busy} act={act} />
+            ))}
+          </ul>
+        </>
+      )}
+    </Cristal>
+  );
+}
+
+export function UncategorizedSection(props: Props) {
+  const { uncategorized, ...rest } = props;
+  const people = uncategorized.filter((g) => g.person);
+  const merchants = uncategorized.filter((g) => !g.person);
+  const { blocks, none } = blocksOf(merchants);
+  return (
+    <>
+      <Cristal>
+        <h3>Sin categoría ({merchants.length} comercios)</h3>
+        {merchants.length === 0 && <Empty>Ningún comercio sin categoría.</Empty>}
+        {blocks.length > 0 && (
+          <p className="muted small">
+            Agrupados por lo que propone la IA. Abre un grupo para ver sus comercios; «Aceptar todo
+            el grupo» los apunta y crea su regla.
+          </p>
+        )}
+        {blocks.map((b) => (
+          <ProposalBlock key={b.categoryId} block={b} {...rest} />
+        ))}
+        {none.length > 0 && <NoProposalBlock groups={none} {...rest} />}
+      </Cristal>
+      {people.length > 0 && (
+        <PeopleSection
+          groups={people}
+          categories={rest.categories}
+          busy={rest.busy}
+          act={rest.act}
+        />
+      )}
+    </>
+  );
+}

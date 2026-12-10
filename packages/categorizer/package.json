@@ -1,0 +1,21 @@
+{
+  "name": "@finanzas/categorizer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ai-input": "./src/ai-input.ts",
+    "./ai-decision": "./src/ai-decision.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@finanzas/schema": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@finanzas/parsers": "workspace:*"
+  }
+}

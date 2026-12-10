@@ -1,0 +1,27 @@
+export interface FakeSentenceStep {
+  text?: string;
+  usage?: Partial<AiUsage>;
+  /** Si está, la llamada falla con este error. */
+  error?: Error;
+}
+
+export type FakeSentenceScript = (req: SentenceRequest, call: number) => FakeSentenceStep;
+
+
+// ---- dentro de FakeProvider (más sentenceCalls, sentenceScript y la opción sentence del constructor)
+  async writeSentence(req: SentenceRequest, signal: AbortSignal): Promise<SentenceResult> {
+    if (signal.aborted) throw new AiUnavailableError("TIMEOUT");
+    this.sentenceCalls.push(structuredClone(req));
+    const step = this.sentenceScript(req, this.sentenceCalls.length);
+    if (step.error) throw step.error;
+    return {
+      text: step.text ?? "",
+      usage: {
+        inputTokens: step.usage?.inputTokens ?? 0,
+        outputTokens: step.usage?.outputTokens ?? 0,
+        searchRequests: step.usage?.searchRequests ?? 0,
+      },
+      model: "fake",
+    };
+  }
+

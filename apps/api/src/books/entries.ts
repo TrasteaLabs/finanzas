@@ -1,0 +1,316 @@
+/**
+ * Lectura de movimientos para la API: `GET /api/entries` (filtros y cursor) y el detalle.
+ *
+ * Un movimiento se ve desde su cuenta propia: el apunte de la posición 0 (el banco) y su
+ * contrapartida (posición 1). La fecha efectiva es la de liquidación si existe; si no, el día de
+ * `occurredAt` (regla 9).
+ */
+import type { CategorizeInput } from "@finanzas/categorizer";
+import { JournalEntry } from "@finanzas/schema";
+import {
+  type EntriesQuery,
+  EntryDetail,
+  type EntrySourceEvent,
+  EntrySummary,
+} from "@finanzas/schema/api";
+import type { Db } from "../db/db";
+import { invalid, notFound } from "./errors";
+
+/** Fecha efectiva de un asiento en SQL (regla 9). Usa el alias `e` de `journal_entries`. */
+export const EFFECTIVE_DATE_SQL = "COALESCE(e.settled_date, substr(e.occurred_at, 1, 10))";
+
+/** El asiento está en una propuesta de transferencia aún sin decidir. */
+export const IN_PROPOSED_PAIR_SQL = `EXISTS (SELECT 1 FROM transfer_candidates t
+  WHERE t.status = 'PROPOSED' AND (t.outgoing_entry_id = e.id OR t.incoming_entry_id = e.id))`;
+
+/** El asiento `e` tiene algún evento de la bandeja de entrada que cumple `cond` (alias `se`). */
+const hasEvent = (cond: string) => `EXISTS (SELECT 1 FROM entry_staging_events l
+  JOIN staging_events se ON se.id = l.staging_event_id WHERE l.entry_id = e.id AND ${cond})`;
+
+/**
+ * Borrador de una notificación (fase 3b): solo tiene eventos del móvil. Al fundirse con el
+ * extracto el asiento pasa a tener también el del fichero y deja de serlo.
+ */
+export const NOTIFICATION_ORIGIN_SQL = `(${hasEvent("se.source = 'ANDROID'")} AND NOT ${hasEvent("se.source <> 'ANDROID'")})`;
+
+/** El borrador `e` está en una pareja con el extracto aún sin decidir. */
+export const IN_PROPOSED_MATCH_SQL = `EXISTS (SELECT 1 FROM reconcile_candidates c
+  WHERE c.status = 'PROPOSED' AND (c.draft_entry_id = e.id OR c.bank_entry_id = e.id))`;
+
+/**
+ * Movimientos a los que una regla puede poner categoría (requisito 4): sin categoría, que no son
+ * `TRANSFER` ni están en una propuesta de transferencia. Una categoría `MANUAL` nunca se pisa
+ * porque ya tiene categoría. Los borradores de notificaciones tampoco (3b: fuera de alcance).
+ */
+export const RULE_APPLICABLE_SQL = `e.category_id IS NULL AND e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}`;
+
+/**
+ * Cola "sin categoría" (decisión 5): asentados, sin categoría, sin revisar, que no son
+ * `TRANSFER` ni están en una propuesta de transferencia.
+ */
+export const UNCATEGORIZED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.reviewed_at IS NULL AND ${RULE_APPLICABLE_SQL}`;
+
+const SUMMARY_SELECT = `
+SELECT e.id, e.type, e.status, e.occurred_at, e.settled_date, e.description, e.category_id,
+       e.category_source, e.rule_id, e.reviewed_at, e.explanation,
+       ${EFFECTIVE_DATE_SQL} AS effective_date,
+       s0.account_id AS account_id, s0.amount_cents AS amount_cents,
+       s1.account_id AS counterpart_account_id,
+       (SELECT se.raw_text FROM entry_staging_events l
+          JOIN staging_events se ON se.id = l.staging_event_id
+          WHERE l.entry_id = e.id ORDER BY se.source = 'ANDROID', se.id LIMIT 1) AS raw_text,
+       CASE WHEN ${NOTIFICATION_ORIGIN_SQL} THEN 'NOTIFICATION' ELSE 'FILE' END AS origin,
+       (e.inferred_from_entry_id IS NOT NULL AND e.status = 'POSTED') AS inferred,
+       (SELECT SUM(r.amount_cents) FROM reimbursements r
+          WHERE r.expense_entry_id = e.id OR r.income_entry_id = e.id) AS reimbursed_cents
+FROM journal_entries e
+JOIN splits s0 ON s0.entry_id = e.id AND s0.position = 0
+JOIN splits s1 ON s1.entry_id = e.id AND s1.position = 1`;
+
+export interface EntryRow {
+  id: string;
+  type: string;
+  status: string;
+  occurred_at: string;
+  settled_date: string | null;
+  description: string;
+  category_id: string | null;
+  category_source: string | null;
+  rule_id: string | null;
+  reviewed_at: string | null;
+  explanation: string | null;
+  effective_date: string;
+  account_id: string;
+  amount_cents: number;
+  counterpart_account_id: string;
+  raw_text: string | null;
+  origin: "FILE" | "NOTIFICATION";
+  /** 1 si la app dedujo el asiento (encargo 003) y ningún extracto lo ha confirmado aún. */
+  inferred: number;
+  /** Céntimos enganchados como devolución (encargo 014), o `null`. */
+  reimbursed_cents: number | null;
+}
+
+/** Filas de movimientos que cumplen `where` (SQL con el alias `e`), en el orden indicado. */
+export function selectEntryRows(
+  db: Db,
+  where: string,
+  params: ReadonlyArray<string | number> = [],
+  tail = `ORDER BY effective_date DESC, e.id DESC`,
+): EntryRow[] {
+  return db
+    .prepare(`${SUMMARY_SELECT} WHERE ${where} ${tail}`)
+    .all(...params) as unknown as EntryRow[];
+}
+
+export function toSummary(row: EntryRow): EntrySummary {
+  return EntrySummary.parse({
+    id: row.id,
+    type: row.type,
+    status: row.status,
+    occurredAt: row.occurred_at,
+    ...(row.settled_date === null ? {} : { settledDate: row.settled_date }),
+    effectiveDate: row.effective_date,
+    description: row.description,
+    accountId: row.account_id,
+    amountCents: row.amount_cents,
+    counterpartAccountId: row.counterpart_account_id,
+    categoryId: row.category_id,
+    categorySource: row.category_source,
+    ruleId: row.rule_id,
+    reviewedAt: row.reviewed_at,
+    ...(row.explanation === null ? {} : { explanation: row.explanation }),
+    origin: row.origin,
+    ...(row.inferred === 1 ? { inferred: true } : {}),
+    ...(row.reimbursed_cents ? { reimbursedCents: row.reimbursed_cents } : {}),
+  });
+}
+
+/** Lo que el categorizador necesita de un movimiento. */
+export function toCategorizeInput(row: EntryRow): CategorizeInput {
+  return {
+    accountId: row.account_id,
+    amountCents: row.amount_cents,
+    description: row.description,
+    rawText: row.raw_text ?? row.description,
+  };
+}
+
+export function getEntryRow(db: Db, id: string): EntryRow {
+  const row = selectEntryRows(db, "e.id = ?", [id])[0];
+  if (!row) throw notFound(`No existe el movimiento ${id}.`);
+  return row;
+}
+
+export function getEntrySummary(db: Db, id: string): EntrySummary {
+  return toSummary(getEntryRow(db, id));
+}
+
+const DEFAULT_LIMIT = 100;
+
+interface Cursor {
+  date: string;
+  id: string;
+}
+
+const encodeCursor = (c: Cursor) =>
+  Buffer.from(JSON.stringify([c.date, c.id])).toString("base64url");
+
+function decodeCursor(text: string): Cursor | undefined {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+    if (
+      Array.isArray(value) &&
+      value.length === 2 &&
+      typeof value[0] === "string" &&
+      typeof value[1] === "string"
+    ) {
+      return { date: value[0], id: value[1] };
+    }
+  } catch {
+    // Cae al `undefined` de abajo.
+  }
+  return undefined;
+}
+
+/** Escapa `%`, `_` y `\` para usar el texto dentro de un `LIKE ... ESCAPE '\'`. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * `GET /api/entries`: del más reciente al más antiguo por fecha efectiva (y por id dentro del
+ * día). `nextCursor` apunta al siguiente de la última fila devuelta.
+ */
+export function listEntries(
+  db: Db,
+  query: EntriesQuery,
+): { entries: EntrySummary[]; nextCursor: string | null } {
+  // Los asientos internos de los préstamos (apertura y ajustes de saldo, contra `loan-equity`) no
+  // son movimientos del usuario: no salen en ningún listado.
+  const where: string[] = [
+    "NOT EXISTS (SELECT 1 FROM splits sx WHERE sx.entry_id = e.id AND sx.account_id = 'loan-equity')",
+  ];
+  const params: Array<string | number> = [];
+  if (query.from !== undefined) {
+    where.push(`${EFFECTIVE_DATE_SQL} >= ?`);
+    params.push(query.from);
+  }
+  if (query.to !== undefined) {
+    where.push(`${EFFECTIVE_DATE_SQL} <= ?`);
+    params.push(query.to);
+  }
+  if (query.accountId !== undefined) {
+    where.push("s0.account_id = ?");
+    params.push(query.accountId);
+  }
+  if (query.categoryId === "none") {
+    where.push("e.category_id IS NULL");
+  } else if (query.categoryId !== undefined) {
+    where.push("e.category_id = ?");
+    params.push(query.categoryId);
+  }
+  if (query.q !== undefined) {
+    where.push(`fold(e.description) LIKE '%' || fold(?) || '%' ESCAPE '\\'`);
+    params.push(escapeLike(query.q));
+  }
+  if (query.status !== undefined) {
+    where.push("e.status = ?");
+    params.push(query.status);
+  }
+  if (query.cursor !== undefined) {
+    const cursor = decodeCursor(query.cursor);
+    if (!cursor) throw invalid("El cursor no es válido.");
+    where.push(`(${EFFECTIVE_DATE_SQL} < ? OR (${EFFECTIVE_DATE_SQL} = ? AND e.id < ?))`);
+    params.push(cursor.date, cursor.date, cursor.id);
+  }
+  const limit = query.limit ?? DEFAULT_LIMIT;
+  const rows = selectEntryRows(
+    db,
+    where.join(" AND "),
+    [...params, limit + 1],
+    "ORDER BY effective_date DESC, e.id DESC LIMIT ?",
+  );
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    entries: page.map(toSummary),
+    nextCursor:
+      rows.length > limit && last ? encodeCursor({ date: last.effective_date, id: last.id }) : null,
+  };
+}
+
+interface SourceEventRow {
+  id: string;
+  source: string;
+  raw_text: string;
+  captured_at: string;
+  booking_date: string | null;
+  value_date: string | null;
+  import_batch_id: string | null;
+}
+
+/** `GET /api/entries/:id`: el movimiento con sus apuntes y el texto original de sus eventos. */
+export function getEntryDetail(db: Db, id: string): EntryDetail {
+  const summary = getEntrySummary(db, id);
+  const splits = db
+    .prepare(
+      "SELECT account_id, amount_cents, memo FROM splits WHERE entry_id = ? ORDER BY position",
+    )
+    .all(id) as unknown as Array<{ account_id: string; amount_cents: number; memo: string | null }>;
+  const events = db
+    .prepare(
+      `SELECT se.id, se.source, se.raw_text, se.captured_at, se.booking_date, se.value_date,
+              se.import_batch_id
+       FROM entry_staging_events l JOIN staging_events se ON se.id = l.staging_event_id
+       WHERE l.entry_id = ? ORDER BY se.id`,
+    )
+    .all(id) as unknown as SourceEventRow[];
+  const links = db
+    .prepare(
+      `SELECT r.id, r.amount_cents AS cents,
+              CASE WHEN r.income_entry_id = ? THEN r.expense_entry_id ELSE r.income_entry_id END AS other
+       FROM reimbursements r WHERE r.income_entry_id = ? OR r.expense_entry_id = ? ORDER BY r.created_at, r.id`,
+    )
+    .all(id, id, id) as unknown as Array<{ id: string; cents: number; other: string }>;
+  return EntryDetail.parse({
+    ...summary,
+    reimbursements: links.map((l) => {
+      const other = getEntrySummary(db, l.other);
+      return {
+        id: l.id,
+        cents: l.cents,
+        other: {
+          id: other.id,
+          description: other.description,
+          effectiveDate: other.effectiveDate,
+          amountCents: other.amountCents,
+        },
+      };
+    }),
+    splits: splits.map((s) => ({
+      accountId: s.account_id,
+      amountCents: s.amount_cents,
+      ...(s.memo === null ? {} : { memo: s.memo }),
+    })),
+    sourceEvents: events.map(
+      (e): EntrySourceEvent => ({
+        id: e.id,
+        source: e.source as EntrySourceEvent["source"],
+        rawText: e.raw_text,
+        capturedAt: e.captured_at,
+        ...(e.booking_date === null ? {} : { bookingDate: e.booking_date }),
+        ...(e.value_date === null ? {} : { valueDate: e.value_date }),
+        ...(e.import_batch_id === null ? {} : { importBatchId: e.import_batch_id }),
+      }),
+    ),
+  });
+}
+
+/** Reconstruye un `JournalEntry` cambiando campos sin dejar claves con `undefined`. */
+export function withChanges(
+  entry: JournalEntry,
+  changes: Partial<Record<keyof JournalEntry, unknown>>,
+): JournalEntry {
+  const merged: Record<string, unknown> = { ...entry, ...changes };
+  for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
+  return JournalEntry.parse(merged);
+}

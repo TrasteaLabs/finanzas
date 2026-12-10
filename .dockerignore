@@ -1,0 +1,31 @@
+# Contexto de construcción de infra/api.Dockerfile (fase 2, paquete 2e).
+#
+# Lista blanca: se ignora todo y solo entra lo que hace falta para construir la API y la web.
+# Así un fichero nuevo con secretos (regla 22) o extractos reales (regla 23) nunca llega a la
+# imagen por descuido. El trabajo `docker` de la CI comprueba que no entra nada de lo de abajo.
+*
+
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!tsconfig.base.json
+!apps/api
+!apps/web
+!packages
+# Solo el package.json: pnpm necesita ver todo el workspace para usar el lockfile congelado.
+!apps/mobile/package.json
+!infra/*.mjs
+
+# Aunque alguien amplíe la lista de arriba, esto no entra nunca (lo último que casa gana).
+**/.env
+**/.env.*
+fixtures/raw
+**/data
+**/*.sqlite
+**/*.sqlite-*
+**/node_modules
+**/dist
+**/coverage
+.git
+.claude

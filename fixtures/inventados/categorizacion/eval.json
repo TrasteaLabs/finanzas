@@ -1,0 +1,185 @@
+{
+  "description": "Movimientos INVENTADOS con su categoría correcta, para la versión de CI de eval:categorizer (encargo 001, H10). Ningún comercio, persona ni importe es real.",
+  "movements": [
+    {
+      "date": "2026-09-01",
+      "description": "NOMINA EMPRESA INVENTADA SA",
+      "amountCents": 185000,
+      "categoryId": "nomina"
+    },
+    {
+      "date": "2026-10-01",
+      "description": "NOMINA EMPRESA INVENTADA SA",
+      "amountCents": 185000,
+      "categoryId": "nomina"
+    },
+    {
+      "date": "2026-09-30",
+      "description": "LIQUIDACION INTERESES CUENTA",
+      "amountCents": 312,
+      "categoryId": "otros-ingresos"
+    },
+    {
+      "date": "2026-10-12",
+      "description": "DEVOLUCION TIENDA FICTICIA",
+      "amountCents": 2499,
+      "categoryId": "otros-ingresos"
+    },
+    {
+      "date": "2026-09-03",
+      "description": "SUPERMERCADOS ALBA 0231",
+      "amountCents": -4520,
+      "categoryId": "supermercado"
+    },
+    {
+      "date": "2026-09-17",
+      "description": "SUPERMERCADOS ALBA 0231",
+      "amountCents": -6310,
+      "categoryId": "supermercado"
+    },
+    {
+      "date": "2026-10-05",
+      "description": "FRUTERIA LA HUERTA INVENT",
+      "amountCents": -1275,
+      "categoryId": "supermercado"
+    },
+    {
+      "date": "2026-09-06",
+      "description": "BAR EL RINCON DEL TEST",
+      "amountCents": -1850,
+      "categoryId": "restaurantes"
+    },
+    {
+      "date": "2026-10-11",
+      "description": "PIZZERIA NAPOLI FICTICIA",
+      "amountCents": -2390,
+      "categoryId": "restaurantes"
+    },
+    {
+      "date": "2026-09-09",
+      "description": "GASOLINERA RUTA INVENTADA",
+      "amountCents": -5500,
+      "categoryId": "transporte"
+    },
+    {
+      "date": "2026-10-20",
+      "description": "PARKING CENTRO PRUEBA",
+      "amountCents": -900,
+      "categoryId": "transporte"
+    },
+    {
+      "date": "2026-10-02",
+      "description": "ABONO TRANSPORTE CIUDAD FICT",
+      "amountCents": -2000,
+      "categoryId": "transporte"
+    },
+    {
+      "date": "2026-09-14",
+      "description": "FARMACIA LDA INVENTADA",
+      "amountCents": -1460,
+      "categoryId": "salud"
+    },
+    {
+      "date": "2026-10-22",
+      "description": "CLINICA DENTAL SONRISA FIC",
+      "amountCents": -6000,
+      "categoryId": "salud"
+    },
+    {
+      "date": "2026-09-21",
+      "description": "LIBRERIA PAPEL Y TINTA FIC",
+      "amountCents": -2290,
+      "categoryId": "compras"
+    },
+    {
+      "date": "2026-10-08",
+      "description": "TIENDA DEPORTES CIMA FICT",
+      "amountCents": -4999,
+      "categoryId": "compras"
+    },
+    {
+      "date": "2026-09-05",
+      "description": "ALQUILER PISO CALLE FALSA",
+      "amountCents": -75000,
+      "categoryId": "casa"
+    },
+    {
+      "date": "2026-10-05",
+      "description": "ALQUILER PISO CALLE FALSA",
+      "amountCents": -75000,
+      "categoryId": "casa"
+    },
+    {
+      "date": "2026-09-25",
+      "description": "RECIBO ELECTRICA LUZ FICTICIA",
+      "amountCents": -5840,
+      "categoryId": "casa"
+    },
+    {
+      "date": "2026-10-26",
+      "description": "RECIBO AGUAS MUNICIPALES FIC",
+      "amountCents": -2130,
+      "categoryId": "casa"
+    },
+    {
+      "date": "2026-09-10",
+      "description": "CINES ESTRENO INVENTADO",
+      "amountCents": -1800,
+      "categoryId": "ocio-viajes"
+    },
+    {
+      "date": "2026-10-03",
+      "description": "STREAMING SERIES FICT MENSUAL",
+      "amountCents": -1299,
+      "categoryId": "suscripciones"
+    },
+    {
+      "date": "2026-10-15",
+      "description": "GIMNASIO FORMA FICTICIO CUOTA",
+      "amountCents": -3500,
+      "categoryId": "suscripciones"
+    },
+    {
+      "date": "2026-09-28",
+      "description": "SEGURO HOGAR ASEGURADORA FIC",
+      "amountCents": -14500,
+      "categoryId": "seguros-impuestos"
+    },
+    {
+      "date": "2026-10-31",
+      "description": "COMISION MANTENIMIENTO",
+      "amountCents": -300,
+      "categoryId": "otros"
+    },
+    {
+      "date": "2026-09-19",
+      "description": "PAGO TPV 4X7 ZQ",
+      "amountCents": -1650,
+      "categoryId": "otros"
+    },
+    {
+      "date": "2026-10-17",
+      "description": "CARGO REF QXZ-ALFA",
+      "amountCents": -820,
+      "categoryId": "otros"
+    },
+    {
+      "date": "2026-09-12",
+      "description": "BIZUM A PERSONA INVENTADA",
+      "amountCents": -2500,
+      "categoryId": "ocio-viajes"
+    },
+    {
+      "date": "2026-10-18",
+      "description": "BIZUM DE PERSONA FICTICIA",
+      "amountCents": 1500,
+      "categoryId": "otros-ingresos"
+    },
+    {
+      "date": "2026-10-28",
+      "description": "TRANSFERENCIA A NOMBRE INVENTADO",
+      "amountCents": -10000,
+      "categoryId": "otros"
+    }
+  ]
+}

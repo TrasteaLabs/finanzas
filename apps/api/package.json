@@ -1,0 +1,27 @@
+{
+  "name": "@finanzas/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "dev": "cd ../.. && tsx watch --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/server.ts",
+    "build": "node build.mjs",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@finanzas/ai": "workspace:*",
+    "@finanzas/categorizer": "workspace:*",
+    "@finanzas/ledger-engine": "workspace:*",
+    "@finanzas/panel": "workspace:*",
+    "@finanzas/parsers": "workspace:*",
+    "@finanzas/schema": "workspace:*",
+    "@hono/node-server": "^2.1.6",
+    "hono": "^4.13.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
+  }
+}

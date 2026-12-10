@@ -1,0 +1,585 @@
+import type { HomeInput } from "@finanzas/panel";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { AccessibilityInfo } from "react-native";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  avisoNomina,
+  avisoParado,
+  avisoRetraso,
+  avisosPanel,
+  categorias,
+  detalleMes,
+  gasto,
+  movimiento,
+  panel,
+  panelConFondo,
+  panelConPrestamos,
+} from "../home/fixtures";
+import { HomeScreen } from "./HomeScreen";
+
+// Lo nativo que no existe en el navegador: sin desenfoque ni háptica en los tests.
+vi.mock("expo-blur", () => ({
+  BlurView: () => null,
+  BlurTargetView: ({ children }: { children?: unknown }) => children ?? null,
+}));
+vi.mock("@expo/ui/jetpack-compose", () => ({
+  Host: ({ children }: { children?: unknown }) => children ?? null,
+  RNHostView: ({ children }: { children?: unknown }) => children ?? null,
+  ModalBottomSheet: ({ children }: { children?: unknown }) => children ?? null,
+}));
+vi.mock("expo-haptics", () => ({ selectionAsync: () => Promise.resolve() }));
+// `findNodeHandle` de react-native-web usa `findDOMNode`, que React 19 ya no trae: aquí, un número.
+vi.mock("react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-native")>()),
+  findNodeHandle: () => 7,
+}));
+// Los dibujos (iconos, gráfica, luces) no cuentan aquí: cada pieza de react-native-svg, vacía.
+vi.mock("react-native-svg", () => {
+  const vacio = () => null;
+  const piezas = [
+    "Circle",
+    "Defs",
+    "Ellipse",
+    "Line",
+    "LinearGradient",
+    "Path",
+    "RadialGradient",
+    "Rect",
+    "Stop",
+  ];
+  return { default: vacio, Svg: vacio, ...Object.fromEntries(piezas.map((p) => [p, vacio])) };
+});
+
+const NOW = () => new Date("2026-11-07T08:00:00Z");
+/** react-native-web normaliza los espacios: el fino (U+202F) puede llegar como uno normal. */
+const plain = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ");
+const hasText = (text: string) =>
+  screen.getAllByText((_, el) => el?.children.length === 0 && plain(el.textContent) === text);
+
+/** Un cliente de avisos que contesta: abrir la hoja vuelve a pedir la lista. */
+const AVISOS: NonNullable<ComponentProps<typeof HomeScreen>["avisos"]> = {
+  api: {
+    getAlerts: async () => ({
+      ok: true as const,
+      data: {
+        open: [avisoRetraso, avisoNomina, avisoParado],
+        recent: [],
+        importantCount: 2,
+        lastRunAt: "2026-11-07T06:05:00.000Z",
+        allOff: false,
+      },
+    }),
+    dismissAlert: async () => ({ ok: true as const, data: avisoRetraso }),
+    undismissAlert: async () => ({ ok: true as const, data: avisoRetraso }),
+    recomputeAlerts: async () => ({
+      ok: true as const,
+      data: { day: "2026-11-07", created: 0, resolved: 0 },
+    }),
+  },
+  permiso: {
+    leer: async () => ({ granted: true, canAskAgain: true }),
+    pedir: async () => undefined,
+    abrirAjustes: () => undefined,
+  },
+};
+
+const ok = (over: Parameters<typeof panel>[0] = {}): HomeInput => ({
+  status: "ok",
+  panel: panel(over),
+});
+const okConFondo = (over: Parameters<typeof panel>[0] = {}): HomeInput => ({
+  status: "ok",
+  panel: panelConFondo(over),
+});
+const conPrestamos = (over: Parameters<typeof panelConPrestamos>[0] = {}): HomeInput => ({
+  status: "ok",
+  panel: panelConPrestamos(over),
+});
+const conAvisos = (
+  over: Parameters<typeof avisosPanel>[0] = {},
+  panelOver: Parameters<typeof panel>[0] = {},
+): HomeInput => ({
+  status: "ok",
+  panel: panel({ ...panelOver, alerts: avisosPanel(over) }),
+});
+
+function pintar(cargar: () => Promise<HomeInput>) {
+  const ir = vi.fn();
+  const onPatrimonio = vi.fn();
+  const onFicha = vi.fn();
+  render(
+    <HomeScreen
+      cargar={cargar}
+      ir={ir}
+      now={NOW}
+      onPatrimonio={onPatrimonio}
+      onFicha={onFicha}
+      avisos={AVISOS}
+    />,
+  );
+  return { ir, onPatrimonio, onFicha };
+}
+
+/** Toca «Cómo va <mes>» y espera al detalle. */
+async function abrirDetalle() {
+  await screen.findByTestId("como-va");
+  fireEvent.click(screen.getByLabelText(/Toca para ver el detalle/));
+  await screen.findByTestId("detalle-mes");
+}
+
+/** «1.234,56 €» o «−322,40 €» (con cualquier espacio) a céntimos. */
+function aCentimos(texto: string): number {
+  const m = /(−|-)?([\d.]+)(?:,(\d{2}))?\s€/.exec(plain(texto));
+  if (!m) throw new Error(`no es un importe: ${texto}`);
+  const c = Number((m[2] ?? "0").replaceAll(".", "")) * 100 + Number(m[3] ?? "0");
+  return m[1] ? -c : c;
+}
+
+// react-native-web no devuelve la suscripción de «Quitar animaciones»: una que no hace nada.
+beforeEach(() => {
+  // react-native-web no trae «Reducir transparencia»: en el móvil real siempre existe.
+  Object.assign(AccessibilityInfo, {
+    isReduceTransparencyEnabled: () => Promise.resolve(false),
+  });
+  vi.spyOn(AccessibilityInfo, "addEventListener").mockReturnValue({
+    remove: () => undefined,
+  } as never);
+});
+afterEach(cleanup);
+
+describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () => {
+  it("listo: el saldo, una ficha por cuenta y «cómo va», y nada de lo que se quitó", async () => {
+    pintar(() => Promise.resolve(ok()));
+    await screen.findByText("Cómo va noviembre");
+    // el saldo total, con sus céntimos y la referencia
+    expect(screen.getByText("Saldo total")).toBeTruthy();
+    expect(screen.getByLabelText(/^16\.885,35\s€$/)).toBeTruthy();
+    expect(hasText("768 € menos que el 31 oct")).toHaveLength(1);
+    // las cuentas
+    expect(screen.getByText("Cuentas")).toBeTruthy();
+    const fichas = within(screen.getByTestId("fichas-cuentas")).getAllByRole("button");
+    expect(fichas).toHaveLength(2);
+    expect(screen.getByText("Cuenta inventada")).toBeTruthy();
+    expect(screen.getByText("Caja de prueba")).toBeTruthy();
+    // cómo va el mes
+    expect(screen.getByTestId("como-va")).toBeTruthy();
+    expect(hasText("Entra 1.000 € · sale 768 € más de lo que entra")).toHaveLength(1);
+    expect(hasText("1.768 €")).toHaveLength(1);
+    // lo que ya no ocupa sitio en Inicio
+    for (const quitado of [
+      "En noviembre llevas 1.768 € gastados.",
+      "Gasto del mes",
+      "Ingresos y gastos",
+      "Movimientos recientes",
+      "Patrimonio neto",
+      "Inversiones",
+      "Techo de gasto",
+      "Tu semana",
+    ]) {
+      expect(screen.queryByText(quitado), quitado).toBeNull();
+    }
+    expect(screen.queryByText("Tengo 3 movimientos que no sé clasificar.")).toBeNull();
+    expect(screen.queryByText("Revisar")).toBeNull();
+    expect(screen.queryByTestId("recibos-mes")).toBeNull();
+    expect(screen.queryByTestId("patrimonio-neto")).toBeNull();
+    expect(screen.queryByTestId("inversiones")).toBeNull();
+  });
+
+  it("con fondo, recibos y préstamos en el panel, Inicio sigue sin esas tarjetas", async () => {
+    const bills = {
+      month: "2026-11",
+      paidCents: 3500,
+      leftCents: 10390,
+      freeCents: 239610,
+      paydayOn: "2026-11-30",
+    };
+    pintar(() => Promise.resolve(okConFondo({ bills })));
+    await screen.findByText("Cómo va noviembre");
+    expect(screen.queryByTestId("inversiones")).toBeNull();
+    expect(screen.queryByText("Inversiones")).toBeNull();
+    expect(screen.queryByTestId("recibos-mes")).toBeNull();
+    cleanup();
+    pintar(() => Promise.resolve(conPrestamos()));
+    await screen.findByText("Cómo va noviembre");
+    expect(screen.queryByTestId("patrimonio-neto")).toBeNull();
+    expect(screen.queryByTestId("cuotas")).toBeNull();
+  });
+
+  it("el héroe es un solo elemento para el lector: valor final y referencia (012)", async () => {
+    pintar(() => Promise.resolve(ok()));
+    await screen.findByText("Cómo va noviembre");
+    const heroe = screen.getByTestId("hero-saldo");
+    expect(plain(heroe.getAttribute("aria-label"))).toBe(
+      "Saldo total: 16.885 €, 768 € menos que el 31 oct",
+    );
+  });
+
+  it("mientras carga, esqueletos y ningún texto de «Cargando…»", () => {
+    pintar(() => new Promise(() => undefined));
+    expect(screen.getByLabelText("Cargando el panel")).toBeTruthy();
+    expect(screen.queryByText(/Cargando…/)).toBeNull();
+    expect(screen.queryByTestId("como-va")).toBeNull();
+    expect(screen.queryByTestId("burbuja-avisos")).toBeNull();
+  });
+
+  it("vacío: la frase y «Importar un extracto», que abre la web", async () => {
+    const { ir } = pintar(() => Promise.resolve(ok({ recent: [] })));
+    await screen.findByText("Aún no tengo movimientos tuyos");
+    fireEvent.click(screen.getByText("Importar un extracto"));
+    expect(ir).toHaveBeenCalledWith({ kind: "web", path: "#/importar" });
+    fireEvent.click(screen.getByText("Conectar el banco"));
+    expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "settings" });
+  });
+
+  it("«El servidor de casa no contesta…» con la causa, y «Reintentar» vuelve a pedir", async () => {
+    const cargar = vi
+      .fn<() => Promise<HomeInput>>()
+      .mockResolvedValueOnce({ status: "error", cause: "No llego al servidor." })
+      .mockResolvedValueOnce(ok());
+    pintar(cargar);
+    await screen.findByText("El servidor de casa no contesta");
+    expect(screen.getByText(/\(No llego al servidor\.\)/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Reintentar"));
+    });
+    expect(cargar).toHaveBeenCalledTimes(2);
+    await screen.findByText("Cómo va noviembre");
+  });
+
+  it("si pedir el panel lanza, sale el error con su causa y no se queda en esqueletos", async () => {
+    pintar(() => Promise.reject(new Error("No se pudieron leer los ajustes.")));
+    await screen.findByText("El servidor de casa no contesta");
+    expect(screen.getByText(/\(No se pudieron leer los ajustes\.\)/)).toBeTruthy();
+    expect(screen.queryByLabelText("Cargando el panel")).toBeNull();
+  });
+});
+
+describe("Inicio: las cuentas (fichas)", () => {
+  const cuenta = (accountId: string, name: string, balanceCents: number, over = {}) => ({
+    accountId,
+    name,
+    balanceCents,
+    source: "BANK" as const,
+    updatedAt: "2026-11-07T06:02:00.000Z",
+    ...over,
+  });
+  const fichasDe = () => within(screen.getByTestId("fichas-cuentas")).getAllByRole("button");
+
+  it("lo que suman las fichas es el saldo total, y si viene `inTotalCents` es eso lo que dicen", async () => {
+    // El saldo de cada cuenta no es lo que entra en el total (p. ej. una parte es de otra persona).
+    pintar(() =>
+      Promise.resolve(
+        ok({
+          accounts: [
+            cuenta("bbva", "Cuenta inventada", 1_720_775, { inTotalCents: 1_500_000 }),
+            cuenta("caja", "Caja de prueba", -32_240, {
+              source: "MANUAL",
+              updatedAt: null,
+              inTotalCents: 188_535,
+            }),
+          ],
+        }),
+      ),
+    );
+    await screen.findByText("Cómo va noviembre");
+    const dicen = fichasDe().map((f) => aCentimos(f.getAttribute("aria-label") ?? ""));
+    expect(dicen).toEqual([1_500_000, 188_535]);
+    expect(dicen.reduce((a, b) => a + b, 0)).toBe(1_688_535);
+    // ...y el saldo de cada cuenta por separado no sale en las fichas
+    expect(screen.queryByText("17.207,75 €")).toBeNull();
+    expect(screen.queryByText("−322,40 €")).toBeNull();
+  });
+
+  it("sin `inTotalCents`, cada ficha dice el saldo de su cuenta", async () => {
+    pintar(() => Promise.resolve(ok()));
+    await screen.findByText("Cómo va noviembre");
+    expect(fichasDe().map((f) => aCentimos(f.getAttribute("aria-label") ?? ""))).toEqual([
+      1_720_775, -32_240,
+    ]);
+  });
+
+  it("sin cuentas, la frase en vez de las fichas", async () => {
+    pintar(() => Promise.resolve(ok({ accounts: [] })));
+    await screen.findByText("Cómo va noviembre");
+    expect(
+      screen.getByText("Aún no tienes cuentas. Las verás aquí en cuanto importe una."),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("fichas-cuentas")).toBeNull();
+  });
+
+  it("con muchas cuentas (9) sale una ficha para cada una", async () => {
+    const nueve = Array.from({ length: 9 }, (_, i) =>
+      cuenta(`c${i}`, `Cuenta ${i + 1}`, 10_000 * (i + 1)),
+    );
+    pintar(() => Promise.resolve(ok({ accounts: nueve })));
+    await screen.findByText("Cómo va noviembre");
+    expect(fichasDe()).toHaveLength(9);
+    for (let i = 1; i <= 9; i++) expect(screen.getByText(`Cuenta ${i}`)).toBeTruthy();
+  });
+
+  it("tocar una ficha lleva a Patrimonio", async () => {
+    const { onPatrimonio } = pintar(() => Promise.resolve(ok()));
+    await screen.findByText("Cómo va noviembre");
+    fireEvent.click(screen.getByLabelText(/^Cuenta inventada: /));
+    expect(onPatrimonio).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText(/^Caja de prueba: /));
+    expect(onPatrimonio).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Inicio: «Cómo va <mes>» (reserva sin el gasto del servidor)", () => {
+  it("la tarjeta lleva lo gastado y es un botón que abre el detalle del mes", async () => {
+    pintar(async () => ok());
+    await screen.findByText("Cómo va noviembre");
+    expect(screen.queryByTestId("detalle-mes")).toBeNull();
+    await abrirDetalle();
+  });
+});
+
+describe("Inicio: la burbuja de avisos (013)", () => {
+  const burbuja = () => screen.getByTestId("burbuja-avisos");
+
+  it("sin avisos importantes: «Avisos» y la campana sin número", async () => {
+    pintar(() => Promise.resolve(conAvisos({ top: [], openCount: 0, importantCount: 0 })));
+    await screen.findByText("Cómo va noviembre");
+    expect(within(burbuja()).getByRole("button", { name: "Avisos" })).toBeTruthy();
+    expect(burbuja().textContent).toBe("");
+  });
+
+  it("sin `alerts` en el panel (un servidor sin desplegar): «Avisos» y sin número", async () => {
+    pintar(() => Promise.resolve(ok()));
+    await screen.findByText("Cómo va noviembre");
+    expect(within(burbuja()).getByRole("button", { name: "Avisos" })).toBeTruthy();
+    expect(burbuja().textContent).toBe("");
+  });
+
+  it("un aviso importante: «Avisos, 1 importante» y el 1", async () => {
+    pintar(() => Promise.resolve(conAvisos({ importantCount: 1 })));
+    await screen.findByText("Cómo va noviembre");
+    expect(within(burbuja()).getByRole("button", { name: "Avisos, 1 importante" })).toBeTruthy();
+    expect(burbuja().textContent).toBe("1");
+  });
+
+  it("varios importantes: el número en la insignia y la palabra en plural para el lector", async () => {
+    pintar(() => Promise.resolve(conAvisos({ importantCount: 12 })));
+    await screen.findByText("Cómo va noviembre");
+    expect(within(burbuja()).getByRole("button", { name: "Avisos, 12 importantes" })).toBeTruthy();
+    expect(burbuja().textContent).toBe("12");
+  });
+
+  it("de 99 en adelante sale «99+»", async () => {
+    pintar(() => Promise.resolve(conAvisos({ importantCount: 120 })));
+    await screen.findByText("Cómo va noviembre");
+    expect(burbuja().textContent).toBe("99+");
+    expect(within(burbuja()).getByRole("button", { name: "Avisos, 120 importantes" })).toBeTruthy();
+  });
+
+  it("cuenta los importantes abiertos para la insignia de Inicio", async () => {
+    const onImportantes = vi.fn();
+    render(
+      <HomeScreen
+        cargar={() => Promise.resolve(conAvisos())}
+        ir={vi.fn()}
+        now={NOW}
+        onImportantes={onImportantes}
+        avisos={AVISOS}
+      />,
+    );
+    await waitFor(() => expect(onImportantes).toHaveBeenCalledWith(2));
+  });
+
+  it("tocarla abre la hoja con los avisos y «Tu semana» debajo", async () => {
+    pintar(() => Promise.resolve(conAvisos()));
+    await screen.findByText("Cómo va noviembre");
+    expect(screen.queryByTestId("tu-semana")).toBeNull();
+    fireEvent.click(within(burbuja()).getByRole("button"));
+    expect(await screen.findByTestId("tu-semana")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Entendido: / }).length).toBeGreaterThan(0);
+  });
+
+  it("los pendientes de revisión no suman a la burbuja; la hoja lleva la fila que va a Revisión", async () => {
+    const { ir } = pintar(() =>
+      Promise.resolve(conAvisos({ importantCount: 2 }, { reviewPendingCount: 3 })),
+    );
+    await screen.findByText("Cómo va noviembre");
+    expect(within(burbuja()).getByRole("button", { name: "Avisos, 2 importantes" })).toBeTruthy();
+    expect(burbuja().textContent).toBe("2");
+    // El aviso de la cola ya no es una banda en Inicio: solo está dentro de la hoja.
+    expect(screen.queryByText("Tengo 3 movimientos que no sé clasificar.")).toBeNull();
+    fireEvent.click(within(burbuja()).getByRole("button"));
+    const fila = await screen.findByTestId("fila-revision");
+    expect(plain(fila.textContent)).toContain("Tengo 3 movimientos que no sé clasificar.");
+    fireEvent.click(within(fila).getByRole("button"));
+    await waitFor(() => expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "review" }));
+    // Al ir a Revisión, la hoja se cierra.
+    await waitFor(() => expect(screen.queryByTestId("fila-revision")).toBeNull());
+  });
+
+  it("sin pendientes de revisión, la hoja no lleva la fila", async () => {
+    pintar(() => Promise.resolve(conAvisos()));
+    await screen.findByText("Cómo va noviembre");
+    fireEvent.click(within(burbuja()).getByRole("button"));
+    await screen.findByTestId("tu-semana");
+    expect(screen.queryByTestId("fila-revision")).toBeNull();
+  });
+
+  it("al venir de una notificación, se abre la hoja, el foco va a la burbuja y se avisa de que ya está", async () => {
+    const foco = vi.spyOn(AccessibilityInfo, "setAccessibilityFocus").mockImplementation(() => {});
+    const alFocar = vi.fn();
+    render(
+      <HomeScreen
+        cargar={() => Promise.resolve(conAvisos())}
+        ir={vi.fn()}
+        now={NOW}
+        foco
+        alFocar={alFocar}
+        avisos={AVISOS}
+      />,
+    );
+    await screen.findByText("Cómo va noviembre");
+    await waitFor(() => expect(alFocar).toHaveBeenCalled());
+    expect(foco).toHaveBeenCalled();
+    expect(await screen.findByTestId("tu-semana")).toBeTruthy();
+  });
+
+  it("sin la notificación, la hoja sigue cerrada y el foco no se mueve", async () => {
+    const foco = vi.spyOn(AccessibilityInfo, "setAccessibilityFocus").mockImplementation(() => {});
+    pintar(() => Promise.resolve(conAvisos()));
+    await screen.findByText("Cómo va noviembre");
+    await new Promise((r) => setTimeout(r, 250));
+    expect(foco).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("tu-semana")).toBeNull();
+  });
+});
+
+describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuentas al final", () => {
+  const conGasto = (over: Parameters<typeof gasto>[0] = {}) => ok({ spending: gasto(over) });
+
+  it("con el gasto del servidor: «Gasto de noviembre» y su gráfica, sin «Cómo va el mes»", async () => {
+    pintar(async () => conGasto());
+    const g = await screen.findByTestId("gasto-mes");
+    expect(plain(g.textContent)).toContain("Gasto de noviembre");
+    expect(plain(g.textContent)).toContain("1.768,40 €");
+    expect(plain(g.textContent)).toContain("Lo normal: 1.500 €");
+    expect(screen.getByTestId("grafica-anual")).toBeTruthy();
+    expect(screen.queryByTestId("como-va")).toBeNull();
+    // Las cuentas van después del gasto y de la gráfica.
+    const orden = [
+      screen.getByTestId("gasto-mes"),
+      screen.getByTestId("grafica-anual"),
+      screen.getByTestId("fichas-cuentas"),
+    ];
+    for (let i = 1; i < orden.length; i++) {
+      const a = orden[i - 1] as HTMLElement;
+      const b = orden[i] as HTMLElement;
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("sin el gasto (un servidor anterior): «Cómo va el mes» de reserva", async () => {
+    pintar(async () => ok());
+    await screen.findByTestId("como-va");
+    expect(screen.queryByTestId("gasto-mes")).toBeNull();
+  });
+
+  it("las tres fichas con la cifra y la línea de la web", async () => {
+    pintar(async () => conGasto());
+    await screen.findByTestId("gasto-mes");
+    expect(plain(screen.getByTestId("ficha-LOANS").textContent)).toBe(
+      "Préstamos1 de 2 ya han pasado",
+    );
+    expect(plain(screen.getByTestId("ficha-SUBSCRIPTIONS").textContent)).toBe(
+      "Suscripciones2 activas · la no mensual, prorrateada",
+    );
+    expect(plain(screen.getByTestId("ficha-MONTH").textContent)).toBe(
+      "Resto del gastoLo que más pesa: Comida",
+    );
+    expect(screen.getByLabelText(/^Préstamos: 900,00 €/)).toBeTruthy();
+  });
+
+  it("Préstamos lleva a «Debo» de Patrimonio y Suscripciones a esa pestaña de Recibos", async () => {
+    const { ir } = pintar(async () => conGasto());
+    await screen.findByTestId("gasto-mes");
+    fireEvent.click(screen.getByLabelText(/^Préstamos:/));
+    expect(ir).toHaveBeenLastCalledWith({ kind: "tab", tab: "worth", zona: "debo" });
+    fireEvent.click(screen.getByLabelText(/^Suscripciones:/));
+    expect(ir).toHaveBeenLastCalledWith({ kind: "tab", tab: "bills", ver: "SUBSCRIPTIONS" });
+  });
+
+  it("el resto abre el detalle del mes en curso, y «Volver» regresa a Inicio", async () => {
+    pintar(async () => conGasto());
+    await screen.findByTestId("gasto-mes");
+    fireEvent.click(screen.getByLabelText(/^Resto del gasto:/));
+    await screen.findByTestId("detalle-mes");
+    fireEvent.click(screen.getByText("Volver a Inicio"));
+    await screen.findByTestId("gasto-mes");
+  });
+
+  it("tras corregir un movimiento en el detalle, al volver Inicio pide otra vez sin vaciarse", async () => {
+    const cargar = vi.fn(async () => conGasto());
+    const nada = async () => ({
+      ok: false as const,
+      error: { kind: "REJECTED" as const, message: "no" },
+    });
+    const hoja = {
+      getEntry: async () => ({ ok: true as const, data: movimiento() as never }),
+      getCategories: async () => ({ ok: true as const, data: { categories: categorias as never } }),
+      markTransfer: async () => ({ ok: true as const, data: movimiento() as never }),
+      getMerchantImpact: nada,
+      patchEntry: nada,
+      getRuleImpact: nada,
+      recategorizeRule: nada,
+      deleteRule: nada,
+      getRefundCandidates: nada,
+      createRefund: nada,
+      deleteRefund: nada,
+      unmarkTransfer: nada,
+      createBill: nada,
+    };
+    render(
+      <HomeScreen
+        cargar={cargar}
+        ir={vi.fn()}
+        now={NOW}
+        avisos={AVISOS}
+        detalleApi={{ getMonth: async () => ({ ok: true, data: detalleMes() as never }), hoja }}
+      />,
+    );
+    fireEvent.click(await screen.findByLabelText(/^Resto del gasto:/));
+    fireEvent.click(await screen.findByLabelText(/^Comida:/));
+    fireEvent.click(screen.getByLabelText(/^CENA INVENTADA, 8 nov/));
+    fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
+    await screen.findByTestId("hoja-hecho");
+    expect(cargar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Volver a Inicio"));
+    // Sin «cargando»: el gasto sigue a la vista mientras llega lo nuevo.
+    expect(screen.getByTestId("gasto-mes")).toBeTruthy();
+    await waitFor(() => expect(cargar).toHaveBeenCalledTimes(2));
+  });
+
+  it("«Ver mes» de la gráfica abre el detalle", async () => {
+    pintar(async () => conGasto());
+    await screen.findByTestId("grafica-anual");
+    fireEvent.click(screen.getByRole("button", { name: /^Ver el detalle de noviembre/ }));
+    await screen.findByTestId("detalle-mes");
+  });
+
+  it("fichas a cero: sin préstamos no sale la ficha; sin suscripciones lo dice", async () => {
+    pintar(async () =>
+      conGasto({
+        loans: null,
+        subscriptions: { monthlyCents: 0, count: 0, proratedCount: 0 },
+        rest: { cents: 0, top: null },
+      }),
+    );
+    await screen.findByTestId("gasto-mes");
+    expect(screen.queryByTestId("ficha-LOANS")).toBeNull();
+    expect(plain(screen.getByTestId("ficha-SUBSCRIPTIONS").textContent)).toBe(
+      "SuscripcionesNingún recibo en Suscripciones",
+    );
+    expect(plain(screen.getByTestId("ficha-MONTH").textContent)).toBe(
+      "Resto del gastoNada más este mes",
+    );
+  });
+});

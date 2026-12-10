@@ -1,0 +1,2205 @@
+{
+  "transactions": [
+    {
+      "entry_reference": "SYN000110",
+      "transaction_id": null,
+      "booking_date": "2026-10-30",
+      "value_date": "2026-10-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "24.85"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Solicitud recibida: gasto fruteria la huerta villanueva es"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6810.29"
+      }
+    },
+    {
+      "entry_reference": "SYN000109",
+      "transaction_id": null,
+      "booking_date": "2026-10-30",
+      "value_date": "2026-10-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "5.03"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: cafe"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6785.44"
+      }
+    },
+    {
+      "entry_reference": "SYN000108",
+      "transaction_id": null,
+      "booking_date": "2026-10-30",
+      "value_date": "2026-10-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "12.35"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bar el patio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6780.41"
+      }
+    },
+    {
+      "entry_reference": "SYN000107",
+      "transaction_id": null,
+      "booking_date": "2026-10-30",
+      "value_date": "2026-10-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "176.40"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cargo por amortizacion de prestamo",
+        "9999-0001-00-0000000202"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6792.76"
+      }
+    },
+    {
+      "entry_reference": "SYN000106",
+      "transaction_id": null,
+      "booking_date": "2026-10-30",
+      "value_date": "2026-10-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "2177.50"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Abono de nómina",
+        "Empresa inventada s.l."
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6969.16"
+      }
+    },
+    {
+      "entry_reference": "SYN000105",
+      "transaction_id": null,
+      "booking_date": "2026-10-29",
+      "value_date": "2026-10-29",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "47.70"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Tren regional web",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "4791.66"
+      }
+    },
+    {
+      "entry_reference": "SYN000104",
+      "transaction_id": null,
+      "booking_date": "2026-10-29",
+      "value_date": "2026-10-29",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "28.95"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercados alba",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "4839.36"
+      }
+    },
+    {
+      "entry_reference": "SYN000103",
+      "transaction_id": null,
+      "booking_date": "2026-10-28",
+      "value_date": "2026-10-27",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "79.85"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Restaurante el olivo",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "4868.31"
+      }
+    },
+    {
+      "entry_reference": "SYN000102",
+      "transaction_id": null,
+      "booking_date": "2026-10-25",
+      "value_date": "2026-10-25",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "23.05"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Enviado: cumple"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "4948.16"
+      }
+    },
+    {
+      "entry_reference": "SYN000101",
+      "transaction_id": null,
+      "booking_date": "2026-10-25",
+      "value_date": "2026-10-24",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "71.60"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "4971.21"
+      }
+    },
+    {
+      "entry_reference": "SYN000100",
+      "transaction_id": null,
+      "booking_date": "2026-10-25",
+      "value_date": "2026-10-25",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "8.07"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5042.81"
+      }
+    },
+    {
+      "entry_reference": "SYN000099",
+      "transaction_id": null,
+      "booking_date": "2026-10-25",
+      "value_date": "2026-10-24",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "19.42"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Farmacia central",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5050.88"
+      }
+    },
+    {
+      "entry_reference": "SYN000098",
+      "transaction_id": null,
+      "booking_date": "2026-10-24",
+      "value_date": "2026-10-24",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "16.15"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5070.30"
+      }
+    },
+    {
+      "entry_reference": "SYN000097",
+      "transaction_id": null,
+      "booking_date": "2026-10-24",
+      "value_date": "2026-10-23",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "6.61"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5086.45"
+      }
+    },
+    {
+      "entry_reference": "SYN000096",
+      "transaction_id": null,
+      "booking_date": "2026-10-24",
+      "value_date": "2026-10-23",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "47.40"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gasolinera ruta 4",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5093.06"
+      }
+    },
+    {
+      "entry_reference": "SYN000095",
+      "transaction_id": null,
+      "booking_date": "2026-10-22",
+      "value_date": "2026-10-21",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "15.45"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5140.46"
+      }
+    },
+    {
+      "entry_reference": "SYN000094",
+      "transaction_id": null,
+      "booking_date": "2026-10-22",
+      "value_date": "2026-10-22",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "5.33"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Panaderia el horno",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5155.91"
+      }
+    },
+    {
+      "entry_reference": "SYN000093",
+      "transaction_id": null,
+      "booking_date": "2026-10-21",
+      "value_date": "2026-10-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "35.95"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gasolinera ruta 4",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5161.24"
+      }
+    },
+    {
+      "entry_reference": "SYN000092",
+      "transaction_id": null,
+      "booking_date": "2026-10-20",
+      "value_date": "2026-10-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "40.15"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: sin concepto"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5197.19"
+      }
+    },
+    {
+      "entry_reference": "SYN000091",
+      "transaction_id": null,
+      "booking_date": "2026-10-20",
+      "value_date": "2026-10-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "25.90"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Adeudo telefonia ejemplo sl",
+        "Adeudo nº 202610000000010"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5157.04"
+      }
+    },
+    {
+      "entry_reference": "SYN000090",
+      "transaction_id": null,
+      "booking_date": "2026-10-18",
+      "value_date": "2026-10-18",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "39.20"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: entradas"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5182.94"
+      }
+    },
+    {
+      "entry_reference": "SYN000089",
+      "transaction_id": null,
+      "booking_date": "2026-10-18",
+      "value_date": "2026-10-18",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "12.61"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bar el patio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5143.74"
+      }
+    },
+    {
+      "entry_reference": "SYN000088",
+      "transaction_id": null,
+      "booking_date": "2026-10-18",
+      "value_date": "2026-10-18",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "3.35"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cafeteria la esquina",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5156.35"
+      }
+    },
+    {
+      "entry_reference": "SYN000087",
+      "transaction_id": null,
+      "booking_date": "2026-10-18",
+      "value_date": "2026-10-18",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "95.80"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5159.70"
+      }
+    },
+    {
+      "entry_reference": "SYN000086",
+      "transaction_id": null,
+      "booking_date": "2026-10-17",
+      "value_date": "2026-10-17",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "22.90"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: entradas"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5255.50"
+      }
+    },
+    {
+      "entry_reference": "SYN000085",
+      "transaction_id": null,
+      "booking_date": "2026-10-17",
+      "value_date": "2026-10-17",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "86.35"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5232.60"
+      }
+    },
+    {
+      "entry_reference": "SYN000084",
+      "transaction_id": null,
+      "booking_date": "2026-10-17",
+      "value_date": "2026-10-17",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "8.22"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Club padel norte",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5318.95"
+      }
+    },
+    {
+      "entry_reference": "SYN000083",
+      "transaction_id": null,
+      "booking_date": "2026-10-17",
+      "value_date": "2026-10-16",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "61.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gasolinera ruta 4",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5327.17"
+      }
+    },
+    {
+      "entry_reference": "SYN000082",
+      "transaction_id": null,
+      "booking_date": "2026-10-15",
+      "value_date": "2026-10-14",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "8.45"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Panaderia el horno",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5388.17"
+      }
+    },
+    {
+      "entry_reference": "SYN000081",
+      "transaction_id": null,
+      "booking_date": "2026-10-14",
+      "value_date": "2026-10-14",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "17.19"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Farmacia central",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5396.62"
+      }
+    },
+    {
+      "entry_reference": "SYN000080",
+      "transaction_id": null,
+      "booking_date": "2026-10-13",
+      "value_date": "2026-10-13",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "3.04"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5413.81"
+      }
+    },
+    {
+      "entry_reference": "SYN000079",
+      "transaction_id": null,
+      "booking_date": "2026-10-13",
+      "value_date": "2026-10-13",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "12.22"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Fruteria la huerta",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5416.85"
+      }
+    },
+    {
+      "entry_reference": "SYN000078",
+      "transaction_id": null,
+      "booking_date": "2026-10-12",
+      "value_date": "2026-10-12",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "28.25"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: tapas"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5429.07"
+      }
+    },
+    {
+      "entry_reference": "SYN000077",
+      "transaction_id": null,
+      "booking_date": "2026-10-12",
+      "value_date": "2026-10-12",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "58.65"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercados alba",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5400.82"
+      }
+    },
+    {
+      "entry_reference": "SYN000076",
+      "transaction_id": null,
+      "booking_date": "2026-10-12",
+      "value_date": "2026-10-12",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "10.99"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Plataforma musica",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5459.47"
+      }
+    },
+    {
+      "entry_reference": "SYN000075",
+      "transaction_id": null,
+      "booking_date": "2026-10-11",
+      "value_date": "2026-10-11",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "26.65"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bar el patio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5470.46"
+      }
+    },
+    {
+      "entry_reference": "SYN000074",
+      "transaction_id": null,
+      "booking_date": "2026-10-11",
+      "value_date": "2026-10-11",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "220.80"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Electronica online",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5497.11"
+      }
+    },
+    {
+      "entry_reference": "SYN000073",
+      "transaction_id": null,
+      "booking_date": "2026-10-10",
+      "value_date": "2026-10-10",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "9.65"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: gasolina"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5717.91"
+      }
+    },
+    {
+      "entry_reference": "SYN000072",
+      "transaction_id": null,
+      "booking_date": "2026-10-10",
+      "value_date": "2026-10-10",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "9.73"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Farmacia central",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5708.26"
+      }
+    },
+    {
+      "entry_reference": "SYN000071",
+      "transaction_id": null,
+      "booking_date": "2026-10-09",
+      "value_date": "2026-10-09",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "51.10"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gasolinera ruta 4",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5717.99"
+      }
+    },
+    {
+      "entry_reference": "SYN000070",
+      "transaction_id": null,
+      "booking_date": "2026-10-09",
+      "value_date": "2026-10-09",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "25.15"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Transferencia recibida",
+        "Reembolso seguro salud"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5769.09"
+      }
+    },
+    {
+      "entry_reference": "SYN000069",
+      "transaction_id": null,
+      "booking_date": "2026-10-08",
+      "value_date": "2026-10-08",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "45.40"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Tienda online ejemplo",
+        "Compra: tienda online ejemplo es"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5743.94"
+      }
+    },
+    {
+      "entry_reference": "SYN000068",
+      "transaction_id": null,
+      "booking_date": "2026-10-08",
+      "value_date": "2026-10-08",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "150.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Transferencia realizada",
+        "Inversion"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5789.34"
+      }
+    },
+    {
+      "entry_reference": "SYN000067",
+      "transaction_id": null,
+      "booking_date": "2026-10-06",
+      "value_date": "2026-10-06",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "58.60"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Tren regional web",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5939.34"
+      }
+    },
+    {
+      "entry_reference": "SYN000066",
+      "transaction_id": null,
+      "booking_date": "2026-10-06",
+      "value_date": "2026-10-06",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "79.05"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bricolaje hogar sur",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5997.94"
+      }
+    },
+    {
+      "entry_reference": "SYN000065",
+      "transaction_id": null,
+      "booking_date": "2026-10-06",
+      "value_date": "2026-10-06",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "65.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Traspaso a cuenta",
+        "Ahorro"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6076.99"
+      }
+    },
+    {
+      "entry_reference": "SYN000064",
+      "transaction_id": null,
+      "booking_date": "2026-10-05",
+      "value_date": "2026-10-05",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "5.46"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: cena"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6141.99"
+      }
+    },
+    {
+      "entry_reference": "SYN000063",
+      "transaction_id": null,
+      "booking_date": "2026-10-05",
+      "value_date": "2026-10-05",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "9.84"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercados alba",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6136.53"
+      }
+    },
+    {
+      "entry_reference": "SYN000062",
+      "transaction_id": null,
+      "booking_date": "2026-10-05",
+      "value_date": "2026-10-05",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "63.80"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gasolinera ruta 4",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6146.37"
+      }
+    },
+    {
+      "entry_reference": "SYN000061",
+      "transaction_id": null,
+      "booking_date": "2026-10-05",
+      "value_date": "2026-10-05",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "27.15"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Seguro hogar inventado",
+        "Otros"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6210.17"
+      }
+    },
+    {
+      "entry_reference": "SYN000060",
+      "transaction_id": null,
+      "booking_date": "2026-10-03",
+      "value_date": "2026-10-03",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "23.90"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: comida"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6237.32"
+      }
+    },
+    {
+      "entry_reference": "SYN000059",
+      "transaction_id": null,
+      "booking_date": "2026-10-03",
+      "value_date": "2026-10-03",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "4.97"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6213.42"
+      }
+    },
+    {
+      "entry_reference": "SYN000058",
+      "transaction_id": null,
+      "booking_date": "2026-10-03",
+      "value_date": "2026-10-03",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "3.16"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cafeteria la esquina",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6218.39"
+      }
+    },
+    {
+      "entry_reference": "SYN000057",
+      "transaction_id": null,
+      "booking_date": "2026-10-03",
+      "value_date": "2026-10-03",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "2.57"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Panaderia el horno",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6221.55"
+      }
+    },
+    {
+      "entry_reference": "SYN000056",
+      "transaction_id": null,
+      "booking_date": "2026-10-03",
+      "value_date": "2026-10-03",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "29.90"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gimnasio barrio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6224.12"
+      }
+    },
+    {
+      "entry_reference": "SYN000055",
+      "transaction_id": null,
+      "booking_date": "2026-10-02",
+      "value_date": "2026-10-02",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "66.75"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Tienda online ejemplo",
+        "Compra: tienda online ejemplo es"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6254.02"
+      }
+    },
+    {
+      "entry_reference": "SYN000054",
+      "transaction_id": null,
+      "booking_date": "2026-10-02",
+      "value_date": "2026-10-02",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "11.72"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bar el patio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6320.77"
+      }
+    },
+    {
+      "entry_reference": "SYN000053",
+      "transaction_id": null,
+      "booking_date": "2026-10-02",
+      "value_date": "2026-10-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "4.02"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Farmacia central",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6332.49"
+      }
+    },
+    {
+      "entry_reference": "SYN000052",
+      "transaction_id": null,
+      "booking_date": "2026-10-01",
+      "value_date": "2026-10-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "20.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Ret. efectivo a debito con tarjeta",
+        "Otros"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6336.51"
+      }
+    },
+    {
+      "entry_reference": "SYN000051",
+      "transaction_id": null,
+      "booking_date": "2026-10-01",
+      "value_date": "2026-10-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "14.04"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bar el patio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6356.51"
+      }
+    },
+    {
+      "entry_reference": "SYN000050",
+      "transaction_id": null,
+      "booking_date": "2026-10-01",
+      "value_date": "2026-10-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "30.05"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6370.55"
+      }
+    },
+    {
+      "entry_reference": "SYN000049",
+      "transaction_id": null,
+      "booking_date": "2026-10-01",
+      "value_date": "2026-10-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "548.20"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cargo por amortizacion de prestamo",
+        "9999-0001-00-0000000101"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6400.60"
+      }
+    },
+    {
+      "entry_reference": "SYN000048",
+      "transaction_id": null,
+      "booking_date": "2026-09-30",
+      "value_date": "2026-09-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "12.35"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Comisiones,gastos e inter. pagados",
+        "Cargo por intereses de prestamo"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6948.80"
+      }
+    },
+    {
+      "entry_reference": "SYN000047",
+      "transaction_id": null,
+      "booking_date": "2026-09-30",
+      "value_date": "2026-09-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "176.40"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cargo por amortizacion de prestamo",
+        "9999-0001-00-0000000202"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "6961.15"
+      }
+    },
+    {
+      "entry_reference": "SYN000046",
+      "transaction_id": null,
+      "booking_date": "2026-09-30",
+      "value_date": "2026-09-30",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "2140.00"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Abono de nómina",
+        "Empresa inventada s.l."
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "7137.55"
+      }
+    },
+    {
+      "entry_reference": "SYN000045",
+      "transaction_id": null,
+      "booking_date": "2026-09-28",
+      "value_date": "2026-09-28",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "4.28"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "4997.55"
+      }
+    },
+    {
+      "entry_reference": "SYN000044",
+      "transaction_id": null,
+      "booking_date": "2026-09-27",
+      "value_date": "2026-09-26",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "59.50"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Restaurante el olivo",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5001.83"
+      }
+    },
+    {
+      "entry_reference": "SYN000043",
+      "transaction_id": null,
+      "booking_date": "2026-09-26",
+      "value_date": "2026-09-26",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "5.27"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Club padel norte",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5061.33"
+      }
+    },
+    {
+      "entry_reference": "SYN000042",
+      "transaction_id": null,
+      "booking_date": "2026-09-26",
+      "value_date": "2026-09-26",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "18.44"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5066.60"
+      }
+    },
+    {
+      "entry_reference": "SYN000041",
+      "transaction_id": null,
+      "booking_date": "2026-09-26",
+      "value_date": "2026-09-26",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "58.80"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Tren regional web",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5085.04"
+      }
+    },
+    {
+      "entry_reference": "SYN000040",
+      "transaction_id": null,
+      "booking_date": "2026-09-25",
+      "value_date": "2026-09-25",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "28.50"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: cena"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5143.84"
+      }
+    },
+    {
+      "entry_reference": "SYN000039",
+      "transaction_id": null,
+      "booking_date": "2026-09-24",
+      "value_date": "2026-09-23",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "37.55"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Estacion servicio norte",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5115.34"
+      }
+    },
+    {
+      "entry_reference": "SYN000038",
+      "transaction_id": null,
+      "booking_date": "2026-09-23",
+      "value_date": "2026-09-23",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "16.68"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Tren regional web",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5152.89"
+      }
+    },
+    {
+      "entry_reference": "SYN000037",
+      "transaction_id": null,
+      "booking_date": "2026-09-23",
+      "value_date": "2026-09-23",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "30.30"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Estacion servicio norte",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5169.57"
+      }
+    },
+    {
+      "entry_reference": "SYN000036",
+      "transaction_id": null,
+      "booking_date": "2026-09-21",
+      "value_date": "2026-09-21",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "21.75"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Solicitud recibida: gasto tren regional web villanueva es"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5199.87"
+      }
+    },
+    {
+      "entry_reference": "SYN000035",
+      "transaction_id": null,
+      "booking_date": "2026-09-21",
+      "value_date": "2026-09-21",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "43.70"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Enviado: gasolina"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5178.12"
+      }
+    },
+    {
+      "entry_reference": "SYN000034",
+      "transaction_id": null,
+      "booking_date": "2026-09-21",
+      "value_date": "2026-09-21",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "5.96"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5221.82"
+      }
+    },
+    {
+      "entry_reference": "SYN000033",
+      "transaction_id": null,
+      "booking_date": "2026-09-21",
+      "value_date": "2026-09-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "22.30"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5227.78"
+      }
+    },
+    {
+      "entry_reference": "SYN000032",
+      "transaction_id": null,
+      "booking_date": "2026-09-20",
+      "value_date": "2026-09-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "24.75"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: material"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5250.08"
+      }
+    },
+    {
+      "entry_reference": "SYN000031",
+      "transaction_id": null,
+      "booking_date": "2026-09-20",
+      "value_date": "2026-09-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "42.70"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5225.33"
+      }
+    },
+    {
+      "entry_reference": "SYN000030",
+      "transaction_id": null,
+      "booking_date": "2026-09-20",
+      "value_date": "2026-09-20",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "24.90"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Adeudo telefonia ejemplo sl",
+        "Adeudo nº 202609000000009"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5268.03"
+      }
+    },
+    {
+      "entry_reference": "SYN000029",
+      "transaction_id": null,
+      "booking_date": "2026-09-19",
+      "value_date": "2026-09-19",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "19.53"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercados alba",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5292.93"
+      }
+    },
+    {
+      "entry_reference": "SYN000028",
+      "transaction_id": null,
+      "booking_date": "2026-09-19",
+      "value_date": "2026-09-19",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "17.54"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercados alba",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5312.46"
+      }
+    },
+    {
+      "entry_reference": "SYN000027",
+      "transaction_id": null,
+      "booking_date": "2026-09-19",
+      "value_date": "2026-09-19",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "33.45"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bar el patio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5330.00"
+      }
+    },
+    {
+      "entry_reference": "SYN000026",
+      "transaction_id": null,
+      "booking_date": "2026-09-17",
+      "value_date": "2026-09-17",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "29.05"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Enviado: entradas"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5363.45"
+      }
+    },
+    {
+      "entry_reference": "SYN000025",
+      "transaction_id": null,
+      "booking_date": "2026-09-15",
+      "value_date": "2026-09-14",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "6.69"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Parking centro",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5392.50"
+      }
+    },
+    {
+      "entry_reference": "SYN000024",
+      "transaction_id": null,
+      "booking_date": "2026-09-15",
+      "value_date": "2026-09-15",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "42.05"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Estacion servicio norte",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5399.19"
+      }
+    },
+    {
+      "entry_reference": "SYN000023",
+      "transaction_id": null,
+      "booking_date": "2026-09-15",
+      "value_date": "2026-09-15",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "9.00"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Abono bonificacion paquete",
+        "Otros"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5441.24"
+      }
+    },
+    {
+      "entry_reference": "SYN000022",
+      "transaction_id": null,
+      "booking_date": "2026-09-15",
+      "value_date": "2026-09-15",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "75.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cuotas sucesivas",
+        "Otros"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5432.24"
+      }
+    },
+    {
+      "entry_reference": "SYN000021",
+      "transaction_id": null,
+      "booking_date": "2026-09-14",
+      "value_date": "2026-09-13",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "3.15"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Panaderia el horno",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5507.24"
+      }
+    },
+    {
+      "entry_reference": "SYN000020",
+      "transaction_id": null,
+      "booking_date": "2026-09-14",
+      "value_date": "2026-09-14",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "17.94"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Pizzeria la nonna",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5510.39"
+      }
+    },
+    {
+      "entry_reference": "SYN000019",
+      "transaction_id": null,
+      "booking_date": "2026-09-13",
+      "value_date": "2026-09-13",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "31.00"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: cafe"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5528.33"
+      }
+    },
+    {
+      "entry_reference": "SYN000018",
+      "transaction_id": null,
+      "booking_date": "2026-09-13",
+      "value_date": "2026-09-13",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "19.97"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercados alba",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5497.33"
+      }
+    },
+    {
+      "entry_reference": "SYN000017",
+      "transaction_id": null,
+      "booking_date": "2026-09-12",
+      "value_date": "2026-09-12",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "10.99"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Plataforma musica",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5517.30"
+      }
+    },
+    {
+      "entry_reference": "SYN000016",
+      "transaction_id": null,
+      "booking_date": "2026-09-11",
+      "value_date": "2026-09-10",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "64.90"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Restaurante el olivo",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5528.29"
+      }
+    },
+    {
+      "entry_reference": "SYN000015",
+      "transaction_id": null,
+      "booking_date": "2026-09-10",
+      "value_date": "2026-09-10",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "37.05"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: cine"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5593.19"
+      }
+    },
+    {
+      "entry_reference": "SYN000014",
+      "transaction_id": null,
+      "booking_date": "2026-09-09",
+      "value_date": "2026-09-08",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "80.80"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Restaurante el olivo",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5556.14"
+      }
+    },
+    {
+      "entry_reference": "SYN000013",
+      "transaction_id": null,
+      "booking_date": "2026-09-08",
+      "value_date": "2026-09-08",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "12.80"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Supermercado la plaza",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5636.94"
+      }
+    },
+    {
+      "entry_reference": "SYN000012",
+      "transaction_id": null,
+      "booking_date": "2026-09-08",
+      "value_date": "2026-09-08",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "150.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Transferencia realizada",
+        "Inversion"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5649.74"
+      }
+    },
+    {
+      "entry_reference": "SYN000011",
+      "transaction_id": null,
+      "booking_date": "2026-09-07",
+      "value_date": "2026-09-07",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "5.14"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cafeteria la esquina",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5799.74"
+      }
+    },
+    {
+      "entry_reference": "SYN000010",
+      "transaction_id": null,
+      "booking_date": "2026-09-07",
+      "value_date": "2026-09-07",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "27.15"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Seguro hogar inventado",
+        "Otros"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5804.88"
+      }
+    },
+    {
+      "entry_reference": "SYN000009",
+      "transaction_id": null,
+      "booking_date": "2026-09-06",
+      "value_date": "2026-09-06",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "65.00"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Traspaso a cuenta",
+        "Ahorro"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5832.03"
+      }
+    },
+    {
+      "entry_reference": "SYN000008",
+      "transaction_id": null,
+      "booking_date": "2026-09-05",
+      "value_date": "2026-09-05",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "21.40"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: entradas"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5897.03"
+      }
+    },
+    {
+      "entry_reference": "SYN000007",
+      "transaction_id": null,
+      "booking_date": "2026-09-05",
+      "value_date": "2026-09-04",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "9.56"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Club padel norte",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5875.63"
+      }
+    },
+    {
+      "entry_reference": "SYN000006",
+      "transaction_id": null,
+      "booking_date": "2026-09-04",
+      "value_date": "2026-09-04",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "34.40"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: viaje"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5885.19"
+      }
+    },
+    {
+      "entry_reference": "SYN000005",
+      "transaction_id": null,
+      "booking_date": "2026-09-03",
+      "value_date": "2026-09-03",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "29.90"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gimnasio barrio",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5850.79"
+      }
+    },
+    {
+      "entry_reference": "SYN000004",
+      "transaction_id": null,
+      "booking_date": "2026-09-02",
+      "value_date": "2026-09-02",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "7.21"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Panaderia el horno",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5880.69"
+      }
+    },
+    {
+      "entry_reference": "SYN000003",
+      "transaction_id": null,
+      "booking_date": "2026-09-01",
+      "value_date": "2026-09-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "9.73"
+      },
+      "credit_debit_indicator": "CRDT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Bizum",
+        "Recibido: comida"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5887.90"
+      }
+    },
+    {
+      "entry_reference": "SYN000002",
+      "transaction_id": null,
+      "booking_date": "2026-09-01",
+      "value_date": "2026-09-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "63.50"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Gasolinera ruta 4",
+        "Pago con tarjeta"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5878.17"
+      }
+    },
+    {
+      "entry_reference": "SYN000001",
+      "transaction_id": null,
+      "booking_date": "2026-09-01",
+      "value_date": "2026-09-01",
+      "transaction_amount": {
+        "currency": "EUR",
+        "amount": "548.20"
+      },
+      "credit_debit_indicator": "DBIT",
+      "status": "BOOK",
+      "remittance_information": [
+        "Cargo por amortizacion de prestamo",
+        "9999-0001-00-0000000101"
+      ],
+      "balance_after_transaction": {
+        "currency": "EUR",
+        "amount": "5941.67"
+      }
+    }
+  ],
+  "continuation_key": null
+}

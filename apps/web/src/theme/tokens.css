@@ -1,0 +1,70 @@
+/* Tokens de Cristal (encargo 002). Copia exacta de TOKENS en @finanzas/panel: lo comprueba
+   tokens.test.ts. Claro por defecto; oscuro si el sistema lo pide (H9). */
+:root {
+  color-scheme: light;
+  --base: #e6eee9;
+  --ink: #11201a;
+  --ink-2: rgba(17, 32, 26, 0.76);
+  --ink-3: rgba(17, 32, 26, 0.68);
+  --jade: #16624f;
+  --jade-light: rgba(63, 150, 120, 0.26);
+  --cinnamon: #d9822b;
+  --cinnamon-light: rgba(242, 166, 90, 0.24);
+  --deep-light: rgba(255, 255, 255, 0.72);
+  --glass-fill-a: rgba(255, 255, 255, 0.72);
+  --glass-fill-b: rgba(255, 255, 255, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 2px 8px rgba(24, 60, 48, 0.1);
+  --halo: rgba(63, 150, 120, 0.2);
+  --halo-today: rgba(242, 166, 90, 0.26);
+  --halo-fill-a: rgba(255, 255, 255, 0.72);
+  --halo-fill-b: rgba(255, 255, 255, 0.58);
+  --opaque: #f6f9f7;
+  --line: rgba(17, 32, 26, 0.1);
+  --track: rgba(17, 32, 26, 0.1);
+  --bar: rgba(17, 32, 26, 0.78);
+  --primary: #11201a;
+  --primary-ink: #ffffff;
+  --chip: rgba(17, 32, 26, 0.06);
+  --skeleton: rgba(17, 32, 26, 0.08);
+  --glass-dark-a: rgba(18, 46, 39, 0.8);
+  --glass-dark-b: rgba(8, 26, 21, 0.92);
+  --warning: #f4c20d;
+  --warning-ink: #2a1804;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --base: #0a1f1a;
+    --ink: rgba(255, 255, 255, 0.94);
+    --ink-2: rgba(255, 255, 255, 0.76);
+    --ink-3: rgba(255, 255, 255, 0.68);
+    --jade: #83dcc5;
+    --jade-light: rgba(111, 208, 184, 0.38);
+    --cinnamon: #f2a65a;
+    --cinnamon-light: rgba(242, 166, 90, 0.15);
+    --deep-light: rgba(46, 99, 80, 0.55);
+    --glass-fill-a: rgba(255, 255, 255, 0.12);
+    --glass-fill-b: rgba(255, 255, 255, 0.07);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-highlight: rgba(255, 255, 255, 0.3);
+    --glass-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    --halo: rgba(46, 170, 140, 0.15);
+    --halo-today: rgba(242, 166, 90, 0.12);
+    --halo-fill-a: rgba(255, 255, 255, 0.05);
+    --halo-fill-b: rgba(255, 255, 255, 0.03);
+    --opaque: #17312a;
+    --line: rgba(255, 255, 255, 0.12);
+    --track: rgba(255, 255, 255, 0.14);
+    --bar: rgba(255, 255, 255, 0.82);
+    --primary: #ffffff;
+    --primary-ink: #0b201c;
+    --chip: rgba(255, 255, 255, 0.1);
+    --skeleton: rgba(255, 255, 255, 0.1);
+    --glass-dark-a: rgba(18, 46, 39, 0.8);
+    --glass-dark-b: rgba(8, 26, 21, 0.92);
+    --warning: #f4c20d;
+    --warning-ink: #2a1804;
+  }
+}

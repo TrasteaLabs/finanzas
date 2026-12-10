@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <receiver
+      android:name=".SpendWidgetProvider"
+      android:exported="false"
+      android:label="Finanzas: gasto del mes">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_spend_info" />
+    </receiver>
+    <receiver
+      android:name=".AccountsWidgetProvider"
+      android:exported="false"
+      android:label="Finanzas: saldo de cuentas">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_accounts_info" />
+    </receiver>
+  </application>
+</manifest>

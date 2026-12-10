@@ -1,0 +1,22 @@
+{
+  "id": "myinvestor",
+  "bank": "MyInvestor",
+  "format": "csv",
+  "delimiter": ";",
+  "encoding": "utf-8",
+  "requiredColumns": ["Fecha de operación", "Fecha de valor", "Concepto", "Importe", "Divisa"],
+  "columns": {
+    "date": "Fecha de operación",
+    "valueDate": "Fecha de valor",
+    "description": ["Concepto"],
+    "amount": "Importe",
+    "currency": "Divisa"
+  },
+  "dateFormat": "DD/MM/YYYY",
+  "amountFormat": {
+    "decimalSeparator": ",",
+    "thousandsSeparator": "."
+  },
+  "currency": "EUR",
+  "order": "newest-first"
+}
