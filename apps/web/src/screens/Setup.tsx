@@ -425,7 +425,12 @@ function CuentaForm({
   const cutoff = data.start?.cutoffDate ?? null;
   const yesterday = dayBefore(today);
   // Empezando de cero, o si sus extractos no traen el saldo, el saldo va a una fecha.
-  const conSaldo = mode === "FROM_ZERO" || template?.fromExtract !== true;
+  // Una cuenta que ya sacó su inicio del extracto también deja corregirlo (un Norma 43 no trae saldo
+  // por movimiento y la deja en 0).
+  const conSaldo =
+    mode === "FROM_ZERO" ||
+    template?.fromExtract !== true ||
+    (cuenta?.setup?.openingKind === "FROM_EXTRACT" && cuenta.setup.pending === false);
   const [fecha, setFecha] = useState(
     cuenta && !cuenta.setup?.pending ? dayBefore(cuenta.openingDate) : (cutoff ?? yesterday),
   );

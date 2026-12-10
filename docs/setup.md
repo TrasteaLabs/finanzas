@@ -72,6 +72,8 @@ Antes, las cuentas se escribían en un `manifest.json` dentro de la carpeta de c
 
 Si ya usabas la app y quieres empezar de nuevo sin perder lo que ha aprendido, `pnpm run libro-nuevo` crea una base de datos nueva y vacía. De la anterior copia solo las categorías, las reglas (las que la app aprendió de tus correcciones y las de traspasos) y los ajustes. La anterior no se toca.
 
+Si tenías un `manifest.json`, renómbralo antes de volver a arrancar. Si no, sus cuentas vuelven con todo su historial y el asistente no sale. La conexión con el banco tampoco se trae, y se conecta otra vez en el último paso del asistente.
+
 Antes de nada, haz una copia de seguridad, que se explica en [Copias de seguridad](../infra/README.md#copias-de-seguridad).
 
 Sin Docker, con el servidor parado:
@@ -91,8 +93,6 @@ docker compose -f infra/docker-compose.yml stop api
 docker compose -f infra/docker-compose.yml run --rm --entrypoint node backup /app/apps/api/dist/libro-nuevo.js --cambiar
 docker compose -f infra/docker-compose.yml start api
 ```
-
-Si tenías un `manifest.json`, renómbralo antes de volver a arrancar. Si no, sus cuentas vuelven con todo su historial y el asistente no sale. La conexión con el banco tampoco se trae, y se conecta otra vez en el último paso del asistente.
 
 Después abre la web y saldrá el asistente de arriba.
 
