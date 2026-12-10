@@ -1,17 +1,19 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-10 (primera versión pública).
+Actualizado: 2026-12-10 (018 entregado).
 
 ## Encargo en curso
-018-empezar-de-cero · fase: revisión · [plan](docs/encargos/018-empezar-de-cero/plan.md).
-Último entregado: 017, el repo público en `TrasteaLabs/finanzas`. Los encargos anteriores al 018 no son públicos.
+018-empezar-de-cero · fase: entregado · [entrega](docs/encargos/018-empezar-de-cero/entrega.md).
+Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
 - Servidor (Docker, SQLite) con la web para el PC y la app de Android con dos widgets. Entrada por extractos (BBVA, MyInvestor, Norma 43) y por Enable Banking (BBVA). Revisión con reglas y la inteligencia artificial de respaldo, recibos y avisos, préstamos, patrimonio e inversión, objetivos, y el asistente por MCP.
 - Diseño: Cristal 1.6 sobre el rediseño 013 (menú de 5, una cifra arriba, hasta tres zonas), descrito en `DESIGN.md`.
+- Empezar (018): asistente de primera vez en la web, de cero (saldos a una fecha de corte) o con el historial; cuentas dadas de alta desde la web, manifiesto opcional; `pnpm run libro-nuevo` para empezar de nuevo conservando categorías, reglas y ajustes.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
+- [pc] ¿Pasamos tu servidor al libro nuevo empezando de cero? Necesitas la fecha de corte (por ejemplo, el 30 de noviembre) y el saldo de cada cuenta a ese día. Se hace con copia, después de la sincronización de las 07:00 y apartando el `manifest.json` · Sí, este mes / Más adelante · recomiendo Sí, este mes · 018 · 2026-12-10
 - [sofá] ¿Te vale el README público de Finanzas, escrito en primera persona como los de Trastea Labs? · Sí / Verlo · recomiendo Verlo · 017 · 2026-12-10
 - [pc] Acepta por grupos en Revisión las propuestas de la inteligencia artificial · 014 · 2026-11-19
 - [oppo] Abre en el móvil la app del 015 con Tailscale encendido y prueba la hoja de un movimiento. Ojo, que escribe en el libro real · 015 · 2026-11-26
@@ -24,6 +26,7 @@ Actualizado: 2026-12-10 (primera versión pública).
 - Encargo por hacer: llevar los gastos compartidos con otra persona (una cuenta a medias). Se lanza con «quiero…». El asistente dentro de la app, descartado: sigue solo en el chat de Claude.
 - Enable Banking: la prueba de 14 días sincronizando sola se dio por buena el 2026-12-06; para cerrarla, el extracto con 0 nuevos y la renovación del permiso.
 - Para más adelante (014): Revisión a 1080 px y Flujo muy ancho en pantallas grandes; número de «Suscripciones» con las paradas; test H15 lento con carga. Del 015: barra superior en claro con el ojo poco visible; «Todavía no tienes recibos» con cuotas de préstamo.
+- Para más adelante (018): dar de alta una cuenta después del arranque; «Detectar por el fichero» y Norma 43 de varias cuentas con cuentas de la web; cambiar la fecha de corte a mitad del arranque; `--manifest none` en la importación por consola en Docker. Lista completa en su entrega.
 - Para más adelante: tests Kotlin del módulo nativo; regla `framestats` en `scripts/medidas-gfxinfo.ts`.
 
 ## Decisiones que siguen vigentes
