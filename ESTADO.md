@@ -13,7 +13,7 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [pc] ¿Pasamos tu servidor al libro nuevo empezando de cero? Necesitas la fecha de corte (por ejemplo, el 30 de noviembre) y el saldo de cada cuenta a ese día. Se hace con copia, después de la sincronización de las 07:00 y apartando el `manifest.json` · Sí, este mes / Más adelante · recomiendo Sí, este mes · 018 · 2026-12-10
+- [pc] El servidor ya está en el libro nuevo, vacío y con las reglas de antes. Abre la web y sigue el asistente, que pide elegir «de cero», la fecha de corte, el saldo de cada cuenta a ese día y conectar el banco. Después, da de alta otra vez préstamos, participaciones del fondo y recibos · 018 · 2026-12-10
 - [sofá] ¿Te vale el README público de Finanzas, escrito en primera persona como los de Trastea Labs? · Sí / Verlo · recomiendo Verlo · 017 · 2026-12-10
 - [pc] Acepta por grupos en Revisión las propuestas de la inteligencia artificial · 014 · 2026-11-19
 - [oppo] Abre en el móvil la app del 015 con Tailscale encendido y prueba la hoja de un movimiento. Ojo, que escribe en el libro real · 015 · 2026-11-26
