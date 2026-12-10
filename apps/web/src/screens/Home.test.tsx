@@ -234,10 +234,11 @@ describe("Home nuevo (013): saldo, cuentas y «cómo va el mes»", () => {
     expect(new Set(cifras).size).toBe(cifras.length);
   });
 
-  it("sin cuentas: lo dice con una frase en vez de dejar el hueco", async () => {
+  it("sin cuentas: el vacío de «se empieza en la web» en vez de dejar el hueco", async () => {
     const { api } = fakeApi({ "GET /api/panel": panel({ accounts: [] }) });
     renderWithApi(<Home now={NOW} />, api);
-    expect(await screen.findByText(/Aún no tienes cuentas/)).toBeTruthy();
+    expect(await screen.findByText("Aún no hay ninguna cuenta")).toBeTruthy();
+    expect(screen.getByText("Abrir la web")).toBeTruthy();
     expect(screen.queryByTestId("ficha-cuenta")).toBeNull();
   });
 

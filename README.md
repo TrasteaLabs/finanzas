@@ -6,7 +6,7 @@ Empezó porque quería saber de un vistazo dónde está mi dinero y en qué se v
 
 ## Qué hace
 
-- **Cuentas y movimientos:** importa los extractos que bajas del banco (de momento, BBVA y MyInvestor, y Norma 43) o los trae solo cada mañana por Enable Banking. Lleva una contabilidad de partida doble, así que los saldos cuadran al céntimo con los del banco, y las transferencias entre tus cuentas no cuentan como gasto.
+- **Cuentas y movimientos:** las cuentas se dan de alta desde la web, con un asistente la primera vez. Importa los extractos que bajas del banco (de momento, BBVA y MyInvestor, y Norma 43) o los trae solo cada mañana por Enable Banking. Lleva una contabilidad de partida doble, así que los saldos cuadran al céntimo con los del banco, y las transferencias entre tus cuentas no cuentan como gasto.
 - **Revisión:** lo que no sabe clasificar con seguridad va a una cola. Al corregir uno se crea una regla y los parecidos se clasifican solos. Si quieres, una inteligencia artificial (Claude, con tu clave) propone la categoría de lo que ninguna regla reconoce, pero lo dudoso sigue pasando por ti.
 - **El mes:** lo que entra, lo que sale, por categorías, y cuánto te queda libre hasta la nómina.
 - **Recibos:** detecta los que se repiten (la luz, el teléfono, el seguro) y avisa si uno no llega o sube.
@@ -24,7 +24,7 @@ Empezó porque quería saber de un vistazo dónde está mi dinero y en qué se v
 
 ## Instalarla
 
-Lo que hace falta es un PC o un servidor con Docker, y Tailscale si la quieres ver desde el móvil o desde fuera de casa (el servidor no se abre a internet). La guía, paso a paso, está en [docs/setup.md](docs/setup.md). Empieza por su apartado 1: en cinco órdenes ves la app funcionando con datos inventados, sin Docker ni cuentas de nada.
+Lo que hace falta es un PC o un servidor con Docker, y Tailscale si la quieres ver desde el móvil o desde fuera de casa (el servidor no se abre a internet). La guía, paso a paso, está en [docs/setup.md](docs/setup.md). Empieza por su apartado 1: en cinco órdenes ves la app funcionando con datos inventados, sin Docker ni cuentas de nada. Para usarla de verdad, arrancas el servidor, abres la web y sigues los pasos, que son dar de alta tus cuentas y traer tus movimientos; no hay que escribir ningún fichero antes.
 
 ## Cómo está hecha
 

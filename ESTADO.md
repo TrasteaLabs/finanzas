@@ -3,7 +3,7 @@
 Actualizado: 2026-12-10 (primera versión pública).
 
 ## Encargo en curso
-018-empezar-de-cero · fase: construcción · [plan](docs/encargos/018-empezar-de-cero/plan.md).
+018-empezar-de-cero · fase: revisión · [plan](docs/encargos/018-empezar-de-cero/plan.md).
 Último entregado: 017, el repo público en `TrasteaLabs/finanzas`. Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho

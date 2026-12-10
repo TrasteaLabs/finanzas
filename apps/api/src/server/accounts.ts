@@ -11,6 +11,7 @@ import { fundPosition } from "../fund/position";
 import { computeBalances, loadAccounts } from "../import/ledger";
 import type { Manifest } from "../import/manifest";
 import { loanAccountIds } from "../loans/store";
+import { hasMovements, isPending, setupFinished, setupRows } from "../setup/accounts";
 import { latestValuation, PIAS_ACCOUNT_ID, piasValue } from "../worth/valuations";
 
 /** Último día con un movimiento asentado por cuenta (fecha efectiva, regla 9). */
@@ -55,6 +56,8 @@ export function accountSummaries(
   const loans = loanAccountIds(db);
   const result: AccountSummary[] = [];
   const seen = new Set<string>();
+  const setup = new Map(setupRows(db).map((r) => [r.accountId, r]));
+  const finished = setupFinished(db);
 
   for (const a of loadAccounts(db)) {
     if (
@@ -74,6 +77,7 @@ export function accountSummaries(
       marketValue = piasValue(db, today)?.valueCents ?? null;
     }
     const planned = a.id === FUND.cashAccountId ? plannedCount(db, today) : 0;
+    const row = setup.get(a.id);
     result.push({
       id: a.id,
       name: a.name,
@@ -89,6 +93,16 @@ export function accountSummaries(
       ...(position !== undefined && planned > 0
         ? { projection: { cents: balanceCents - position.plannedCents, plannedCount: planned } }
         : {}),
+      ...(row === undefined
+        ? {}
+        : {
+            setup: {
+              template: row.template,
+              openingKind: row.openingKind,
+              pending: isPending(row),
+              editable: !finished || !hasMovements(db, a.id),
+            },
+          }),
     });
   }
 

@@ -84,6 +84,22 @@ describe("estados de homeView() en la pantalla (H8)", () => {
     ]);
   });
 
+  it("sin cuentas: la frase de que se empieza en la web y «Abrir la web»", () => {
+    const view = homeView({ status: "ok", panel: panel({ accounts: [] }) }, NOW);
+    expect(homeSections(view)).toEqual([
+      { kind: "head", monthTitle: "Noviembre", day: "sábado 7 nov" },
+      {
+        kind: "state",
+        icon: "upload_file",
+        alert: false,
+        title: "Aún no hay ninguna cuenta",
+        text: "Se empieza en la web, desde el PC. Allí eliges cómo empezar y das de alta tus cuentas.",
+        cause: null,
+        actions: [{ label: "Abrir la web", target: { kind: "web", path: "#/" } }],
+      },
+    ]);
+  });
+
   it("error: la causa y «Reintentar»", () => {
     const view = homeView({ status: "error", cause: "No llego al servidor." }, NOW);
     expect(homeSections(view)).toEqual([

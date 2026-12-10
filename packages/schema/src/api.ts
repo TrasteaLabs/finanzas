@@ -13,6 +13,7 @@
 import { z } from "zod";
 import {
   Account,
+  AccountTemplateId,
   Category,
   CategoryKind,
   CategorySource,
@@ -29,8 +30,10 @@ import {
   PanelNetWorth,
   RecorderNotification,
   Rule,
+  SetupState,
   Split,
   StagingSource,
+  StartSettings,
 } from "./index";
 import { Period, PlanResponse } from "./plan";
 
@@ -84,6 +87,18 @@ export const AccountSummary = z.object({
   marketValueCents: Cents.nullable().optional(),
   /** La cuenta de efectivo con las aportaciones previstas restadas; ausente si no hay ninguna. */
   projection: AccountProjection.nullable().optional(),
+  /**
+   * Cuenta dada de alta desde la app (encargo 018), no desde el manifiesto. `pending`: espera al
+   * primer extracto para saber su saldo de inicio. `editable`: aún se puede cambiar su inicio.
+   */
+  setup: z
+    .object({
+      template: AccountTemplateId,
+      openingKind: z.enum(["CUTOFF", "FROM_EXTRACT"]),
+      pending: z.boolean(),
+      editable: z.boolean(),
+    })
+    .optional(),
 });
 export type AccountSummary = z.infer<typeof AccountSummary>;
 
@@ -95,6 +110,14 @@ export const INVESTMENT_ACCOUNT_IDS: readonly string[] = ["myinvestor-fondo", "b
 
 export const AccountsResponse = z.object({ accounts: z.array(AccountSummary) });
 export type AccountsResponse = z.infer<typeof AccountsResponse>;
+
+/** `GET /api/setup` (encargo 018): en qué punto está el arranque y las cuentas que hay. */
+export const SetupResponse = z.object({
+  state: SetupState,
+  start: StartSettings.nullable(),
+  accounts: z.array(AccountSummary),
+});
+export type SetupResponse = z.infer<typeof SetupResponse>;
 
 // ---------------------------------------------------------------------------
 // Movimientos: GET /api/entries, GET/PATCH /api/entries/:id
@@ -844,6 +867,8 @@ export type ImportFormFields = z.infer<typeof ImportFormFields>;
 
 export const AccountImportReport = z.object({
   accountId: Id,
+  /** Desde qué día cuenta la cuenta (encargo 018): lo anterior va en `ignoredCount`. */
+  openingDate: z.iso.date().optional(),
   movements: Count,
   newCount: Count,
   duplicateCount: Count,

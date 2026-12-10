@@ -83,8 +83,11 @@ export function loadConfig(
     throw new ConfigError(`FINANZAS_PORT no es un puerto válido: "${rawPort}"`);
   }
 
+  // `none`: sin manifiesto aunque exista el de desarrollo (encargo 018): las cuentas, de la base.
   const manifestPath =
-    env.FINANZAS_MANIFEST || (fileExists(DEV_MANIFEST_PATH) ? DEV_MANIFEST_PATH : undefined);
+    env.FINANZAS_MANIFEST === "none"
+      ? undefined
+      : env.FINANZAS_MANIFEST || (fileExists(DEV_MANIFEST_PATH) ? DEV_MANIFEST_PATH : undefined);
 
   const aiProvider = env.AI_PROVIDER?.trim() || "claude";
   if (!AI_PROVIDER_IDS.includes(aiProvider as AiProviderId)) {

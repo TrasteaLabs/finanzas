@@ -3,7 +3,7 @@ import { AlertJob, registerAlertJob } from "../alerts/job";
 import { hasRunOn } from "../alerts/store";
 import { type Db, openDb } from "../db/db";
 import { ImportError, importStatement } from "./importer";
-import { computeBalances, loadEntries, saveEntry, stats } from "./ledger";
+import { computeBalances, loadEntries, loadImportBatches, saveEntry, stats } from "./ledger";
 import { Manifest } from "./manifest";
 
 const NOW = "2026-11-01T10:00:00.000Z";
@@ -105,7 +105,14 @@ describe("importStatement", () => {
       "inv",
     );
     expect(report.accounts).toEqual([
-      { accountId: "inv", movements: 2, newCount: 2, duplicateCount: 0, ignoredCount: 0 },
+      {
+        accountId: "inv",
+        openingDate: "2026-01-01",
+        movements: 2,
+        newCount: 2,
+        duplicateCount: 0,
+        ignoredCount: 0,
+      },
     ]);
     expect(report.firstTime).toBe(true);
 
@@ -201,10 +208,18 @@ describe("importStatement", () => {
       ),
       "inv",
     );
-    expect(report.accounts[0]).toMatchObject({ movements: 2, newCount: 1, ignoredCount: 1 });
-    expect(report.warnings).toHaveLength(2);
+    expect(report.accounts[0]).toMatchObject({
+      movements: 2,
+      newCount: 1,
+      ignoredCount: 1,
+      openingDate: "2026-01-01",
+    });
+    // Lo de antes de la apertura no es un aviso (encargo 018): va en el informe y en el lote.
+    expect(report.warnings).toHaveLength(1);
     expect(report.warnings.join("\n")).toMatch(/importe 0 ignorado/);
-    expect(report.warnings.join("\n")).toMatch(/anteriores a la apertura \(2026-01-01\)/);
+    expect(loadImportBatches(db)[0]?.warnings).toContain(
+      "Inversión: 1 movimiento de antes del 1 de enero de 2026 no se ha traído porque ya está dentro del saldo de inicio.",
+    );
     expect(computeBalances(db).get("inv")).toBe(10000 - 500);
     db.close();
   });

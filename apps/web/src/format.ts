@@ -19,6 +19,12 @@ const MONTHS = [
   "diciembre",
 ];
 
+/** "2026-11-01" → "1 de noviembre de 2026". */
+export function formatLongDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${Number(d)} de ${MONTHS[Number(m) - 1]} de ${y}`;
+}
+
 /** "2026-11" → "noviembre de 2026". */
 export function formatMonth(month: string): string {
   const [y, m] = month.split("-");

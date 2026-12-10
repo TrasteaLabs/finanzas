@@ -350,7 +350,16 @@ describe("importaciones", () => {
       fileName: "a.csv",
       parserId: "myinvestor",
       firstTime: true,
-      accounts: [{ accountId: "a", movements: 4, newCount: 4, duplicateCount: 0, ignoredCount: 0 }],
+      accounts: [
+        {
+          accountId: "a",
+          openingDate: "2026-01-01",
+          movements: 4,
+          newCount: 4,
+          duplicateCount: 0,
+          ignoredCount: 0,
+        },
+      ],
       warnings: [],
       categorizedCount: 0,
       transfersProposed: 0,

@@ -27,10 +27,18 @@ import { FakeNavSource } from "../fund/fake-nav-source";
 import { FundPriceJob, registerFundPriceJob } from "../fund/prices";
 import { ensureFundAccount } from "../fund/setup";
 import { importStatement } from "../import/importer";
-import { loadAccounts, loadEntries, loadEntry, saveAccount, stats } from "../import/ledger";
+import {
+  computeBalances,
+  loadAccounts,
+  loadEntries,
+  loadEntry,
+  saveAccount,
+  stats,
+} from "../import/ledger";
 import { loadManifest } from "../import/manifest";
 import { createApp } from "../server/app";
 import { FIXTURES, fixture, ingestBatch, sampleNotifications, TOKEN } from "../server/test-support";
+import { createAccount } from "../setup/accounts";
 import { EnableBankingConnector, type FetchLike } from "./enable-banking";
 import { type FakeAccount, FakeEnableBanking } from "./fake-enable-banking";
 import { BankService } from "./service";
@@ -948,5 +956,61 @@ describe("encargo 003, P1: tras sincronizar, el precio del fondo", () => {
     await expect(t.sync.run("SCHEDULED")).rejects.toThrow();
     await job.idle();
     expect(yahoo.calls).toEqual([]);
+  });
+});
+
+describe("cuentas dadas de alta desde la app (encargo 018)", () => {
+  const linkTo = (t: ReturnType<typeof setup>, accountId: string) =>
+    t.db
+      .prepare(
+        `INSERT INTO bank_connections (aspsp, name, country, session_id, valid_until, status,
+           accounts_json, created_at, updated_at)
+         VALUES ('bbva', 'BBVA', 'ES', 'sesion-secreta', '2027-05-01T00:00:00.000Z', 'ACTIVE', ?, ?, ?)`,
+      )
+      .run(
+        JSON.stringify([{ uid: "uid-personal", accountId, ibanLast4: "0001", name: "Personal" }]),
+        t.now(),
+        t.now(),
+      );
+
+  it("de cero: pide desde el día siguiente al corte y lo del día de corte no entra", async () => {
+    const t = setup({
+      personal: [
+        tx("C1", "2026-10-31", -1000, "Del día de corte"),
+        tx("C2", "2026-11-04", -2000, "Del día siguiente en adelante"),
+      ],
+    });
+    createAccount(
+      t.db,
+      {
+        template: "bbva",
+        name: "BBVA nómina",
+        type: "ASSET",
+        opening: { kind: "CUTOFF", balanceAsOf: "2026-10-31", balanceCents: 100000 },
+      },
+      { now: t.now(), today: "2026-11-05" },
+    );
+    linkTo(t, "bbva-nomina");
+    const run = await t.sync.run("SCHEDULED");
+    expect(run.accounts[0]).toMatchObject({
+      accountId: "bbva-nomina",
+      newCount: 1,
+      ignoredCount: 1,
+    });
+    expect(t.dateFromCalls().every((d) => d !== undefined && d >= "2026-11-01")).toBe(true);
+    expect(computeBalances(t.db).get("bbva-nomina")).toBe(98000);
+  });
+
+  it("con historial: una cuenta que espera su primer extracto no se sincroniza", async () => {
+    const t = setup({ personal: [tx("H1", "2026-11-04", -2000, "Algo")] });
+    createAccount(
+      t.db,
+      { template: "bbva", name: "BBVA", type: "ASSET", opening: { kind: "FROM_EXTRACT" } },
+      { now: t.now(), today: "2026-11-05" },
+    );
+    linkTo(t, "bbva");
+    const run = await t.sync.run("SCHEDULED");
+    expect(run.accounts).toEqual([]);
+    expect(t.dateFromCalls()).toEqual([]);
   });
 });

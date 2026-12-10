@@ -121,6 +121,40 @@ describe("start", () => {
     expect(() => start({ FINANZAS_DB_PATH: ":memory:" }, (l) => logs.push(l))).toThrow(ConfigError);
     expect(logs).toEqual([]);
   });
+
+  it("FINANZAS_MANIFEST=none: sin manifiesto aunque exista el de desarrollo (encargo 018)", () => {
+    const all = () => true;
+    expect(loadConfig({ FINANZAS_TOKEN: TOKEN, FINANZAS_MANIFEST: "none" }, all).manifestPath).toBe(
+      undefined,
+    );
+    expect(loadConfig({ FINANZAS_TOKEN: TOKEN }, all).manifestPath).toBe(DEV_MANIFEST_PATH);
+  });
+
+  it("arranca sin manifiesto, con la base vacía, y pide empezar (encargo 018)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "finanzas-start-vacio-"));
+    try {
+      const running = start(
+        {
+          FINANZAS_TOKEN: TOKEN,
+          FINANZAS_DB_PATH: join(dir, "finanzas.sqlite"),
+          FINANZAS_MANIFEST: "none",
+          FINANZAS_PORT: "18797",
+        },
+        () => {},
+        { primary: new FakeNavSource("YAHOO"), fallback: new FakeNavSource("FT") },
+      );
+      try {
+        const res = await fetch("http://127.0.0.1:18797/api/setup", {
+          headers: { authorization: `Bearer ${TOKEN}` },
+        });
+        expect(await res.json()).toEqual({ state: "NEEDED", start: null, accounts: [] });
+      } finally {
+        await running.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("start reprocesa las notificaciones en espera", () => {

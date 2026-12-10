@@ -39,7 +39,8 @@ Abre http://127.0.0.1:18900 y pega el token que sale en la consola. Para pararlo
    ```
    El `.env` no se sube nunca a Git (está en `.gitignore`).
 2. Crea la carpeta de configuración, fuera del repo: `.finanzas` en tu carpeta de usuario (`%USERPROFILE%\.finanzas` en Windows, `~/.finanzas` en Linux y macOS). Si la quieres en otro sitio, pon su ruta en la variable `FINANZAS_CONFIG_DIR` antes de arrancar Docker.
-3. Dentro, un `manifest.json` con tus cuentas. Toma como ejemplo [`fixtures/inventados/manifest.json`](../fixtures/inventados/manifest.json): cada cuenta lleva un `id`, un `name`, el saldo con el que empieza (`openingBalanceCents`, en céntimos, y `openingDate`) y de dónde sale ese saldo (`openingSource`). En `files` van los nombres de los extractos que se importan a esa cuenta, y en `parsers`, los formatos que admite (`bbva-cuenta`, `bbva-pias`, `myinvestor`…, los de [`packages/parsers/src/csv/`](../packages/parsers/src/csv/)). Sin manifiesto el servidor arranca igual, pero no puede importar.
+
+Las cuentas no hace falta escribirlas antes: se dan de alta desde la web, con un asistente, en cuanto el servidor está en marcha.
 
 ### Arrancar
 
@@ -49,11 +50,51 @@ Desde la carpeta del repo:
 docker compose -f infra/docker-compose.yml up -d --build
 ```
 
-Cuando `docker compose -f infra/docker-compose.yml ps` diga `healthy`, abre http://127.0.0.1:8787 y pega tu token. Para traer los movimientos, arrastra a la web el extracto que bajas de tu banco (hoy, los de BBVA y MyInvestor; también Norma 43). Lo que la app no sabe clasificar va a Revisión: cuando corriges uno, se crea una regla y los siguientes ya entran solos.
+Cuando `docker compose -f infra/docker-compose.yml ps` diga `healthy`, abre http://127.0.0.1:8787 y pega tu token. Con un servidor sin cuentas, la web te lleva por un asistente de tres pasos.
+
+1. **Cómo empezar.** Hay dos caminos.
+   - **De cero.** Pones el saldo de cada cuenta al terminar un día que ya pasó, la fecha de corte, que normalmente es el último día de un mes. La cuenta cuenta desde el día siguiente, y lo anterior de los extractos no se trae porque ya está dentro de ese saldo.
+   - **Con el historial.** El saldo de inicio sale del primer extracto que subas de cada cuenta.
+2. **Tus cuentas.** Se dan de alta eligiendo el banco o el tipo (BBVA, BBVA PIAS, MyInvestor, otro banco con Norma 43, efectivo), un nombre y el saldo. Si es de BBVA, también el IBAN, para enlazarla con la conexión del banco.
+3. **Tus movimientos.** Conectas el banco (si Enable Banking está configurado en el servidor, mira el apartado 5) o subes un extracto (hoy, los de BBVA y MyInvestor; también Norma 43). Se puede dejar para luego e ir directo al panel, y más adelante arrastrar un extracto a la web cuando quieras.
+
+Lo que la app no sabe clasificar va a Revisión: cuando corriges uno, se crea una regla y los siguientes ya entran solos.
 
 El puerto solo escucha en `127.0.0.1`: desde otro aparato no se entra por la red de casa. Para eso está Tailscale.
 
 Todo lo del servidor (parar, ver los logs, importar por consola, copias de seguridad cifradas en Google Drive, restaurar, pasar a otra máquina) está en [`infra/README.md`](../infra/README.md).
+
+### Si ya tienes un manifiesto (opcional)
+
+Antes, las cuentas se escribían en un `manifest.json` dentro de la carpeta de configuración (ejemplo en [`fixtures/inventados/manifest.json`](../fixtures/inventados/manifest.json)). Ya no hace falta, pero quien lo tiene sigue igual, y sus cuentas se suman a las que des de alta en la web. Para arrancar sin él, renómbralo (por ejemplo, a `manifest.antes.json`), porque sin el fichero el servidor arranca sin manifiesto. En desarrollo, `FINANZAS_MANIFEST=none` hace lo mismo aunque exista el de pruebas. En Docker no sirve, porque el compose fija la ruta.
+
+### Empezar de cero con un libro nuevo
+
+Si ya usabas la app y quieres empezar de nuevo sin perder lo que ha aprendido, `pnpm run libro-nuevo` crea una base de datos nueva y vacía. De la anterior copia solo las categorías, las reglas (las que la app aprendió de tus correcciones y las de traspasos) y los ajustes. La anterior no se toca.
+
+Si tenías un `manifest.json`, renómbralo antes de volver a arrancar. Si no, sus cuentas vuelven con todo su historial y el asistente no sale. La conexión con el banco tampoco se trae, y se conecta otra vez en el último paso del asistente.
+
+Antes de nada, haz una copia de seguridad, que se explica en [Copias de seguridad](../infra/README.md#copias-de-seguridad).
+
+Sin Docker, con el servidor parado:
+
+```powershell
+pnpm run libro-nuevo --nueva "D:/otra/carpeta/finanzas.sqlite"
+pnpm run libro-nuevo --cambiar
+```
+
+- `--nueva <ruta.sqlite>` deja el libro nuevo en esa ruta. La anterior es la de `--db`, o la de `FINANZAS_DB_PATH`, o `data/finanzas.sqlite`.
+- `--cambiar` pone el libro nuevo en el sitio del anterior y guarda el anterior al lado, sin cambiarle nada, con el nombre `finanzas.sqlite.antes-de-libro-nuevo-AAAAMMDD-HHMMSS`.
+
+Con Docker (dentro no hay pnpm), desde la raíz del repo:
+
+```powershell
+docker compose -f infra/docker-compose.yml stop api
+docker compose -f infra/docker-compose.yml run --rm --entrypoint node backup /app/apps/api/dist/libro-nuevo.js --cambiar
+docker compose -f infra/docker-compose.yml start api
+```
+
+Después abre la web y saldrá el asistente de arriba.
 
 ## 3. Verla desde el móvil: Tailscale
 
@@ -107,4 +148,4 @@ Si da `Error 401`, el token no coincide con el del servidor (o falta recrear la 
 
 ## Para desarrollar
 
-`pnpm check` pasa el linter, los tipos y los tests; `pnpm dev` arranca la API en desarrollo (sin manifiesto propio usa el de `fixtures/inventados/`). El resto de comandos y las reglas del proyecto están en [`CLAUDE.md`](../CLAUDE.md) y en [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+`pnpm check` pasa el linter, los tipos y los tests; `pnpm dev` arranca la API en desarrollo (sin manifiesto propio usa el de `fixtures/inventados/`, salvo con `FINANZAS_MANIFEST=none`). El resto de comandos y las reglas del proyecto están en [`CLAUDE.md`](../CLAUDE.md) y en [`CONTRIBUTING.md`](../CONTRIBUTING.md).

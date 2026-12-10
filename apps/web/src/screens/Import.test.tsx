@@ -94,3 +94,26 @@ describe("Importar", () => {
     expect(calls.some((c) => c.key === "POST /api/imports")).toBe(true);
   });
 });
+
+describe("lo de antes del inicio (encargo 018)", () => {
+  it("se dice en llano, sin aviso", async () => {
+    const r = report(2, 0, true);
+    const { api } = fakeApi({
+      "GET /api/accounts": accounts,
+      "POST /api/imports": {
+        ...r,
+        accounts: [{ ...r.accounts[0], ignoredCount: 12, openingDate: "2026-11-01" }],
+      },
+    });
+    renderWithApi(<Import />, api);
+    await screen.findByRole("option", { name: "MyInvestor cuenta" });
+    fireEvent.change(screen.getByLabelText("Fichero del extracto"), {
+      target: { files: [file()] },
+    });
+    const note = await screen.findByTestId("antes-del-inicio");
+    expect(note.textContent).toBe(
+      "MyInvestor cuenta: 12 movimientos de antes del 1 de noviembre de 2026 no se han traído porque ya están dentro del saldo de inicio.",
+    );
+    expect(screen.queryByText(/⚠/)).toBeNull();
+  });
+});

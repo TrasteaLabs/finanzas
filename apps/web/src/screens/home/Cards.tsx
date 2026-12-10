@@ -164,7 +164,7 @@ export function Cuentas({ view }: { view: ReadyView }) {
         Cuentas
       </h2>
       {view.accounts.length === 0 ? (
-        <p className="vacio-txt">Aún no tienes cuentas. Las verás aquí en cuanto importe una.</p>
+        <p className="vacio-txt">Aún no tienes cuentas. Se dan de alta al empezar, en la web.</p>
       ) : (
         <ul className="lista-cuentas">
           {view.accounts.map((a) => (

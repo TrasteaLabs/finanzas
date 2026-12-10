@@ -33,6 +33,7 @@ import { z } from "zod";
 import { conflict, invalid, notFound } from "../books/errors";
 import { type Db, inTransaction } from "../db/db";
 import type { Manifest } from "../import/manifest";
+import { withDbAccounts } from "../setup/defs";
 import { type BankConnector, BankConnectorError, type BankSession } from "./connector";
 import { KeyedMutex } from "./mutex";
 
@@ -125,6 +126,31 @@ const parseStoredAccounts = (json: string): StoredBankAccount[] => {
   const result = z.array(StoredBankAccount).safeParse(JSON.parse(json));
   return result.success ? result.data : [];
 };
+
+/**
+ * Una cuenta dada de alta (o corregida) con su IBAN después de conectar el banco (encargo 018): la
+ * cuenta del banco sin asociar con esos últimos 4 dígitos pasa a ser suya. Solo si hay una: con dos
+ * iguales no se adivina. Devuelve si se asoció alguna.
+ */
+export function linkBankAccountByIban(db: Db, accountId: string, iban: string): boolean {
+  const last4 = iban.slice(-4);
+  const rows = db
+    .prepare("SELECT aspsp, accounts_json FROM bank_connections")
+    .all() as unknown as Array<{ aspsp: string; accounts_json: string }>;
+  const candidates = rows.flatMap((r) =>
+    parseStoredAccounts(r.accounts_json)
+      .filter((a) => a.accountId === null && a.ibanLast4 === last4)
+      .map((a) => ({ aspsp: r.aspsp, uid: a.uid, all: parseStoredAccounts(r.accounts_json) })),
+  );
+  const [only] = candidates;
+  if (candidates.length !== 1 || only === undefined) return false;
+  const next = only.all.map((a) => (a.uid === only.uid ? { ...a, accountId } : a));
+  db.prepare("UPDATE bank_connections SET accounts_json = ? WHERE aspsp = ?").run(
+    JSON.stringify(next),
+    only.aspsp,
+  );
+  return true;
+}
 
 const parseReports = (json: string): BankSyncAccountReport[] => {
   const result = z.array(BankSyncAccountReport).safeParse(JSON.parse(json));
@@ -302,7 +328,7 @@ export class BankService {
     const { db } = this.deps;
     const nowIso = this.deps.now();
     const byIban = new Map(
-      (this.deps.manifest?.accounts ?? [])
+      (withDbAccounts(db, this.deps.manifest)?.accounts ?? [])
         .filter((a) => a.iban !== undefined)
         .map((a) => [a.iban as string, a.id]),
     );
@@ -538,7 +564,7 @@ export class BankService {
         }>
       ).map((a) => [a.id, a.name]),
     );
-    for (const a of this.deps.manifest?.accounts ?? [])
+    for (const a of withDbAccounts(this.deps.db, this.deps.manifest)?.accounts ?? [])
       if (!names.has(a.id)) names.set(a.id, a.name);
     return names;
   }

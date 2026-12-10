@@ -8,7 +8,7 @@
  * conocido por otra vía, con la nota que lo explica). Si no se conoce (`unknown`, apertura 0),
  * la cuenta tiene que estar excluida de `--verify` con su motivo (`excludeFromVerify`).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Cents } from "@finanzas/schema";
 import { z } from "zod";
 
@@ -115,6 +115,26 @@ export function parseManifest(text: string): Manifest {
 
 export function loadManifest(path: string): Manifest {
   return parseManifest(readFileSync(path, "utf8"));
+}
+
+/**
+ * `FINANZAS_MANIFEST=none` (o `--manifest none`): sin manifiesto, aunque exista el de desarrollo. Así
+ * se prueba de verdad un servidor que solo tiene las cuentas dadas de alta desde la app (018).
+ */
+export const NO_MANIFEST = "none";
+
+/**
+ * El manifiesto de las órdenes de consola: el que se pida, o el de desarrollo si existe; ninguno con
+ * `none` o si no hay ninguno (las cuentas salen entonces de la base de datos).
+ */
+export function loadManifestOption(
+  requested: string | undefined,
+  devPath: string,
+  fileExists: (path: string) => boolean = existsSync,
+): Manifest | undefined {
+  if (requested === NO_MANIFEST) return undefined;
+  if (requested !== undefined && requested !== "") return loadManifest(requested);
+  return fileExists(devPath) ? loadManifest(devPath) : undefined;
 }
 
 /**

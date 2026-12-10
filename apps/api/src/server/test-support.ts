@@ -123,13 +123,15 @@ export function apiClient(
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    return { status: res.status, body: (await res.json()) as T };
+    const text = await res.text();
+    return { status: res.status, body: (text === "" ? null : JSON.parse(text)) as T };
   };
   return {
     app,
     get: <T>(path: string) => call<T>("GET", path),
     post: <T>(path: string, body?: unknown) => call<T>("POST", path, body),
     patch: <T>(path: string, body: unknown) => call<T>("PATCH", path, body),
+    put: <T>(path: string, body: unknown) => call<T>("PUT", path, body),
     del: <T>(path: string) => call<T>("DELETE", path),
     /** `POST /api/imports` con un fichero (y una cuenta, si se da). */
     upload: async <T>(fileName: string, bytes: Uint8Array, accountId?: string) => {

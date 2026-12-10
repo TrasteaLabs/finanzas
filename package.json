@@ -23,6 +23,7 @@
     "avisos": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/alerts.ts",
     "fund-price": "tsx --disable-warning=ExperimentalWarning apps/api/src/cli/fund-price.ts",
     "import": "tsx --disable-warning=ExperimentalWarning apps/api/src/cli/import.ts",
+    "libro-nuevo": "tsx --disable-warning=ExperimentalWarning apps/api/src/cli/libro-nuevo.ts",
     "medir:movil": "tsx scripts/medir-movil.ts",
     "ai:smoke": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/ai-smoke.ts",
     "eval:categorizer": "tsx --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/api/src/cli/eval-categorizer.ts",

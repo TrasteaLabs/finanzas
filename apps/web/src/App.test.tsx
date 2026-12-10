@@ -28,6 +28,9 @@ const EMPTY_PANEL = {
   investments: null,
 };
 
+/** Lo que dice `/api/setup` (018): por defecto, el arranque ya está hecho. */
+let setupResponse: unknown = { state: "DONE", start: null, accounts: [] };
+
 /** Los avisos importantes que dice `/api/alerts` en la api falsa (`null`: no lo simula). */
 let alertsImportant: number | null = null;
 
@@ -123,6 +126,7 @@ function factoryWith(validToken: string) {
         if (path === "/api/entries") return { entries: [], nextCursor: null };
         if (path === "/api/categories") return { categories: [] };
         if (path === "/api/accounts") return { accounts: [] };
+        if (path === "/api/setup") return setupResponse;
         if (path === "/api/settings/app")
           return {
             monthStart: "DAY_1",
@@ -185,6 +189,7 @@ function factoryWith(validToken: string) {
 
 describe("App", () => {
   beforeEach(() => {
+    setupResponse = { state: "DONE", start: null, accounts: [] };
     alertsImportant = null;
     localStorage.clear();
     window.location.hash = "";
@@ -222,6 +227,21 @@ describe("App", () => {
     expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("2026-10-30");
   });
 
+  it("sin cuentas, la primera vez enseña el asistente y no el raíl (018)", async () => {
+    setupResponse = { state: "NEEDED", start: null, accounts: [] };
+    tokenStore.set("bueno");
+    render(<App apiFactory={factoryWith("bueno")} />);
+    expect(await screen.findByRole("heading", { name: "¿Cómo quieres empezar?" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Secciones" })).toBeNull();
+  });
+
+  it("si el servidor no sabe decir cómo va el arranque (uno de antes), se entra como siempre (018)", async () => {
+    setupResponse = { otra: "cosa" };
+    tokenStore.set("bueno");
+    render(<App apiFactory={factoryWith("bueno")} />);
+    expect(await screen.findByRole("navigation", { name: "Secciones" })).toBeTruthy();
+  });
+
   it("un 401 con sesión abierta vuelve a la pantalla del token", async () => {
     tokenStore.set("caducado");
     render(<App apiFactory={factoryWith("bueno")} />);
@@ -232,7 +252,7 @@ describe("App", () => {
   it("abre en Inicio; el raíl tiene cinco secciones (013), y Revisión lleva su número", async () => {
     tokenStore.set("bueno");
     render(<App apiFactory={factoryWith("bueno")} />);
-    await waitFor(() => expect(screen.getByText("Aún no tengo movimientos tuyos")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Aún no hay ninguna cuenta")).toBeTruthy());
     const rail = screen.getByRole("navigation", { name: "Secciones" });
     const links = Array.from(rail.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(links).toEqual(["#/inicio", "#/patrimonio", "#/recibos", "#/cola", "#/ajustes"]);

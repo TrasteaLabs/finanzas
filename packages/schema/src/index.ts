@@ -14,6 +14,7 @@ export * from "./loan";
 export * from "./money";
 export * from "./notifications";
 export * from "./plan";
+export * from "./setup";
 
 /** Importe en céntimos enteros. Positivo = entra en la cuenta, negativo = sale. */
 export const Cents = z.int();
