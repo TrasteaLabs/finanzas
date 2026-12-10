@@ -232,6 +232,13 @@ describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () =
     expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "settings" });
   });
 
+  it("sin ninguna cuenta: «Abrir la web» abre la web", async () => {
+    const { ir } = pintar(() => Promise.resolve(ok({ accounts: [] })));
+    await screen.findByText("Aún no hay ninguna cuenta");
+    fireEvent.click(screen.getByText("Abrir la web"));
+    expect(ir).toHaveBeenCalledWith({ kind: "web", path: "#/" });
+  });
+
   it("«El servidor de casa no contesta…» con la causa, y «Reintentar» vuelve a pedir", async () => {
     const cargar = vi
       .fn<() => Promise<HomeInput>>()
@@ -299,13 +306,12 @@ describe("Inicio: las cuentas (fichas)", () => {
     ]);
   });
 
-  it("sin cuentas, la frase en vez de las fichas", async () => {
+  it("sin cuentas, el vacío de «se empieza en la web» en vez de las fichas", async () => {
     pintar(() => Promise.resolve(ok({ accounts: [] })));
-    await screen.findByText("Cómo va noviembre");
-    expect(
-      screen.getByText("Aún no tienes cuentas. Las verás aquí en cuanto importe una."),
-    ).toBeTruthy();
+    await screen.findByText("Aún no hay ninguna cuenta");
+    expect(screen.getByText(/Se empieza en la web, desde el PC/)).toBeTruthy();
     expect(screen.queryByTestId("fichas-cuentas")).toBeNull();
+    expect(screen.queryByText("Cómo va noviembre")).toBeNull();
   });
 
   it("con muchas cuentas (9) sale una ficha para cada una", async () => {

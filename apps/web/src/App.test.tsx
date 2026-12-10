@@ -252,7 +252,7 @@ describe("App", () => {
   it("abre en Inicio; el raíl tiene cinco secciones (013), y Revisión lleva su número", async () => {
     tokenStore.set("bueno");
     render(<App apiFactory={factoryWith("bueno")} />);
-    await waitFor(() => expect(screen.getByText("Aún no tengo movimientos tuyos")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Aún no hay ninguna cuenta")).toBeTruthy());
     const rail = screen.getByRole("navigation", { name: "Secciones" });
     const links = Array.from(rail.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(links).toEqual(["#/inicio", "#/patrimonio", "#/recibos", "#/cola", "#/ajustes"]);

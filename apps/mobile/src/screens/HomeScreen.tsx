@@ -387,7 +387,7 @@ function Cuentas({ view, onPatrimonio }: { view: ReadyView; onPatrimonio?: () =>
         Cuentas
       </Text>
       {view.accounts.length === 0 ? (
-        <Text style={tx.sub}>Aún no tienes cuentas. Las verás aquí en cuanto importe una.</Text>
+        <Text style={tx.sub}>Aún no tienes cuentas. Se dan de alta en la web.</Text>
       ) : (
         <ScrollView
           horizontal

@@ -381,6 +381,9 @@ export const TEXTS = {
   noFundPrice: "Aún no hay precio del fondo",
   noGain: "Ni ganas ni pierdes",
   noStatement: "Aún no has importado el extracto de MyInvestor",
+  noAccountsTitle: "Aún no hay ninguna cuenta",
+  noAccountsText:
+    "Se empieza en la web, desde el PC. Allí eliges cómo empezar y das de alta tus cuentas.",
   emptyTitle: "Aún no tengo movimientos tuyos",
   emptyText: "Importa un extracto o conecta el banco y lo coloco yo en su sitio.",
   errorTitle: "El servidor de casa no contesta",
@@ -876,6 +879,15 @@ export function homeView(input: HomeInput, now: Date): HomeView {
       text: TEXTS.errorText,
       cause: input.cause,
       retry: TEXTS.retry,
+    };
+  }
+  if (input.panel.accounts.length === 0) {
+    return {
+      kind: "empty",
+      ...head,
+      title: TEXTS.noAccountsTitle,
+      text: TEXTS.noAccountsText,
+      actions: [{ label: "Abrir la web", href: "#/" }],
     };
   }
   if (input.panel.recent.length === 0) {

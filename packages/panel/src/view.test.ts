@@ -149,6 +149,12 @@ describe("homeView: estados (H8)", () => {
     });
   });
 
+  it("vacío: con cuentas pero sin movimientos sigue el de siempre, no el de «sin cuentas»", () => {
+    const v = homeView({ status: "ok", panel: panel({ recent: [] }) }, NOW);
+    expect(v).toMatchObject({ kind: "empty", title: TEXTS.emptyTitle });
+    expect(v).not.toMatchObject({ title: TEXTS.noAccountsTitle });
+  });
+
   it("listo: fecha, saldo y su línea de datos", () => {
     const v = readyOf(panel());
     expect(v.dateLine).toBe("Noviembre · sábado 7 nov");
@@ -907,10 +913,14 @@ describe("Inicio nuevo (013): fichas, «cómo va el mes» y burbuja", () => {
     investmentsPriceDate: null,
   });
 
-  it("sin cuentas: ninguna ficha, y el resto del Inicio sigue", () => {
-    const v = readyOf(panel({ accounts: [], balance: total(0) }));
-    expect(v.accounts).toEqual([]);
-    expect(v.month.title).toBe("Cómo va noviembre");
+  it("sin cuentas: el vacío de «se empieza en la web», aunque haya movimientos", () => {
+    const v = homeView({ status: "ok", panel: panel({ accounts: [], balance: total(0) }) }, NOW);
+    expect(v).toMatchObject({
+      kind: "empty",
+      title: "Aún no hay ninguna cuenta",
+      text: "Se empieza en la web, desde el PC. Allí eliges cómo empezar y das de alta tus cuentas.",
+      actions: [{ label: "Abrir la web", href: "#/" }],
+    });
   });
 
   it("una cuenta: su ficha vale el total", () => {
