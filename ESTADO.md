@@ -27,6 +27,7 @@ Los encargos anteriores al 018 no son públicos.
 - Enable Banking: la prueba de 14 días sincronizando sola se dio por buena el 2026-12-06; para cerrarla, el extracto con 0 nuevos y la renovación del permiso.
 - Para más adelante (014): Revisión a 1080 px y Flujo muy ancho en pantallas grandes; número de «Suscripciones» con las paradas; test H15 lento con carga. Del 015: barra superior en claro con el ojo poco visible; «Todavía no tienes recibos» con cuotas de préstamo.
 - Para más adelante (018): dar de alta una cuenta después del arranque; «Detectar por el fichero» y Norma 43 de varias cuentas con cuentas de la web; cambiar la fecha de corte a mitad del arranque; `--manifest none` en la importación por consola en Docker. Lista completa en su entrega.
+- Avisos de seguridad en dependencias (2026-12-10): cerrados la crítica, las altas y las bajas con `pnpm.overrides` en el `package.json` raíz (`cross-spawn`, `ws`, `node-forge`, `terser`, `glob` 13). Quedan 7 moderados, todos en la app móvil y sus herramientas, que piden un salto mayor de una dependencia interna: `glob` 14 y `minimatch` 11 (herramientas de Expo, solo corren en el PC al compilar) y `css-what` 8 (dentro de `react-native-svg`, que solo lee SVG de la propia app). Se cierran al subir Expo y `react-native-svg` a una versión que ya los traiga; al hacerlo, quitar los overrides que sobren.
 - Para más adelante: tests Kotlin del módulo nativo; regla `framestats` en `scripts/medidas-gfxinfo.ts`.
 
 ## Decisiones que siguen vigentes
