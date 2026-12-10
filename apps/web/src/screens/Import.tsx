@@ -100,13 +100,17 @@ export function beforeOpeningText(name: string, count: number, openingDate: stri
 export function ImportReport({
   report,
   accName,
+  dentro = false,
 }: {
   report: ImportResponse;
   accName: (id: string) => string;
+  /** Dentro de otra tarjeta (el asistente de primera vez): sin cristal propio. */
+  dentro?: boolean;
 }) {
   const before = report.accounts.filter((a) => a.ignoredCount > 0 && a.openingDate !== undefined);
+  const Caja = dentro ? "div" : Cristal;
   return (
-    <Cristal className="report" data-testid="report">
+    <Caja className="report" data-testid="report">
       <h3>{report.fileName}</h3>
       {!report.firstTime && <p className="muted">Este fichero ya se había importado.</p>}
       <div className="tabla">
@@ -147,6 +151,6 @@ export function ImportReport({
           ))}
         </ul>
       )}
-    </Cristal>
+    </Caja>
   );
 }

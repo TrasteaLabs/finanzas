@@ -1,6 +1,6 @@
 import { homeLabel } from "@finanzas/panel";
 import { AlertsResponse } from "@finanzas/schema";
-import { AccountsResponse, ReviewResponse } from "@finanzas/schema/api";
+import { AccountsResponse, ReviewResponse, SetupResponse } from "@finanzas/schema/api";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ApiProvider } from "./ApiContext";
 import { ALERTS_CHANGED, type Api, createApi, tokenStore } from "./api";
@@ -20,6 +20,7 @@ import { Pias, Vivienda } from "./screens/ManualAsset";
 import { Mes } from "./screens/Mes";
 import { Review } from "./screens/Review";
 import { Settings } from "./screens/Settings";
+import { Setup } from "./screens/Setup";
 import { Worth } from "./screens/Worth";
 
 // El raíl (013): cinco secciones. Lo demás son páginas a las que se llega desde ellas: el detalle
@@ -96,6 +97,29 @@ function useImportantAlerts(api: Api | null, refreshKey: string): number | undef
     };
   }, [api, refreshKey, tick]);
   return count;
+}
+
+/**
+ * ¿Hay que enseñar el asistente de primera vez (018)? `undefined` mientras se sabe. Si el servidor no
+ * lo sabe decir (uno de antes, o falla), no: se entra a la app como siempre.
+ */
+function useNeedsSetup(api: Api | null): [boolean | undefined, () => void] {
+  const [needs, setNeeds] = useState<boolean>();
+  const [tick, setTick] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` vuelve a preguntar al terminar.
+  useEffect(() => {
+    if (!api) return;
+    let live = true;
+    api
+      .get("/api/setup", SetupResponse)
+      .then((r) => r.state === "NEEDED" || r.state === "IN_PROGRESS")
+      .catch(() => false)
+      .then((needs) => live && setNeeds(needs));
+    return () => {
+      live = false;
+    };
+  }, [api, tick]);
+  return [needs, () => setTick((t) => t + 1)];
 }
 
 /** Dónde está la vista: su ruta, si es sección del raíl (0) o pantalla que cuelga de una (1), y la sección. */
@@ -182,6 +206,7 @@ export function App({ apiFactory = createApi }: { apiFactory?: typeof createApi 
     modo: ReturnType<typeof transicion>;
   } | null>(null);
   const { hidden } = usePrivacy();
+  const [needsSetup, recheckSetup] = useNeedsSetup(token ? api : null);
   const reviewCount = useReviewCount(token ? api : null, route);
   const importantAlerts = useImportantAlerts(token ? api : null, route);
 
@@ -191,6 +216,20 @@ export function App({ apiFactory = createApi }: { apiFactory?: typeof createApi 
         <Escena />
         <Login onSubmit={login} error={checking ? null : loginError} />
       </>
+    );
+
+  if (needsSetup === undefined) return <Escena />;
+  if (needsSetup)
+    return (
+      <ApiProvider value={api}>
+        <Escena />
+        <Setup
+          onDone={() => {
+            window.location.hash = "#/inicio";
+            recheckSetup();
+          }}
+        />
+      </ApiProvider>
     );
 
   // La ficha de un préstamo es `#/prestamo/<id>`: cuelga de Patrimonio en el raíl.
