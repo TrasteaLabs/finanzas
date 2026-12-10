@@ -1,6 +1,6 @@
 # 018 · Empezar de cero
 
-Aprobado: 2026-12-10 · Uso semanal al empezar: pendiente
+Aprobado: 2026-12-10 · Uso semanal al empezar: 35 %
 
 ## Qué se quiere y por qué
 Hoy, para empezar a usar Finanzas hay que escribir a mano un fichero con las cuentas y cargar todo el historial del banco, y después clasificar cientos de movimientos antiguos. Es pesado y echa para atrás a cualquiera.
