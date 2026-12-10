@@ -6,6 +6,7 @@ import {
   accountForFile,
   accountForNotification,
   loadManifest,
+  loadManifestOption,
   Manifest,
   parseManifest,
 } from "./manifest";
@@ -152,5 +153,19 @@ describe("tarjetas y apps de notificaciones (3b)", () => {
       "bbva-personal",
     );
     expect(accountForNotification(m, "com.bbva.bbvacontigo", undefined)?.id).toBe("bbva-personal");
+  });
+});
+
+describe("loadManifestOption (encargo 018)", () => {
+  const dev = `${FIXTURES}manifest.json`;
+  it("none: ninguno, aunque exista el de desarrollo", () => {
+    expect(loadManifestOption("none", dev)).toBeUndefined();
+  });
+  it("sin pedir ninguno: el de desarrollo si existe; si no, ninguno", () => {
+    expect(loadManifestOption(undefined, dev)?.accounts.length).toBeGreaterThan(0);
+    expect(loadManifestOption("", dev, () => false)).toBeUndefined();
+  });
+  it("uno pedido que no existe falla, no se ignora", () => {
+    expect(() => loadManifestOption("no-existe.json", dev)).toThrow();
   });
 });

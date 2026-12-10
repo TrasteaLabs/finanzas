@@ -1021,6 +1021,23 @@ WHERE (SELECT fresh FROM m20_fresh) = 1 AND id IN (${DEFAULT_CATEGORIES.map((c) 
 DROP TABLE m20_fresh;
 `;
 
+/**
+ * Migración 21 (encargo 018): las cuentas dadas de alta desde la app. Cada una guarda su plantilla
+ * (la entidad), los formatos de extracto que admite y cómo sabe su saldo de inicio: a una fecha de
+ * corte (`CUTOFF`) o con el primer extracto (`FROM_EXTRACT`, pendiente hasta que llega:
+ * `opening_resolved_at` vacío). Solo añade una tabla: no toca ninguna cuenta ni asiento.
+ */
+const V21 = `
+CREATE TABLE account_setup (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+  template TEXT NOT NULL,
+  parsers_json TEXT,
+  opening_kind TEXT NOT NULL CHECK (opening_kind IN ('CUTOFF', 'FROM_EXTRACT')),
+  opening_resolved_at TEXT,
+  created_at TEXT NOT NULL
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: "Esquema v2: categorías, reglas, revisión y transferencias", sql: V2 },
   { version: 3, name: "Notificaciones del móvil y conciliación con el extracto", sql: V3 },
@@ -1053,6 +1070,7 @@ export const MIGRATIONS: readonly Migration[] = [
     name: "Escritorio y datos: 13 categorías, recibos con categoría y devoluciones",
     sql: V20,
   },
+  { version: 21, name: "Empezar de cero: cuentas dadas de alta desde la app", sql: V21 },
 ];
 
 /** Versión de esquema que espera esta versión de la aplicación. */

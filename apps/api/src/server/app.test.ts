@@ -125,7 +125,7 @@ describe("logs", () => {
       headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
     });
     expect(logs[0]).toMatch(/^GET \/api\/accounts 200 \d+ms$/);
-    expect(logs[1]).toMatch(/^POST \/api\/accounts 404 \d+ms$/);
+    expect(logs[1]).toMatch(/^POST \/api\/accounts 400 \d+ms$/);
     const all = logs.join("\n");
     expect(all).not.toContain(TOKEN);
     expect(all).not.toContain("secreto");

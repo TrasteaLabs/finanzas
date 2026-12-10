@@ -20,6 +20,7 @@ import { Account, ImportBatch, type ParsedMovement } from "@finanzas/schema";
 import { kickClassifier } from "../ai/classifier";
 import { kickAlerts } from "../alerts/job";
 import { type Db, inTransaction } from "../db/db";
+import { resolvePendingOpening } from "../setup/accounts";
 import {
   applyBankMovements,
   finishBankMovements,
@@ -229,7 +230,11 @@ export function importStatement(db: Db, options: ImportOptions): ImportReport {
   inTransaction(db, () => {
     ensureUncategorized(db);
     for (const { def, movements } of routed) {
-      const account = ensureAccount(db, def);
+      ensureAccount(db, def);
+      // Con historial (encargo 018): el primer extracto pone el saldo de inicio de la cuenta.
+      const openingWarning = resolvePendingOpening(db, def.id, movements, options.now);
+      if (openingWarning !== undefined) warnings.push(openingWarning);
+      const account = getAccount(db, def.id) as Account;
       const report = importGroup(db, {
         account,
         movements,

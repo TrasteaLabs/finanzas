@@ -20,8 +20,9 @@ import { type SimplifyReport, simplifyCategories } from "../books/simplify-categ
 import { type Db, openDb } from "../db/db";
 import { importStatement } from "../import/importer";
 import { computeBalances, loadAccounts, stats } from "../import/ledger";
-import { loadManifest } from "../import/manifest";
+import { loadManifestOption } from "../import/manifest";
 import { loadSaldos, verifyBalances } from "../import/verify";
+import { withDbAccounts } from "../setup/defs";
 
 const DEFAULT_DB = "data/finanzas.sqlite";
 const DEFAULT_MANIFEST = "fixtures/inventados/manifest.json";
@@ -113,10 +114,17 @@ export function main(argv: string[], io: Io): number {
       return 0;
     }
 
-    const manifest = loadManifest(values.manifest ?? io.env.FINANZAS_MANIFEST ?? DEFAULT_MANIFEST);
+    const fileManifest = loadManifestOption(
+      values.manifest ?? io.env.FINANZAS_MANIFEST,
+      DEFAULT_MANIFEST,
+    );
 
     if (values.verify !== undefined) {
-      const report = verifyBalances(db, manifest, loadSaldos(values.verify));
+      if (fileManifest === undefined) {
+        io.err("--verify necesita un manifiesto (--manifest o FINANZAS_MANIFEST).");
+        return 2;
+      }
+      const report = verifyBalances(db, fileManifest, loadSaldos(values.verify));
       for (const l of report.lines) {
         const actual = l.actualCents === undefined ? "sin importar" : formatCents(l.actualCents);
         const diff =
@@ -138,6 +146,12 @@ export function main(argv: string[], io: Io): number {
       return report.ok ? 0 : 1;
     }
 
+    // Las cuentas del manifiesto y las dadas de alta desde la app (encargo 018).
+    const manifest = withDbAccounts(db, fileManifest);
+    if (manifest === undefined) {
+      io.err("No hay ninguna cuenta: añade una desde la web o indica un manifiesto.");
+      return 1;
+    }
     const file = positionals[0] as string;
     const report = importStatement(db, {
       bytes: new Uint8Array(readFileSync(file)),

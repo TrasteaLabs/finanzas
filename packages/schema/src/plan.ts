@@ -4,6 +4,7 @@
  * Fechas `YYYY-MM-DD`; importes en céntimos enteros.
  */
 import { z } from "zod";
+import { StartSettings } from "./setup";
 
 // `Cents` e `Id` viven en index.ts, que reexporta este fichero: se repiten para no crear un ciclo.
 const Cents = z.int();
@@ -35,6 +36,11 @@ export const AppSettings = z.object({
   monthStart: MonthStart,
   sharedAccountId: Id.nullable(),
   spendCap: z.object({ on: z.boolean(), cents: Cents.nullable() }),
+  /**
+   * Cómo se empezó (encargo 018). `null`: nunca se pasó por el asistente (una instalación de antes,
+   * o una nueva sin empezar). Con `default`, una fila guardada antes de este campo sigue validando.
+   */
+  start: StartSettings.nullable().default(null),
 });
 export type AppSettings = z.infer<typeof AppSettings>;
 
@@ -42,12 +48,15 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   monthStart: "DAY_1",
   sharedAccountId: null,
   spendCap: { on: false, cents: null },
+  start: null,
 };
 
-/** `PUT /api/settings/app`: parcial, y no vacío. */
-export const AppSettingsPut = AppSettings.partial().refine((v) => Object.keys(v).length > 0, {
-  message: "No hay nada que guardar",
-});
+/** `PUT /api/settings/app`: parcial, y no vacío. La forma de empezar va por `PUT /api/setup`. */
+export const AppSettingsPut = AppSettings.omit({ start: true })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, {
+    message: "No hay nada que guardar",
+  });
 export type AppSettingsPut = z.infer<typeof AppSettingsPut>;
 
 /** `GET /api/period?month=YYYY-MM`: sin `month`, el periodo de hoy. */

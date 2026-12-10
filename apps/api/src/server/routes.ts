@@ -8,6 +8,8 @@ import { addDays } from "@finanzas/ledger-engine";
 import { localDate } from "@finanzas/panel";
 import type { NotificationTemplate } from "@finanzas/parsers/notifications";
 import {
+  AccountCreate,
+  AccountPatch,
   AdjustmentPreview,
   AdjustmentRequest,
   AlertSettings,
@@ -50,6 +52,7 @@ import {
   RecomputeResult,
   ResolveLoanItem,
   SetSecuresHome,
+  SetupPut,
   SimulateRequest,
   SimulateResult,
   TransferRule,
@@ -64,6 +67,7 @@ import {
   AcceptBatchResponse,
   AcceptProposalResponse,
   AcceptRuleProposalResponse,
+  AccountSummary,
   AccountsResponse,
   ApplyRuleResponse,
   BillsQuery,
@@ -122,6 +126,7 @@ import {
   RuleProposalResponse,
   RuleResponse,
   RulesResponse,
+  SetupResponse,
   SpendingQuery,
   SpendingResponse,
   TransferResponse,
@@ -223,6 +228,8 @@ import {
   saveToGoal,
 } from "../plan/goals";
 import { getAppSettings, putAppSettings } from "../plan/settings";
+import { createAccount, deleteAccount, patchAccount, withDbAccounts } from "../setup/accounts";
+import { finishSetup, putSetup, setupResponse } from "../setup/state";
 import { netWorth } from "../worth/net-worth";
 import { putValuation, valuationInfo } from "../worth/valuations";
 import { accountSummaries } from "./accounts";
@@ -272,9 +279,45 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   const tx = <T>(fn: () => T): T => inTransaction(db, fn);
 
   // --- Cuentas ---------------------------------------------------------------------------
+  const todayOf = () => localDate(new Date(now()));
+  const accountReply = (c: Context, id: string, status = 200) => {
+    const account = accountSummaries(db, deps.manifest, todayOf()).find((a) => a.id === id);
+    if (account === undefined) throw notFound("No existe esa cuenta.");
+    return reply(c, AccountSummary, account, status);
+  };
   app.get("/api/accounts", (c) =>
     reply(c, AccountsResponse, { accounts: accountSummaries(db, deps.manifest) }),
   );
+  // Alta y corrección desde la app (encargo 018).
+  app.post("/api/accounts", async (c) => {
+    const input = await jsonBody(c, AccountCreate);
+    const account = tx(() => createAccount(db, input, { now: now(), today: todayOf() }));
+    return accountReply(c, account.id, 201);
+  });
+  app.patch("/api/accounts/:id", async (c) => {
+    const patch = await jsonBody(c, AccountPatch);
+    const id = c.req.param("id");
+    tx(() => patchAccount(db, id, patch, { now: now(), today: todayOf() }));
+    return accountReply(c, id);
+  });
+  app.delete("/api/accounts/:id", (c) => {
+    tx(() => deleteAccount(db, c.req.param("id")));
+    return c.body(null, 204);
+  });
+
+  // --- Primera vez (encargo 018) ----------------------------------------------------------
+  app.get("/api/setup", (c) =>
+    reply(c, SetupResponse, setupResponse(db, deps.manifest, todayOf())),
+  );
+  app.put("/api/setup", async (c) => {
+    const put = await jsonBody(c, SetupPut);
+    tx(() => putSetup(db, put, { now: now(), today: todayOf() }));
+    return reply(c, SetupResponse, setupResponse(db, deps.manifest, todayOf()));
+  });
+  app.post("/api/setup/finish", (c) => {
+    tx(() => finishSetup(db, deps.manifest, now()));
+    return reply(c, SetupResponse, setupResponse(db, deps.manifest, todayOf()));
+  });
 
   // --- Movimientos -----------------------------------------------------------------------
   app.get("/api/entries", (c) =>
@@ -521,16 +564,15 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
       const fields = validate(ImportFormFields, {
         ...(typeof rawAccount === "string" && rawAccount !== "" ? { accountId: rawAccount } : {}),
       });
-      if (!deps.manifest) {
-        throw invalid(
-          "El servidor no tiene manifiesto de cuentas (FINANZAS_MANIFEST): no sé a qué cuenta va cada fichero.",
-        );
+      const manifest = withDbAccounts(db, deps.manifest);
+      if (!manifest) {
+        throw invalid("Aún no hay ninguna cuenta: añade una antes de subir un extracto.");
       }
       const report = importStatement(db, {
         bytes: new Uint8Array(await file.arrayBuffer()),
         fileName: file.name || "extracto",
         accountId: fields.accountId,
-        manifest: deps.manifest,
+        manifest,
         now: now(),
       });
       return reply(c, ImportResponse, report);

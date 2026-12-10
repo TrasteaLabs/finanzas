@@ -35,6 +35,7 @@ import {
 import { ensureAccount, ensureUncategorized, ImportError } from "../import/importer";
 import { computeBalances, getAccount } from "../import/ledger";
 import type { Manifest, ManifestAccount } from "../import/manifest";
+import { isPending, setupRow, withDbAccounts } from "../setup/defs";
 import { BankConnectorError, type PsuContext } from "./connector";
 import { previousDailyRun } from "./schedule";
 import type { BankService, StoredBankAccount } from "./service";
@@ -166,8 +167,11 @@ export class BankSync {
     return last === null || Date.parse(last) < previousDailyRun(Date.parse(this.deps.now()));
   }
 
+  /** La cuenta, del manifiesto o dada de alta desde la app (encargo 018). */
   private manifestAccount(accountId: string): ManifestAccount | undefined {
-    return this.deps.manifest?.accounts.find((a) => a.id === accountId);
+    return withDbAccounts(this.deps.db, this.deps.manifest)?.accounts.find(
+      (a) => a.id === accountId,
+    );
   }
 
   /** Desde qué día pedir los movimientos de una cuenta (ver la cabecera). */
@@ -201,11 +205,16 @@ export class BankSync {
     return from < def.openingDate ? def.openingDate : from;
   }
 
-  /** Cuentas que se pueden sincronizar: asociadas por IBAN y presentes en el manifiesto. */
+  /**
+   * Cuentas que se pueden sincronizar: asociadas por IBAN y presentes en el manifiesto o dadas de
+   * alta desde la app. Una que espera a su primer extracto para saber su saldo de inicio, no: sin
+   * él, lo que trajera el banco quedaría sobre un saldo de 0.
+   */
   private linked(stored: StoredBankAccount[]): Array<{ uid: string; def: ManifestAccount }> {
     return stored.flatMap((a) => {
       const def = a.accountId === null ? undefined : this.manifestAccount(a.accountId);
-      return def ? [{ uid: a.uid, def }] : [];
+      if (def === undefined || isPending(setupRow(this.deps.db, def.id))) return [];
+      return [{ uid: a.uid, def }];
     });
   }
 

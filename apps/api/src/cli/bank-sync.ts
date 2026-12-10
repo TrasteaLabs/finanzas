@@ -23,7 +23,7 @@ import { EnableBankingConnector } from "../bank/enable-banking";
 import { BankService } from "../bank/service";
 import { BankSync, DEFAULT_LOOKBACK_DAYS } from "../bank/sync";
 import { type Db, openDb } from "../db/db";
-import { loadManifest } from "../import/manifest";
+import { loadManifestOption } from "../import/manifest";
 import type { Io } from "./import";
 
 const DEFAULT_DB = "data/finanzas.sqlite";
@@ -75,7 +75,11 @@ export async function main(argv: string[], io: BankSyncIo): Promise<number> {
   let db: Db | undefined;
   try {
     db = openDb(values.db ?? io.env.FINANZAS_DB_PATH ?? DEFAULT_DB);
-    const manifest = loadManifest(values.manifest ?? io.env.FINANZAS_MANIFEST ?? DEFAULT_MANIFEST);
+    // Sin manifiesto, las cuentas salen de la base (encargo 018).
+    const manifest = loadManifestOption(
+      values.manifest ?? io.env.FINANZAS_MANIFEST,
+      DEFAULT_MANIFEST,
+    );
     const bank = new BankService({
       db,
       connector,
@@ -85,7 +89,7 @@ export async function main(argv: string[], io: BankSyncIo): Promise<number> {
     });
     const report = await new BankSync({ db, bank, manifest, now: io.now }).dryRun(days);
     if (report.accounts.length === 0) {
-      io.err("No hay ninguna cuenta conectada con el banco y asociada en el manifiesto.");
+      io.err("No hay ninguna cuenta conectada con el banco y asociada a una de tus cuentas.");
       return 1;
     }
     let problems = 0;

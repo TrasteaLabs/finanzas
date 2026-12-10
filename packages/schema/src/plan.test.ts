@@ -40,8 +40,23 @@ describe("AppSettings", () => {
       monthStart: "DAY_1",
       sharedAccountId: null,
       spendCap: { on: false, cents: null },
+      start: null,
     });
     expect(AppSettings.safeParse(DEFAULT_APP_SETTINGS).success).toBe(true);
+  });
+
+  it("unos ajustes guardados antes del 018 (sin `start`) siguen valiendo tal cual", () => {
+    const old = {
+      monthStart: "PAYDAY",
+      sharedAccountId: "comun",
+      spendCap: { on: true, cents: 5 },
+    };
+    expect(AppSettings.parse(old)).toEqual({ ...old, start: null });
+  });
+
+  it("la forma de empezar no se cambia por los ajustes, sino por /api/setup", () => {
+    const r = AppSettingsPut.safeParse({ start: { mode: "FROM_ZERO" } });
+    expect(r.success && "start" in r.data).toBe(false);
   });
 
   it("rechaza un monthStart desconocido, con frase", () => {
