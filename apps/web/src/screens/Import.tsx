@@ -2,6 +2,7 @@ import { AccountsResponse, ImportResponse } from "@finanzas/schema/api";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
 import { Cristal } from "../cristal";
+import { formatLongDate } from "../format";
 import { Cabecera } from "../ui";
 import { useLoad } from "../useLoad";
 
@@ -81,45 +82,71 @@ export function Import() {
           {error}
         </p>
       )}
-      {report && (
-        <Cristal className="report" data-testid="report">
-          <h3>{report.fileName}</h3>
-          {!report.firstTime && <p className="muted">Este fichero ya se había importado.</p>}
-          <div className="tabla">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cuenta</th>
-                  <th className="num">Nuevos</th>
-                  <th className="num">Duplicados</th>
-                  <th className="num">Ignorados</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.accounts.map((a) => (
-                  <tr key={a.accountId}>
-                    <td>{accName(a.accountId)}</td>
-                    <td className="num">{a.newCount} nuevos</td>
-                    <td className="num">{a.duplicateCount} duplicados</td>
-                    <td className="num">{a.ignoredCount} ignorados</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p>
-            {report.categorizedCount} categorizados por reglas · {report.transfersProposed}{" "}
-            transferencias propuestas
-          </p>
-          {report.warnings.length > 0 && (
-            <ul className="warnings">
-              {report.warnings.map((w) => (
-                <li key={w}>⚠ {w}</li>
-              ))}
-            </ul>
-          )}
-        </Cristal>
-      )}
+      {report && <ImportReport report={report} accName={accName} />}
     </section>
+  );
+}
+
+/**
+ * «BBVA: 12 movimientos de antes del 1 de noviembre de 2026 no se han traído…» (encargo 018). No es
+ * un error: con «de cero», lo anterior ya está dentro del saldo de inicio.
+ */
+export function beforeOpeningText(name: string, count: number, openingDate: string): string {
+  const one = count === 1;
+  return `${name}: ${one ? "1 movimiento" : `${count} movimientos`} de antes del ${formatLongDate(openingDate)} no se ${one ? "ha" : "han"} traído porque ya ${one ? "está" : "están"} dentro del saldo de inicio.`;
+}
+
+/** El informe de una importación: lo que entró por cuenta, lo de antes del inicio y los avisos. */
+export function ImportReport({
+  report,
+  accName,
+}: {
+  report: ImportResponse;
+  accName: (id: string) => string;
+}) {
+  const before = report.accounts.filter((a) => a.ignoredCount > 0 && a.openingDate !== undefined);
+  return (
+    <Cristal className="report" data-testid="report">
+      <h3>{report.fileName}</h3>
+      {!report.firstTime && <p className="muted">Este fichero ya se había importado.</p>}
+      <div className="tabla">
+        <table>
+          <thead>
+            <tr>
+              <th>Cuenta</th>
+              <th className="num">Nuevos</th>
+              <th className="num">Duplicados</th>
+              <th className="num">Ignorados</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.accounts.map((a) => (
+              <tr key={a.accountId}>
+                <td>{accName(a.accountId)}</td>
+                <td className="num">{a.newCount} nuevos</td>
+                <td className="num">{a.duplicateCount} duplicados</td>
+                <td className="num">{a.ignoredCount} ignorados</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        {report.categorizedCount} categorizados por reglas · {report.transfersProposed}{" "}
+        transferencias propuestas
+      </p>
+      {before.map((a) => (
+        <p key={a.accountId} className="muted" data-testid="antes-del-inicio">
+          {beforeOpeningText(accName(a.accountId), a.ignoredCount, a.openingDate as string)}
+        </p>
+      ))}
+      {report.warnings.length > 0 && (
+        <ul className="warnings">
+          {report.warnings.map((w) => (
+            <li key={w}>⚠ {w}</li>
+          ))}
+        </ul>
+      )}
+    </Cristal>
   );
 }

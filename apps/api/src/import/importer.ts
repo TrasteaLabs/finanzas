@@ -47,6 +47,8 @@ export interface ImportOptions {
 
 export interface AccountImportReport {
   accountId: string;
+  /** Desde qué día cuenta la cuenta: lo anterior va en `ignoredCount`. */
+  openingDate: string;
   /** Movimientos de esta cuenta que trae el fichero (sin los de importe 0). */
   movements: number;
   newCount: number;
@@ -273,6 +275,20 @@ export function importStatement(db: Db, options: ImportOptions): ImportReport {
   };
 }
 
+const longDate = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** «Cuenta: 3 movimientos de antes del 1 de noviembre de 2026 no se han traído…», en llano. */
+export function beforeOpeningNote(account: Account, count: number): string {
+  const date = longDate.format(new Date(`${account.openingDate}T00:00:00Z`));
+  const what = count === 1 ? "1 movimiento" : `${count} movimientos`;
+  return `${account.name}: ${what} de antes del ${date} no se ${count === 1 ? "ha" : "han"} traído porque ya ${count === 1 ? "está" : "están"} dentro del saldo de inicio.`;
+}
+
 interface GroupInput {
   account: Account;
   movements: ParsedMovement[];
@@ -292,10 +308,11 @@ function importGroup(
   const batchId = `ib_${g.fileHash.slice(0, 16)}_${account.id}`;
   const plan = planBankMovements(db, account, "FILE", g.movements);
   const batchWarnings = [...g.batchWarnings];
+  // Lo anterior a la apertura no es un error (encargo 018): ya está dentro del saldo de inicio. Se
+  // apunta en el lote y el informe lo cuenta en `ignoredCount` con su `openingDate`; la pantalla lo
+  // dice en llano, sin aviso.
   if (plan.beforeOpeningCount > 0) {
-    const warning = `${account.id}: ${plan.beforeOpeningCount} movimiento(s) anteriores a la apertura (${account.openingDate}) ignorados`;
-    batchWarnings.push(warning);
-    g.warnings.push(warning);
+    batchWarnings.push(beforeOpeningNote(account, plan.beforeOpeningCount));
   }
 
   // El lote se crea antes que los eventos (clave ajena); si ya existía, no se vuelve a tocar.
@@ -326,6 +343,7 @@ function importGroup(
   return {
     summary: {
       accountId: account.id,
+      openingDate: account.openingDate,
       movements: g.movements.length,
       newCount,
       duplicateCount,

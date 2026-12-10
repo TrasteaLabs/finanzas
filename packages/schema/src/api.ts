@@ -867,6 +867,8 @@ export type ImportFormFields = z.infer<typeof ImportFormFields>;
 
 export const AccountImportReport = z.object({
   accountId: Id,
+  /** Desde qué día cuenta la cuenta (encargo 018): lo anterior va en `ignoredCount`. */
+  openingDate: z.iso.date().optional(),
   movements: Count,
   newCount: Count,
   duplicateCount: Count,

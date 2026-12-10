@@ -94,6 +94,21 @@ describe("balances", () => {
     expect(b.get("acc_super")).toBe(70_00); // super_ abrió el día 1: cuenta los dos
   });
 
+  it("empezar de cero (018): la apertura es el día siguiente al corte, y ese día ya cuenta", () => {
+    // Saldo a 31 de octubre → la cuenta se abre el 1 de noviembre.
+    const deCero = { ...cuenta, openingDate: "2026-11-01" };
+    const delCorte = compra("e0", 50_00);
+    delCorte.settledDate = "2026-10-31";
+    const delDiaSiguiente = compra("e1", 20_00);
+    delDiaSiguiente.settledDate = "2026-11-01";
+    const b = balances([deCero], [delCorte, delDiaSiguiente]);
+    expect(b.get("acc_caixa")).toBe(80_00);
+    // Y el saldo de la víspera de la apertura es el de partida.
+    expect(balances([deCero], [delCorte, delDiaSiguiente], "2026-10-31").get("acc_caixa")).toBe(
+      100_00,
+    );
+  });
+
   it("parte del saldo de apertura y aplica solo asientos asentados", () => {
     const b = balances([cuenta, super_], [compra("e1", 20_00), compra("e2", 5_00, "DRAFT")]);
     expect(b.get("acc_caixa")).toBe(80_00);
