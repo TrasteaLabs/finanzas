@@ -91,7 +91,9 @@ describe("paso 1: cómo empezar", () => {
     expect(fecha.value).toBe("2026-10-31");
     expect(screen.getByText(/Contará desde el 1 de noviembre de 2026/)).toBeTruthy();
     fireEvent.click(seguir);
-    await screen.findByRole("heading", { name: "Tus cuentas" });
+    const titulo = await screen.findByRole("heading", { name: "Tus cuentas" });
+    // El foco pasa al título del paso nuevo (el botón pulsado ya no existe).
+    await waitFor(() => expect(document.activeElement).toBe(titulo));
     expect(calls.find((c) => c.key === "PUT /api/setup")?.body).toEqual({
       mode: "FROM_ZERO",
       cutoffDate: "2026-10-31",
@@ -211,6 +213,8 @@ describe("paso 2: tus cuentas", () => {
     });
     renderWithApi(<Setup onDone={() => {}} now={NOW} />, api);
     fireEvent.click(await screen.findByRole("button", { name: "Añadir otra cuenta" }));
+    // De cero con MyInvestor: el fondo empieza sin participaciones y se dice dónde ponerlas.
+    expect(screen.getByTestId("aviso-fondo").textContent).toMatch(/Mis participaciones/);
     const opciones = within(screen.getByLabelText(/Banco o tipo de cuenta/))
       .getAllByRole("option")
       .map((o) => o.textContent);

@@ -18,7 +18,7 @@ import {
   ImportResponse,
   SetupResponse,
 } from "@finanzas/schema/api";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useApi } from "../ApiContext";
 import { Cristal, Marca, Pildora } from "../cristal";
@@ -76,9 +76,14 @@ export function Setup({
   const [paso, setPaso] = useState<number | null>(null);
   const today = madridToday(now());
   const actual = paso ?? (s.data?.start ? 2 : 1);
+  // Al cambiar de paso, el foco va a su título: el botón pulsado desaparece y el lector lo anuncia.
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (paso !== null) main.current?.querySelector<HTMLElement>("section h2")?.focus();
+  }, [paso]);
 
   return (
-    <main className="arranque">
+    <main className="arranque" ref={main}>
       <div className="marca">
         <Marca />
         <h1>Finanzas</h1>
@@ -157,7 +162,7 @@ const FORMAS: { mode: StartMode; titulo: string; texto: string }[] = [
     mode: "FROM_ZERO",
     titulo: "De cero",
     texto:
-      "Pones el saldo de cada cuenta a una fecha y la app cuenta desde el día siguiente. No hay que clasificar nada antiguo: aprende con lo que va llegando.",
+      "Pones el saldo de cada cuenta a una fecha y la app cuenta desde el día siguiente. No hay que clasificar nada antiguo, porque aprende con lo que va llegando.",
   },
   {
     mode: "WITH_HISTORY",
@@ -185,7 +190,9 @@ function Forma({
 
   return (
     <Cristal as="section" className="paso" aria-labelledby="paso-1">
-      <h2 id="paso-1">¿Cómo quieres empezar?</h2>
+      <h2 id="paso-1" tabIndex={-1}>
+        ¿Cómo quieres empezar?
+      </h2>
       <div className="opciones">
         {FORMAS.map((f) => (
           <button
@@ -279,7 +286,9 @@ function Cuentas({
 
   return (
     <Cristal as="section" className="paso" aria-labelledby="paso-2">
-      <h2 id="paso-2">Tus cuentas</h2>
+      <h2 id="paso-2" tabIndex={-1}>
+        Tus cuentas
+      </h2>
       <p className="muted">
         {mode === "FROM_ZERO" && data.start?.cutoffDate
           ? `Añade cada cuenta con el saldo que tenía al terminar el ${formatLongDate(data.start.cutoffDate)}. Lo ves en la app del banco.`
@@ -360,6 +369,13 @@ function Cuentas({
           </div>
         )
       )}
+      {data.start?.mode === "FROM_ZERO" &&
+        data.accounts.some((a) => a.setup?.template === "myinvestor") && (
+          <p className="muted small" data-testid="aviso-fondo">
+            El fondo de MyInvestor empieza sin participaciones. Al terminar, pon las que tienes y lo
+            invertido en Patrimonio, Inversión, «Mis participaciones».
+          </p>
+        )}
       <div className="acciones">
         <Pildora onClick={onBack}>Atrás</Pildora>
         <Pildora
@@ -559,11 +575,13 @@ function Movimientos({
 
   return (
     <Cristal as="section" className="paso" aria-labelledby="paso-3">
-      <h2 id="paso-3">Trae tus movimientos</h2>
+      <h2 id="paso-3" tabIndex={-1}>
+        Trae tus movimientos
+      </h2>
       <p className="muted">
         {mode === "FROM_ZERO"
-          ? "Conecta el banco para que lleguen solos cada mañana, o sube un extracto. Lo de antes del inicio no se trae: ya está en el saldo. Puedes dejarlo para luego."
-          : "Sube primero un extracto de cada cuenta: de él sale su saldo de inicio. Después puedes conectar el banco para que lleguen solos."}
+          ? "Conecta el banco para que lleguen solos cada mañana, o sube un extracto. Lo de antes del inicio no se trae, porque ya está en el saldo. Puedes dejarlo para luego."
+          : "Sube primero un extracto de cada cuenta, que es de donde sale su saldo de inicio. Después puedes conectar el banco para que lleguen solos."}
       </p>
       {pendientes.length > 0 && (
         <p className="muted" data-testid="pendientes">
@@ -623,7 +641,7 @@ function Banco({ open }: { open: (url: string) => void }) {
         <p>
           {bbva.name} conectado. Los movimientos llegarán solos cada mañana.
           {bbva.unlinkedAccounts.length > 0 &&
-            " Alguna cuenta del banco no se ha emparejado: revisa su IBAN en el paso anterior."}
+            " Alguna cuenta del banco no se ha emparejado. Revisa su IBAN en el paso anterior."}
         </p>
       ) : (
         <>
@@ -671,7 +689,7 @@ function Extracto({ cuentas, onImported }: { cuentas: AccountSummary[]; onImport
   return (
     <div className="zona-arranque">
       <h3>Subir un extracto</h3>
-      <div className="fila-campos">
+      <div className="fila-campos apilada">
         <label>
           Cuenta
           <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
