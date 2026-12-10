@@ -42,6 +42,11 @@ export interface AccountTemplate {
   fixedId: string | null;
   idPrefix: string;
   parsers: readonly string[] | null;
+  /**
+   * Su extracto trae el saldo tras cada movimiento, así que «con el historial» puede sacar de él el
+   * saldo de inicio. Sin él (PIAS, MyInvestor, Norma 43, efectivo), el saldo se pone a una fecha.
+   */
+  fromExtract: boolean;
   /** Banco de Enable Banking con el que se puede conectar (`aspsp`), o `null`. */
   bank: string | null;
 }
@@ -56,6 +61,7 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
     fixedId: null,
     idPrefix: "bbva",
     parsers: ["bbva-cuenta", "bbva-cuenta-fecha-valor", "n43"],
+    fromExtract: true,
     bank: "bbva",
   },
   {
@@ -67,6 +73,7 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
     fixedId: "bbva-pias",
     idPrefix: "bbva",
     parsers: ["bbva-pias"],
+    fromExtract: false,
     bank: null,
   },
   {
@@ -78,6 +85,7 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
     fixedId: "myinvestor-cuenta",
     idPrefix: "myinvestor",
     parsers: ["myinvestor"],
+    fromExtract: false,
     bank: null,
   },
   {
@@ -89,6 +97,7 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
     fixedId: null,
     idPrefix: "cuenta",
     parsers: ["n43"],
+    fromExtract: false,
     bank: null,
   },
   {
@@ -100,6 +109,7 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
     fixedId: "efectivo",
     idPrefix: "efectivo",
     parsers: null,
+    fromExtract: false,
     bank: null,
   },
 ];

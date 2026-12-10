@@ -66,7 +66,7 @@ Todo lo del servidor (parar, ver los logs, importar por consola, copias de segur
 
 ### Si ya tienes un manifiesto (opcional)
 
-Antes, las cuentas se escribían en un `manifest.json` dentro de la carpeta de configuración (ejemplo en [`fixtures/inventados/manifest.json`](../fixtures/inventados/manifest.json)). Ya no hace falta, pero quien lo tiene sigue igual, y sus cuentas se suman a las que des de alta en la web. Con `FINANZAS_MANIFEST=none` el servidor arranca sin ninguno, aunque exista el de pruebas.
+Antes, las cuentas se escribían en un `manifest.json` dentro de la carpeta de configuración (ejemplo en [`fixtures/inventados/manifest.json`](../fixtures/inventados/manifest.json)). Ya no hace falta, pero quien lo tiene sigue igual, y sus cuentas se suman a las que des de alta en la web. Para arrancar sin él, renómbralo (por ejemplo, a `manifest.antes.json`), porque sin el fichero el servidor arranca sin manifiesto. En desarrollo, `FINANZAS_MANIFEST=none` hace lo mismo aunque exista el de pruebas. En Docker no sirve, porque el compose fija la ruta.
 
 ### Empezar de cero con un libro nuevo
 
@@ -91,6 +91,8 @@ docker compose -f infra/docker-compose.yml stop api
 docker compose -f infra/docker-compose.yml run --rm --entrypoint node backup /app/apps/api/dist/libro-nuevo.js --cambiar
 docker compose -f infra/docker-compose.yml start api
 ```
+
+Si tenías un `manifest.json`, renómbralo antes de volver a arrancar. Si no, sus cuentas vuelven con todo su historial y el asistente no sale. La conexión con el banco tampoco se trae, y se conecta otra vez en el último paso del asistente.
 
 Después abre la web y saldrá el asistente de arriba.
 

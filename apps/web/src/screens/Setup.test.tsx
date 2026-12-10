@@ -234,6 +234,26 @@ describe("paso 2: tus cuentas", () => {
       true,
     );
   });
+
+  it("renombrar una cuenta que ya tiene su extracto no toca su inicio", async () => {
+    const resuelta = cuenta({
+      setup: { template: "bbva", openingKind: "FROM_EXTRACT", pending: false, editable: true },
+    });
+    const { api, calls } = fakeApi({
+      "GET /api/setup": conHistorial([resuelta]),
+      "PATCH /api/accounts/bbva-nomina": resuelta,
+    });
+    renderWithApi(<Setup onDone={() => {}} now={NOW} />, api);
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar BBVA nómina" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Nómina" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "PATCH /api/accounts/bbva-nomina")?.body).toEqual({
+        name: "Nómina",
+        iban: null,
+      }),
+    );
+  });
 });
 
 describe("paso 3: tus movimientos", () => {

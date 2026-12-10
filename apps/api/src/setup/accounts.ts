@@ -123,8 +123,10 @@ function followPias(db: Db, accountId: string, exists: boolean): void {
 export function createAccount(db: Db, input: CreateInput, ctx: { now: string; today: string }) {
   const template = accountTemplate(input.template);
   if (template === undefined) throw invalid("Esa entidad no existe.");
-  if (input.opening.kind === "FROM_EXTRACT" && template.parsers === null) {
-    throw invalid(`${template.label} no tiene extractos: pon su saldo a una fecha.`);
+  if (input.opening.kind === "FROM_EXTRACT" && !template.fromExtract) {
+    throw invalid(
+      `Los extractos de ${template.label} no traen el saldo. Pon el saldo de la cuenta a una fecha.`,
+    );
   }
   const id = newAccountId(db, template, input.name);
   const opening = openingOf(input.opening, ctx.today);
@@ -185,8 +187,11 @@ export function patchAccount(
         "Esta cuenta ya tiene movimientos: su fecha y su saldo de inicio ya no se cambian.",
       );
     }
-    if (patch.opening.kind === "FROM_EXTRACT" && row.parsers === null) {
-      throw invalid("Esta cuenta no tiene extractos: pon su saldo a una fecha.");
+    if (
+      patch.opening.kind === "FROM_EXTRACT" &&
+      accountTemplate(row.template)?.fromExtract !== true
+    ) {
+      throw invalid("Los extractos de esta cuenta no traen el saldo. Pon su saldo a una fecha.");
     }
     if (patch.opening.kind === "FROM_EXTRACT" && hasMovements(db, id)) {
       throw conflict(

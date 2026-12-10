@@ -43,6 +43,10 @@ function printReport(r: NewBookReport, io: Io): void {
       "La cuenta común no se trae. Elígela otra vez en Ajustes cuando des de alta sus cuentas.",
     );
   }
+  io.out(
+    "Si usas un manifest.json, renómbralo antes de arrancar. Si no, sus cuentas vuelven con todo su historial y no sale el asistente.",
+  );
+  io.out("La conexión con el banco no se trae. Se vuelve a conectar en el último paso.");
   io.out("Abre la web y sigue los pasos para empezar.");
 }
 

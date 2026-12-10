@@ -111,18 +111,19 @@ describe("con historial: el primer extracto pone el inicio", () => {
     expect(computeBalances(db).get("bbva-personal")).toBe(last.balanceAfterCents);
   });
 
-  it("un extracto sin saldos empieza en 0 y lo dice", async () => {
-    await create({ template: "myinvestor", name: "MyInvestor", opening: { kind: "FROM_EXTRACT" } });
-    const r = await api.upload<ImportResponse>(
-      "mi.csv",
-      myInvestorCsv([["03/11/2026", "Ingreso", "100,00"]]),
-      "myinvestor-cuenta",
-    );
-    expect(r.body.warnings.join("\n")).toMatch(/no trae saldos.*empieza en 0 el 2026-11-03/);
-    expect(getAccount(db, "myinvestor-cuenta")).toMatchObject({
-      openingDate: "2026-11-03",
-      openingBalanceCents: 0,
+  it("si sus extractos no traen el saldo (MyInvestor, Norma 43), pide el saldo a una fecha", async () => {
+    await api.put("/api/setup", { mode: "WITH_HISTORY" });
+    for (const template of ["myinvestor", "other", "bbva-pias"]) {
+      const r = await create({ template, name: "Una", opening: { kind: "FROM_EXTRACT" } });
+      expect(r.status).toBe(400);
+      expect(JSON.stringify(r.body)).toMatch(/no traen el saldo/);
+    }
+    const ok = await create({
+      template: "myinvestor",
+      name: "MyInvestor",
+      opening: { kind: "CUTOFF", balanceAsOf: "2026-11-02", balanceCents: 0 },
     });
+    expect(ok.status).toBe(201);
     // El fondo empieza con su cuenta de efectivo.
     expect(getAccount(db, "myinvestor-fondo")?.openingDate).toBe("2026-11-03");
   });

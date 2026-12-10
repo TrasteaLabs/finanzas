@@ -9,6 +9,7 @@ import {
   type AccountTemplate,
   type AccountTemplateId,
   accountTemplate,
+  nextDay,
   type StartMode,
 } from "@finanzas/schema";
 import {
@@ -423,8 +424,8 @@ function CuentaForm({
   const mode = data.start?.mode ?? "FROM_ZERO";
   const cutoff = data.start?.cutoffDate ?? null;
   const yesterday = dayBefore(today);
-  // Sin extractos (el efectivo) o empezando de cero, el saldo va a una fecha.
-  const conSaldo = mode === "FROM_ZERO" || template?.parsers === null;
+  // Empezando de cero, o si sus extractos no traen el saldo, el saldo va a una fecha.
+  const conSaldo = mode === "FROM_ZERO" || template?.fromExtract !== true;
   const [fecha, setFecha] = useState(
     cuenta && !cuenta.setup?.pending ? dayBefore(cuenta.openingDate) : (cutoff ?? yesterday),
   );
@@ -440,12 +441,19 @@ function CuentaForm({
       ? { kind: "CUTOFF", balanceAsOf, balanceCents: cents }
       : { kind: "FROM_EXTRACT" };
     const ibanValue = iban.trim();
+    // Al cambiar una cuenta, el inicio solo se manda si cambia y aún se puede cambiar: así renombrar
+    // una cuenta que ya tiene movimientos no choca con su inicio.
+    const sameOpening =
+      opening.kind === "FROM_EXTRACT"
+        ? cuenta?.setup?.openingKind === "FROM_EXTRACT"
+        : cuenta?.openingBalanceCents === cents && cuenta?.openingDate === nextDay(balanceAsOf);
+    const sendOpening = !sameOpening && cuenta?.setup?.editable !== false;
     void act(async () => {
       if (editing) {
         await api.send("PATCH", `/api/accounts/${cuenta.id}`, z.unknown(), {
           name: name.trim(),
           ...(template?.bank ? { iban: ibanValue === "" ? null : ibanValue } : {}),
-          opening,
+          ...(sendOpening ? { opening } : {}),
         });
       } else {
         await api.send("POST", "/api/accounts", z.unknown(), {
@@ -581,7 +589,7 @@ function Movimientos({
       <p className="muted">
         {mode === "FROM_ZERO"
           ? "Conecta el banco para que lleguen solos cada mañana, o sube un extracto. Lo de antes del inicio no se trae, porque ya está en el saldo. Puedes dejarlo para luego."
-          : "Sube primero un extracto de cada cuenta, que es de donde sale su saldo de inicio. Después puedes conectar el banco para que lleguen solos."}
+          : "Sube primero un extracto de cada cuenta, que es de donde sale su saldo de inicio. Si tienes varios, empieza por el más antiguo. Después puedes conectar el banco para que lleguen solos."}
       </p>
       {pendientes.length > 0 && (
         <p className="muted" data-testid="pendientes">
