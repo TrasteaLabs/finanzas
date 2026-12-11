@@ -387,6 +387,10 @@ export const TEXTS = {
   noAccountsTitle: "Aún no hay ninguna cuenta",
   noAccountsText:
     "Se empieza en la web, desde el PC. Allí eliges cómo empezar y das de alta tus cuentas.",
+  /** Lo mismo visto en la web: solo sale si el asistente de inicio no ha llegado a abrirse. */
+  noAccountsWebText:
+    "El asistente para dar de alta tus cuentas no se ha abierto. Recarga la página para volver a intentarlo.",
+  noAccountsWebAction: "Recargar",
   emptyTitle: "Aún no tengo movimientos tuyos",
   emptyText: "Importa un extracto o conecta el banco y lo coloco yo en su sitio.",
   errorTitle: "El servidor de casa no contesta",

@@ -46,7 +46,8 @@ describe("las pestañas de Recibos", () => {
     );
     expect(tabs.map((t) => [t.tab, t.label, t.count, t.monthlyCents])).toEqual([
       ["ALL", "Todo", 5, 100 + 999 + 50000],
-      ["SUBSCRIPTIONS", "Suscripciones", 3, 1099],
+      // El número de Suscripciones no cuenta el parado (2), como la ficha de Inicio.
+      ["SUBSCRIPTIONS", "Suscripciones", 2, 1099],
       ["HOME", "Casa", 0, 0],
       ["LOANS", "Préstamos", 1, 50000],
     ]);

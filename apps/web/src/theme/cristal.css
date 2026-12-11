@@ -1909,6 +1909,11 @@ button.objetivo-fila {
 /* Adónde fue el dinero (encargo 010, P4). Nada se entiende solo por color: cada bloque lleva nombre, importe y %. */
 .flujo {
   margin-top: 16px;
+  /* Con 1920–2560 px la barra se estiraba más de lo que se lee bien: tope y centrada. */
+  max-width: 1200px;
+  margin-inline: auto;
+  justify-self: center;
+  width: 100%;
 }
 .flujo-resumen {
   margin: 0 0 8px;

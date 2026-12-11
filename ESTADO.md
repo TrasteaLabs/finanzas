@@ -3,7 +3,7 @@
 Actualizado: 2026-12-11 (019 en construcción).
 
 ## Encargo en curso
-019-rematar-y-sin-servidor · fase: construcción (bloque 2 de 8) · [plan](docs/encargos/019-rematar-y-sin-servidor/plan.md).
+019-rematar-y-sin-servidor · fase: construcción (bloque 3 de 8) · [plan](docs/encargos/019-rematar-y-sin-servidor/plan.md).
 Último entregado: 018-empezar-de-cero · [entrega](docs/encargos/018-empezar-de-cero/entrega.md).
 Los encargos anteriores al 018 no son públicos.
 

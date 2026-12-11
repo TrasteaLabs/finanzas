@@ -7,6 +7,7 @@ import {
   type NativeSyntheticEvent,
   StyleSheet,
 } from "react-native";
+import { marcarBarraVisible } from "./barraVisible";
 import { CristalOscuro } from "./CristalOscuro";
 import { DesenfoqueContext } from "./Escena";
 import { Texto as Text } from "./Texto";
@@ -55,6 +56,8 @@ export function BarraSuperior({ titulo, visible }: { titulo: string; visible: bo
       if (finished && !visible) setMontada(false);
     });
   }, [visible, opacidad]);
+  // Avisa a lo que va encima (el ojo) de que el fondo es el oscuro de la barra.
+  useEffect(() => marcarBarraVisible(visible), [visible]);
   if (!montada) return null;
   return (
     <Animated.View

@@ -20,6 +20,8 @@ export const BILL_TEXTS = {
   ownNote: "No es gasto: es dinero que pasa a otra cuenta tuya.",
   loanNote: "Las cuotas se gestionan en Patrimonio.",
   stopped: "Parados",
+  noBillsMonth: "Todavía no tienes recibos este mes. Mira los posibles recibos de arriba.",
+  onlyLoansMonth: "Este mes solo tienes cuotas de préstamo, ningún recibo más.",
   proposalsTitle: "Posibles recibos",
   noProposals: "No he visto nada nuevo que se repita.",
   tooLittle:
@@ -35,6 +37,11 @@ export const BILL_TEXTS = {
     NOT_THIS_MONTH: "No toca este mes",
   } satisfies Record<BillStatusName, string>,
 } as const;
+
+/** La frase del mes sin recibos: si hay cuotas de préstamo, no dice que no hay nada. */
+export function noBillsMonthText(loansCount: number): string {
+  return loansCount > 0 ? BILL_TEXTS.onlyLoansMonth : BILL_TEXTS.noBillsMonth;
+}
 
 /**
  * La frase de «sin conexión» (011, H10). Con la hora (`HH:MM`) de los últimos datos buenos, avisa de

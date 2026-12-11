@@ -10,6 +10,7 @@ import {
   chargesSummary,
   freeBreakdown,
   freeSummary,
+  noBillsMonthText,
   statusLine,
 } from "./bills";
 import { MINUS, NNBSP } from "./format";
@@ -143,5 +144,13 @@ describe("sin conexión (011, H10)", () => {
       "El servidor de casa no contesta. Te enseño los recibos de las 09:41.",
     );
     expect(BILL_TEXTS.offline).toBe("El servidor de casa no contesta.");
+  });
+});
+
+describe("el mes sin recibos", () => {
+  it("con cuotas de préstamo no dice que no hay recibos", () => {
+    expect(noBillsMonthText(0)).toBe(BILL_TEXTS.noBillsMonth);
+    expect(noBillsMonthText(2)).toBe(BILL_TEXTS.onlyLoansMonth);
+    expect(noBillsMonthText(2)).not.toMatch(/Todavía no tienes recibos/);
   });
 });

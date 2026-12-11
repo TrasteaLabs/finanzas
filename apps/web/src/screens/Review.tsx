@@ -219,7 +219,7 @@ export function Review() {
     });
 
   return (
-    <section className="pantalla">
+    <section className="pantalla ancha">
       <Cabecera titulo="Revisión">
         {monthOptions && <MonthSelect months={monthOptions} value={month} onChange={setMonth} />}
       </Cabecera>

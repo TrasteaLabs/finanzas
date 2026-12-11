@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { StyleSheet } from "react-native";
-import { Icono, Tocable, useTema } from "./cristal";
+import { Icono, Tocable, tintaSobreBarra, useBarraVisible, useTema } from "./cristal";
 import { privacyStore } from "./privacyStore";
 
 interface Privacy {
@@ -64,6 +64,7 @@ export const usePrivacy = (): Privacy => useContext(PrivacyContext);
 export function BotonOjo() {
   const { hidden, toggle } = usePrivacy();
   const t = useTema();
+  const sobreBarra = useBarraVisible();
   return (
     <Tocable
       onPress={toggle}
@@ -75,7 +76,7 @@ export function BotonOjo() {
         name={hidden ? "visibility_off" : "visibility"}
         filled={hidden}
         size={22}
-        color={t.c.ink}
+        color={tintaSobreBarra(sobreBarra, t)}
       />
     </Tocable>
   );

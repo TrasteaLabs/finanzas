@@ -8,6 +8,7 @@ import {
   formatCents,
   inBillTab,
   monthTitle,
+  noBillsMonthText,
   shiftMonth,
   shortDate,
 } from "@finanzas/panel";
@@ -283,9 +284,7 @@ function Ready({
               />
               {m.bills.length === 0 ? (
                 <Cristal>
-                  <EstadoCentro icono="inbox">
-                    Todavía no tienes recibos este mes. Mira los posibles recibos de arriba.
-                  </EstadoCentro>
+                  <EstadoCentro icono="inbox">{noBillsMonthText(m.loans.length)}</EstadoCentro>
                 </Cristal>
               ) : (
                 bills.length === 0 &&

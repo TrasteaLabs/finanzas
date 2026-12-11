@@ -2,6 +2,7 @@ export { AVISO_MS, Aviso } from "./Aviso";
 export { Banda } from "./Banda";
 export { BarraPestanas, type Pestana } from "./BarraPestanas";
 export { BARRA_SUPERIOR_ALTO, BarraSuperior, useTituloFuera } from "./BarraSuperior";
+export { marcarBarraVisible, tintaSobreBarra, useBarraVisible } from "./barraVisible";
 export { Cifra } from "./Cifra";
 export { Cristal, DESENFOQUE } from "./Cristal";
 export { CristalOscuro, OSCURO_OPACO } from "./CristalOscuro";
