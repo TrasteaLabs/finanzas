@@ -213,6 +213,8 @@ export function crearCaja(options: {
 }): Caja {
   let owner = options.owner;
   let datos = cajaDeTexto(options.texto, owner);
+  // Lo guardado de otro servidor u otro token (o roto) se borra al abrir, no al guardar lo siguiente.
+  if (options.texto && Object.keys(datos.entries).length === 0) options.persistir(null);
   const max = options.maxBytes ?? CAJA_MAX_BYTES;
   return {
     guardar(key, body, savedAt) {

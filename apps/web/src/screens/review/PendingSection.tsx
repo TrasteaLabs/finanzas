@@ -1,5 +1,6 @@
-import { maskText } from "@finanzas/panel";
+import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { type EntrySummary, IgnoreResponse, ReviewEntryResponse } from "@finanzas/schema/api";
+import { useSinServidor } from "../../conexion";
 import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
@@ -15,6 +16,7 @@ export function PendingSection({
   busy: boolean;
   post: Post;
 }) {
+  const sinServidor = useSinServidor();
   return (
     <Cristal>
       <h3>Pendientes de confirmar</h3>
@@ -28,7 +30,8 @@ export function PendingSection({
             {e.explanation && <div className="muted small">{maskText(e.explanation)}</div>}
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/${encodeURIComponent(e.id)}/confirm`,
@@ -41,7 +44,8 @@ export function PendingSection({
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/${encodeURIComponent(e.id)}/ignore`,

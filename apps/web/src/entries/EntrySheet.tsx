@@ -121,7 +121,7 @@ function CambiarCategoria({
             )}
           </fieldset>
           <div className="hm-acciones">
-            <Pildora variante="prim" onClick={() => void save()}>
+            <Pildora variante="prim" escribe onClick={() => void save()}>
               Guardar
             </Pildora>
             <Pildora onClick={() => setPicked(null)}>Cancelar</Pildora>
@@ -193,6 +193,7 @@ function LaRegla({
           <div className="hm-acciones">
             <Pildora
               variante="prim"
+              escribe
               disabled={picked === null}
               onClick={() =>
                 void run(async () => {
@@ -218,6 +219,7 @@ function LaRegla({
           <div className="hm-acciones">
             <Pildora
               variante="prim"
+              escribe
               onClick={() =>
                 void run(async () => {
                   await api.send("DELETE", `/api/rules/${encodeURIComponent(ruleId)}`, OkResponse);
@@ -277,6 +279,7 @@ function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => 
               <span>{refundLine(income, r.other, r.cents)}</span>
               <Pildora
                 mini
+                escribe
                 onClick={() =>
                   void run(async () => {
                     await api.send(
@@ -312,6 +315,7 @@ function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => 
                 </span>
                 <Pildora
                   mini
+                  escribe
                   onClick={() =>
                     void run(async () => {
                       await api.send("POST", "/api/reimbursements", ReimbursementResponse, {
@@ -446,7 +450,7 @@ export function EntrySheet({
                 <p className="hm-nota">{entryReason(d)}</p>
                 {/* Solo lo marcado a mano se desmarca aquí (`entrySheetOffers`: el servidor lo exige). */}
                 {offers.unmarkTransfer && (
-                  <Pildora mini onClick={() => void transfer(false)}>
+                  <Pildora mini escribe onClick={() => void transfer(false)}>
                     {ENTRY_TEXTS.unmarkTransfer}
                   </Pildora>
                 )}
@@ -454,7 +458,7 @@ export function EntrySheet({
             ) : (
               <>
                 <p className="hm-nota">{ENTRY_TEXTS.transferNote}</p>
-                <Pildora mini onClick={() => void transfer(true)}>
+                <Pildora mini escribe onClick={() => void transfer(true)}>
                   {ENTRY_TEXTS.markTransfer}
                 </Pildora>
               </>

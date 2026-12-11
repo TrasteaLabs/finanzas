@@ -1,4 +1,4 @@
-import { formatCents } from "@finanzas/panel";
+import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   BankAuthorizeResponse,
   type BankConnection,
@@ -8,6 +8,7 @@ import {
 } from "@finanzas/schema/api";
 import { useEffect, useState } from "react";
 import { useApi } from "../ApiContext";
+import { useSinServidor } from "../conexion";
 import { Banda, Cristal, Pildora } from "../cristal";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Status } from "../ui";
@@ -100,6 +101,7 @@ export function Bank({
   confirm?: (message: string) => boolean;
 } = {}) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const s = useLoad(() => api.get("/api/bank/status", BankStatusResponse), "bank");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -200,13 +202,19 @@ export function Bank({
                   <p>
                     <button
                       type="button"
-                      disabled={busy || !d.configured}
+                      disabled={busy || !d.configured || sinServidor}
+                      title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                       onClick={() => void connect(c)}
                     >
                       {connected ? "Renovar" : "Conectar"}
                     </button>{" "}
                     {connected ? (
-                      <button type="button" disabled={busy} onClick={() => disconnect(c)}>
+                      <button
+                        type="button"
+                        disabled={busy || sinServidor}
+                        title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+                        onClick={() => disconnect(c)}
+                      >
                         Desconectar
                       </button>
                     ) : null}
@@ -225,7 +233,12 @@ export function Bank({
               </ul>
             ) : null}
             <p>
-              <button type="button" disabled={busy || !d.configured} onClick={() => void sync()}>
+              <button
+                type="button"
+                disabled={busy || !d.configured || sinServidor}
+                title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+                onClick={() => void sync()}
+              >
                 Sincronizar ahora
               </button>
             </p>

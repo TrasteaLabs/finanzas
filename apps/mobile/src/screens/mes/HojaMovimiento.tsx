@@ -297,6 +297,7 @@ function Contenido({
               <Acciones>
                 <Pildora
                   mini
+                  escribe
                   label={ENTRY_TEXTS.unmarkTransfer}
                   disabled={traspaso.ocupada}
                   onPress={() => void marcar(false)}
@@ -310,6 +311,7 @@ function Contenido({
             <Acciones>
               <Pildora
                 mini
+                escribe
                 label={ENTRY_TEXTS.markTransfer}
                 disabled={traspaso.ocupada}
                 onPress={() => void marcar(true)}
@@ -501,6 +503,7 @@ function CambiarCategoria({
         <Pildora
           label={ENTRY_TEXTS.save}
           variante="prim"
+          escribe
           disabled={elegida === null || accion.ocupada}
           onPress={() => void guardar()}
         />
@@ -575,6 +578,7 @@ function LaRegla({
             <Pildora
               label={`Cambiar ${entries}`}
               variante="prim"
+              escribe
               disabled={elegida === null || accion.ocupada}
               onPress={() => void cambiar()}
             />
@@ -589,6 +593,7 @@ function LaRegla({
             <Pildora
               label={ENTRY_TEXTS.removeRule}
               variante="prim"
+              escribe
               disabled={accion.ocupada}
               onPress={() => void quitar()}
             />
@@ -629,6 +634,7 @@ function Devoluciones({ api, d, hecho }: { api: HojaMovimientoApi; d: EntryDetai
           </Text>
           <Pildora
             mini
+            escribe
             label={ENTRY_TEXTS.unlink}
             accessibilityLabel={`Quitar la devolución de ${formatCents(r.cents)}`}
             disabled={accion.ocupada}
@@ -659,6 +665,7 @@ function Devoluciones({ api, d, hecho }: { api: HojaMovimientoApi; d: EntryDetai
               </View>
               <Pildora
                 mini
+                escribe
                 label={ENTRY_TEXTS.link}
                 accessibilityLabel={`Enganchar a ${maskText(c.entry.description)}, ${formatCents(c.entry.amountCents)}`}
                 disabled={accion.ocupada}
@@ -699,6 +706,7 @@ function ConvertirEnRecibo({
       <Acciones>
         <Pildora
           mini
+          escribe
           label={ENTRY_TEXTS.toBill}
           disabled={accion.ocupada}
           onPress={() => void convertir()}

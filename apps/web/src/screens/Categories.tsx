@@ -1,3 +1,4 @@
+import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { Category, Rule } from "@finanzas/schema";
 import {
   ApplyRuleResponse,
@@ -11,6 +12,7 @@ import {
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { CategoryPicker, categoryLabel } from "../CategoryPicker";
+import { useSinServidor } from "../conexion";
 import { Aviso, Cristal } from "../cristal";
 import { Cabecera, Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -37,6 +39,8 @@ function tree(cats: Category[]): { cat: Category; depth: number }[] {
 
 export function Categories() {
   const api = useApi();
+  const sinServidor = useSinServidor();
+  const sinServidorTitulo = sinServidor ? SIN_CONEXION_ESCRIBIR : undefined;
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats");
   const rules = useLoad(() => api.get("/api/rules", RulesResponse), "rules");
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +96,8 @@ export function Categories() {
                       type="color"
                       aria-label={`Color de ${cat.name}`}
                       value={cat.color}
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onChange={(e) =>
                         act(async () => {
                           await api.send(
@@ -109,6 +115,8 @@ export function Categories() {
                     </span>{" "}
                     <button
                       type="button"
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onClick={() => {
                         const n = window.prompt("Nuevo nombre", cat.name)?.trim();
                         if (n && n !== cat.name)
@@ -126,6 +134,8 @@ export function Categories() {
                     </button>{" "}
                     <button
                       type="button"
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onClick={() =>
                         act(async () => {
                           await api.send(
@@ -141,6 +151,8 @@ export function Categories() {
                     </button>{" "}
                     <button
                       type="button"
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onClick={() =>
                         act(async () => {
                           await api.send(
@@ -172,7 +184,8 @@ export function Categories() {
                         </select>{" "}
                         <button
                           type="button"
-                          disabled={merging.into === ""}
+                          disabled={merging.into === "" || sinServidor}
+                          title={sinServidorTitulo}
                           onClick={() => {
                             const into = merging.into;
                             setMerging(null);
@@ -249,7 +262,9 @@ export function Categories() {
                   value={color}
                   onChange={(e) => setColor(e.target.value)}
                 />
-                <button type="submit">Añadir</button>
+                <button type="submit" disabled={sinServidor} title={sinServidorTitulo}>
+                  Añadir
+                </button>
               </form>
             </>
           )}
@@ -274,6 +289,8 @@ export function Categories() {
                     </span>{" "}
                     <button
                       type="button"
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onClick={() =>
                         act(async () => {
                           const res = await api.send(
@@ -289,6 +306,8 @@ export function Categories() {
                     </button>{" "}
                     <button
                       type="button"
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onClick={() =>
                         act(async () => {
                           await api.send(
@@ -305,6 +324,7 @@ export function Categories() {
                     <CategoryPicker
                       label={`Cambiar categoría de la regla ${r.match.value}`}
                       categories={cats.data?.categories ?? []}
+                      disabled={sinServidor}
                       onPick={(id) =>
                         act(async () => {
                           await api.send(
@@ -318,6 +338,8 @@ export function Categories() {
                     />{" "}
                     <button
                       type="button"
+                      disabled={sinServidor}
+                      title={sinServidorTitulo}
                       onClick={() =>
                         act(async () => {
                           await api.send(

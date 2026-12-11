@@ -92,6 +92,7 @@ export function HojaPropuestas({
                     label="Añadir"
                     variante="prim"
                     mini
+                    escribe
                     onPress={() =>
                       void ir(p, () =>
                         api.createBill({ proposal: { key: p.key, bandCents: p.bandCents } }),
@@ -101,6 +102,7 @@ export function HojaPropuestas({
                   <Pildora
                     label="No es un recibo"
                     mini
+                    escribe
                     onPress={() =>
                       void ir(
                         p,

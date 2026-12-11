@@ -126,6 +126,7 @@ export function BankSection({ onChanged }: { onChanged: () => void }) {
                 <View style={styles.buttons}>
                   <Pildora
                     variante="prim"
+                    escribe
                     disabled={!actionable}
                     onPress={() => {
                       setGuideFor(null);
@@ -153,6 +154,7 @@ export function BankSection({ onChanged }: { onChanged: () => void }) {
       <View style={styles.buttons}>
         <Pildora
           icono="sync"
+          escribe
           disabled={!actionable || !status?.connections.some((c) => !neverConnected(c))}
           onPress={() => void controller?.sync()}
           label={state.busy ? "Un momento…" : "Sincronizar ahora"}

@@ -80,6 +80,7 @@ function Editor({ initial }: { initial: AssistantProfile }) {
       <div className="ajustes-guardar">
         <Pildora
           variante="prim"
+          escribe
           disabled={state === "saving"}
           aria-label="Guardar lo del asistente"
           onClick={save}
@@ -92,7 +93,7 @@ function Editor({ initial }: { initial: AssistantProfile }) {
             <span role="alert" className="campo-error">
               {problem}
             </span>
-            <Pildora icono="refresh" onClick={save}>
+            <Pildora icono="refresh" escribe onClick={save}>
               Reintentar
             </Pildora>
           </>

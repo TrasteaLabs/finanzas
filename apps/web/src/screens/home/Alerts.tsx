@@ -114,6 +114,7 @@ export function FilaAviso({
         <Pildora
           variante="sec"
           mini
+          escribe
           className="aviso-entendido"
           aria-label={spoken(`${ALERT_TEXTS.understood}: ${t.title}`)}
           onClick={() => onDismiss(view)}

@@ -1,8 +1,9 @@
-import { maskText } from "@finanzas/panel";
+import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { ResolveLoanItem } from "@finanzas/schema";
 import type { ReviewLoanItem } from "@finanzas/schema/api";
 import { useState } from "react";
 import type { z } from "zod";
+import { useSinServidor } from "../../conexion";
 import { Cristal, Pildora } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
@@ -19,6 +20,7 @@ function LoanItem({
   busy: boolean;
   resolve: Resolve;
 }) {
+  const sinServidor = useSinServidor();
   const [asking, setAsking] = useState(false);
   const [mode, setMode] = useState<"REDUCE_PAYMENT" | "REDUCE_TERM">("REDUCE_TERM");
   const name = item.loanName;
@@ -40,7 +42,8 @@ function LoanItem({
       {item.kind === "MISSED" && (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || sinServidor}
+          title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
           onClick={() => resolve(item, { resolution: "ACK" }, "Entendido: aviso archivado.")}
         >
           Entendido
@@ -50,14 +53,16 @@ function LoanItem({
         <>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onClick={() => resolve(item, { resolution: "ACCEPT" }, `Pasado a cuota de ${name}.`)}
           >
             Pasar a cuota
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onClick={() => resolve(item, { resolution: "REJECT" }, "Se queda como está.")}
           >
             Dejar como está
@@ -68,7 +73,8 @@ function LoanItem({
         <>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onClick={() =>
               resolve(item, { resolution: "PAYMENT" }, `Apuntado como cuota de ${name}.`)
             }
@@ -85,7 +91,8 @@ function LoanItem({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onClick={() =>
               resolve(item, { resolution: "INTEREST" }, `Apuntado como intereses de ${name}.`)
             }
@@ -94,7 +101,8 @@ function LoanItem({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onClick={() => resolve(item, { resolution: "NOT_LOAN" }, "Vuelve a «sin categoría».")}
           >
             No es del préstamo
@@ -119,6 +127,7 @@ function LoanItem({
               <Pildora
                 type="button"
                 variante="prim"
+                escribe
                 disabled={busy}
                 onClick={() =>
                   resolve(

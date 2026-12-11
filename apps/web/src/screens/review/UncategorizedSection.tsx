@@ -5,6 +5,7 @@
  * zona de Bizum y transferencias de personas: los recibidos se enganchan a un gasto y los
  * enviados se categorizan sin regla.
  */
+import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { Category } from "@finanzas/schema";
 import {
   AcceptBatchResponse,
@@ -19,6 +20,7 @@ import {
 import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { CategoryPicker, categoryLabel } from "../../CategoryPicker";
+import { useSinServidor } from "../../conexion";
 import { Cristal, Pildora } from "../../cristal";
 import { formatDate } from "../../format";
 import { Empty, Money } from "../../ui";
@@ -73,6 +75,7 @@ function MerchantRow({
   check?: { checked: boolean; onChange: (on: boolean) => void };
 }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   return (
     <li className="group" data-testid="group">
       <div>
@@ -99,19 +102,25 @@ function MerchantRow({
       </div>
       {g.proposal && <ProposalNote proposal={g.proposal} categories={categories} />}
       {g.proposal && g.proposal.categoryId !== null && (
-        <button type="button" disabled={busy} onClick={() => g.proposal && accept(g, g.proposal)}>
+        <button
+          type="button"
+          disabled={busy || sinServidor}
+          title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+          onClick={() => g.proposal && accept(g, g.proposal)}
+        >
           Aceptar
         </button>
       )}
       <CategoryPicker
         categories={categories}
         label={`Categoría para ${nameOf(g)}`}
-        disabled={busy}
+        disabled={busy || sinServidor}
         onPick={(id) => correct(g, id)}
       />
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || sinServidor}
+        title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
         onClick={() =>
           act(async () => {
             for (const e of g.entries)
@@ -165,6 +174,7 @@ function ProposalBlock({
       <div className="acc">
         <Pildora
           variante="prim"
+          escribe
           disabled={busy}
           onClick={() =>
             acceptBatch(
@@ -194,6 +204,7 @@ function NoProposalBlock({
 }: Omit<Props, "uncategorized"> & { groups: UncategorizedGroup[] }) {
   const { categories, busy, act } = rest;
   const acceptBatch = useAcceptBatch(act);
+  const sinServidor = useSinServidor();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const key = (g: UncategorizedGroup) => g.entries[0]?.id ?? g.merchant;
   const chosen = groups.filter((g) => marked.has(key(g)));
@@ -223,7 +234,7 @@ function NoProposalBlock({
         <CategoryPicker
           categories={categories}
           label={`Categoría para los marcados (${chosen.length})`}
-          disabled={busy || chosen.length === 0}
+          disabled={busy || sinServidor || chosen.length === 0}
           onPick={(categoryId) => {
             const category = categories.find((c) => c.id === categoryId);
             const label = category ? categoryLabel(category, categories) : "la categoría";
@@ -253,6 +264,7 @@ const SHARE_LABEL = { HALF: "la mitad", THIRD: "un tercio", QUARTER: "un cuarto"
 /** Un Bizum recibido: «Es la parte de un gasto mío» y, al abrirlo, sus candidatos. */
 function ReceivedRow({ entry, busy, act }: { entry: EntrySummary; busy: boolean; act: Act }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const [candidates, setCandidates] = useState<ReimbursementCandidatesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const open = async () => {
@@ -298,7 +310,8 @@ function ReceivedRow({ entry, busy, act }: { entry: EntrySummary; busy: boolean;
                 </span>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || sinServidor}
+                  title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                   onClick={() =>
                     act(async () => {
                       await api.send("POST", "/api/reimbursements", ReimbursementResponse, {
@@ -338,6 +351,7 @@ function SentRow({
   act: Act;
 }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   return (
     <li className="group" data-testid="person-sent">
       <div>
@@ -350,7 +364,7 @@ function SentRow({
       <CategoryPicker
         categories={categories}
         label={`Categoría para ${entry.description}`}
-        disabled={busy}
+        disabled={busy || sinServidor}
         onPick={(categoryId) =>
           act(async () => {
             await api.send(
@@ -366,7 +380,8 @@ function SentRow({
       />
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || sinServidor}
+        title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
         onClick={() =>
           act(async () => {
             await api.send(

@@ -1,6 +1,7 @@
-import { maskText } from "@finanzas/panel";
+import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { IngestStatusResponse, OkResponse, type ReviewNotification } from "@finanzas/schema/api";
 import { useApi } from "../../ApiContext";
+import { useSinServidor } from "../../conexion";
 import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { useLoad } from "../../useLoad";
@@ -36,6 +37,7 @@ export function NotificationsSection({
   busy: boolean;
   post: Post;
 }) {
+  const sinServidor = useSinServidor();
   return (
     <Cristal>
       <h3>Notificaciones en espera ({notifications.length})</h3>
@@ -56,7 +58,8 @@ export function NotificationsSection({
             <div className="muted small">{maskText(n.explanation)}</div>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/notifications/${encodeURIComponent(n.eventId)}/ignore`,

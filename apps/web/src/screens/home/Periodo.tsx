@@ -120,7 +120,7 @@ export function MesEmpieza({ onChanged }: { onChanged?: () => void }) {
                 ))}
               </select>
             </label>
-            <Pildora mini variante="prim" onClick={markPayday}>
+            <Pildora mini variante="prim" escribe onClick={markPayday}>
               Usar esta nómina
             </Pildora>
           </div>

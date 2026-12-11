@@ -3,7 +3,7 @@
  * terminó. Tres pasos: cómo empezar (de cero o con el historial), tus cuentas (una a una, con su
  * saldo) y traer movimientos (conectar el banco o subir un extracto; se puede dejar para luego).
  */
-import { formatCents } from "@finanzas/panel";
+import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   ACCOUNT_TEMPLATES,
   type AccountTemplate,
@@ -22,6 +22,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useApi } from "../ApiContext";
+import { useSinServidor } from "../conexion";
 import { Cristal, Marca, Pildora } from "../cristal";
 import { formatLongDate } from "../format";
 import { Status } from "../ui";
@@ -239,6 +240,7 @@ function Forma({
       <div className="acciones">
         <Pildora
           variante="prim"
+          escribe
           disabled={busy || mode === null || (mode === "FROM_ZERO" && !cutoffOk)}
           onClick={() =>
             void act(async () => {
@@ -345,6 +347,7 @@ function Cuentas({
                       <Pildora
                         mini
                         variante="prim"
+                        escribe
                         disabled={busy}
                         aria-label={`Es el mismo saldo en ${a.name}`}
                         onClick={() =>
@@ -372,6 +375,7 @@ function Cuentas({
                     </Pildora>
                     <Pildora
                       mini
+                      escribe
                       disabled={busy}
                       aria-label={`Quitar ${a.name}`}
                       onClick={() =>
@@ -623,7 +627,7 @@ export function CuentaForm({
             Cancelar
           </Pildora>
         )}
-        <Pildora mini variante="prim" type="submit" disabled={busy}>
+        <Pildora mini variante="prim" type="submit" escribe disabled={busy}>
           {editing ? "Guardar" : "Añadir cuenta"}
         </Pildora>
       </div>
@@ -710,6 +714,7 @@ function Movimientos({
         <Pildora onClick={onBack}>Atrás</Pildora>
         <Pildora
           variante="prim"
+          escribe
           disabled={busy}
           onClick={() =>
             void act(async () => {
@@ -766,6 +771,7 @@ function Banco({ open }: { open: (url: string) => void }) {
           <div>
             <Pildora
               icono="sync"
+              escribe
               disabled={busy}
               onClick={() =>
                 void act(async () => {
@@ -797,6 +803,7 @@ function Banco({ open }: { open: (url: string) => void }) {
 
 function Extracto({ cuentas, onImported }: { cuentas: AccountSummary[]; onImported: () => void }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const [accountId, setAccountId] = useState(cuentas[0]?.id ?? "");
   const [report, setReport] = useState<ImportResponse | null>(null);
   const { busy, error, act } = useAccion();
@@ -819,7 +826,8 @@ function Extracto({ cuentas, onImported }: { cuentas: AccountSummary[]; onImport
           Fichero (CSV, xlsx o Norma 43)
           <input
             type="file"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";

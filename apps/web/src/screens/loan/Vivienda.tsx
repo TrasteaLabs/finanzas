@@ -1,8 +1,9 @@
-import { loanTexts } from "@finanzas/panel";
+import { loanTexts, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { LoanDetail } from "@finanzas/schema";
 import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { setLoanHome } from "../../api";
+import { useSinServidor } from "../../conexion";
 import { Banda, Cristal, Pildora } from "../../cristal";
 
 /** «Esta deuda es de la vivienda» (P9): un interruptor con teclado y el enlace a la vivienda. */
@@ -14,6 +15,7 @@ export function Vivienda({
   onDone: (text: string) => void;
 }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function toggle(next: boolean) {
@@ -41,7 +43,8 @@ export function Vivienda({
           role="switch"
           checked={detail.securesHome}
           aria-checked={detail.securesHome}
-          disabled={busy}
+          disabled={busy || sinServidor}
+          title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
           aria-describedby="viv-ayuda"
           onChange={(e) => void toggle(e.target.checked)}
         />

@@ -251,3 +251,22 @@ describe("tope con horas iguales y desordenadas", () => {
     expect(Object.keys(caja.entries).sort()).toEqual(["GET /c", "GET /e"]);
   });
 });
+
+describe("al abrir la caja", () => {
+  it("lo de otro dueño o roto se borra enseguida; lo propio, no", () => {
+    const de = (owner: string) => {
+      const escrito: (string | null)[] = [];
+      const c = crearCaja({ owner: YO, persistir: (t) => escrito.push(t) });
+      c.guardar("GET /a", 1, "2026-11-01T08:00:00Z");
+      const texto = escrito.at(-1) as string;
+      const borrados: (string | null)[] = [];
+      crearCaja({ owner, texto, persistir: (t) => borrados.push(t) });
+      return borrados;
+    };
+    expect(de(YO)).toEqual([]);
+    expect(de(huellaDe("https://pc.example.ts.net", "otro".repeat(10)))).toEqual([null]);
+    const rotos: (string | null)[] = [];
+    crearCaja({ owner: YO, texto: "{roto", persistir: (t) => rotos.push(t) });
+    expect(rotos).toEqual([null]);
+  });
+});

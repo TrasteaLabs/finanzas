@@ -88,6 +88,7 @@ export function ReglasHuerfanas({ cuentas }: { cuentas: readonly AccountSummary[
           <div className="acc">
             <Pildora
               mini
+              escribe
               disabled={busy}
               aria-label={`Pasar las reglas de ${o.accountId}`}
               onClick={() => void pasar(o.accountId)}
@@ -172,6 +173,7 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
                         </Pildora>
                         <Pildora
                           mini
+                          escribe
                           disabled={busy}
                           aria-label={`Archivar ${a.name}`}
                           onClick={() => void archivar(a.id, true)}
@@ -226,6 +228,7 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
                         <div className="acc">
                           <Pildora
                             mini
+                            escribe
                             disabled={busy}
                             aria-label={`Recuperar ${a.name}`}
                             onClick={() => void archivar(a.id, false)}

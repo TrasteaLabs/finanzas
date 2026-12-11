@@ -74,7 +74,7 @@ export function CuerpoRecibo({
           {error}
         </Text>
       )}
-      <Pildora label="No es un recibo" onPress={() => void quitar()} />
+      <Pildora escribe label="No es un recibo" onPress={() => void quitar()} />
     </>
   );
 }

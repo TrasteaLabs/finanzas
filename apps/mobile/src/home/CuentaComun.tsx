@@ -104,7 +104,7 @@ function NuevoObjetivo({
                 {error}
               </Text>
             )}
-            <Pildora variante="prim" label="Crear objetivo" onPress={() => void submit()} />
+            <Pildora variante="prim" escribe label="Crear objetivo" onPress={() => void submit()} />
           </View>
         )}
       </ConTinta>
@@ -227,7 +227,7 @@ function ObjetivoHoja({
                   accessibilityLabel="Fecha del objetivo, año-mes-día"
                   autoCorrect={false}
                 />
-                <Pildora variante="prim" label="Guardar cambios" onPress={edit} />
+                <Pildora variante="prim" escribe label="Guardar cambios" onPress={edit} />
               </View>
             )}
             {error && (
@@ -236,10 +236,11 @@ function ObjetivoHoja({
               </Text>
             )}
             <View style={styles.fila}>
-              <Pildora variante="prim" label="Apartar" onPress={() => moveAmount("save")} />
-              <Pildora label="Quitar" onPress={() => moveAmount("release")} />
+              <Pildora variante="prim" escribe label="Apartar" onPress={() => moveAmount("save")} />
+              <Pildora escribe label="Quitar" onPress={() => moveAmount("release")} />
               <Pildora label="Editar" onPress={() => setEditing(!editing)} />
               <Pildora
+                escribe
                 label="Borrar objetivo"
                 onPress={() =>
                   void run(async () => {
@@ -289,7 +290,12 @@ function ElegirCuenta({
               <Text style={tx.sub}>No hay ninguna cuenta propia entre las que elegir.</Text>
             )}
             {candidates.map((c) => (
-              <Pildora key={c.accountId} label={c.name} onPress={() => void elegir(c.accountId)} />
+              <Pildora
+                key={c.accountId}
+                escribe
+                label={c.name}
+                onPress={() => void elegir(c.accountId)}
+              />
             ))}
             {error && (
               <Text style={tx.sub} accessibilityRole="alert">
@@ -383,6 +389,7 @@ export function CuentaComunCard({
           <Text style={tx.pie}>Objetivo «{undo.name}» borrado.</Text>
           <Pildora
             mini
+            escribe
             label="Deshacer"
             onPress={() =>
               void api

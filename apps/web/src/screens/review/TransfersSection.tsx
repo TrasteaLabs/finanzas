@@ -1,8 +1,10 @@
+import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   ConfirmExactTransfersResponse,
   type TransferProposal,
   TransferResponse,
 } from "@finanzas/schema/api";
+import { useSinServidor } from "../../conexion";
 import { Cristal, Pildora } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
@@ -18,6 +20,7 @@ export function TransfersSection({
   busy: boolean;
   post: Post;
 }) {
+  const sinServidor = useSinServidor();
   // Como `isExactTransfer` del servidor: como mucho un día hábil, entre dos cuentas distintas.
   const exact = proposed.filter(
     (t) => t.businessDaysApart <= 1 && t.outgoing.accountId !== t.incoming.accountId,
@@ -29,6 +32,7 @@ export function TransfersSection({
         <div className="acc">
           <Pildora
             variante="prim"
+            escribe
             disabled={busy}
             onClick={() =>
               post(
@@ -62,7 +66,8 @@ export function TransfersSection({
             </div>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/transfers/${encodeURIComponent(t.id)}/confirm`,
@@ -75,7 +80,8 @@ export function TransfersSection({
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/transfers/${encodeURIComponent(t.id)}/reject`,
