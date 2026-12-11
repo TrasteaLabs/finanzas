@@ -1,9 +1,10 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-11 (019 entregado).
+Actualizado: 2026-12-11 (020 en construcción).
 
 ## Encargo en curso
-019-rematar-y-sin-servidor · fase: entregado · [entrega](docs/encargos/019-rematar-y-sin-servidor/entrega.md).
+020-movimientos-coherentes · fase: construcción · [plan](docs/encargos/020-movimientos-coherentes/plan.md).
+Después va el 021-bancos-vivienda-ajustes, con el [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md) ya escrito y sin aprobar: se lanza cuando quien usa la app haya probado el 020.
 Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
