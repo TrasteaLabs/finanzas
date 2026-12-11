@@ -61,6 +61,13 @@ export function blocksOf(groups: readonly UncategorizedGroup[]) {
   return { blocks, none };
 }
 
+/**
+ * Qué categorías ofrece el selector a unos movimientos (020): si hay algún gasto, solo las de gasto
+ * (es lo que vale para todos); si todos son ingresos, las de ingreso y, aparte, las de gasto.
+ */
+const signOf = (entries: readonly EntrySummary[]) =>
+  entries.some((e) => e.amountCents < 0) ? -1 : 1;
+
 /** Un comercio: lo que se lee, la nota de la IA y sus acciones de siempre. */
 function MerchantRow({
   g,
@@ -113,6 +120,7 @@ function MerchantRow({
       )}
       <CategoryPicker
         categories={categories}
+        amountCents={signOf(g.entries)}
         label={`Categoría para ${nameOf(g)}`}
         disabled={busy || sinServidor}
         onPick={(id) => correct(g, id)}
@@ -233,6 +241,7 @@ function NoProposalBlock({
         </button>
         <CategoryPicker
           categories={categories}
+          amountCents={signOf(chosen.flatMap((g) => g.entries))}
           label={`Categoría para los marcados (${chosen.length})`}
           disabled={busy || sinServidor || chosen.length === 0}
           onPick={(categoryId) => {
@@ -363,6 +372,7 @@ function SentRow({
       </div>
       <CategoryPicker
         categories={categories}
+        amountCents={entry.amountCents}
         label={`Categoría para ${entry.description}`}
         disabled={busy || sinServidor}
         onPick={(categoryId) =>

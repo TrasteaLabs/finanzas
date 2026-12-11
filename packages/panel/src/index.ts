@@ -54,6 +54,7 @@ export {
   type PickerCategory,
   type PickerOption,
   type PickerSection,
+  plainSections,
   refundCategoryNote,
 } from "./categorypicker";
 export {

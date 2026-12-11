@@ -5,6 +5,8 @@ import {
   entrySheetOffers,
   maskText,
   merchantScopeNote,
+  pairLine,
+  refundCategoryNote,
   refundLine,
   ruleLine,
   SHARE_LABEL,
@@ -14,12 +16,15 @@ import {
   CorrectionResponse,
   EntryDetail,
   EntrySummary,
+  type LinkedEntry,
   MerchantImpact,
   OkResponse,
   RecategorizeRuleResponse,
   ReimbursementCandidatesResponse,
   ReimbursementResponse,
   RuleImpact,
+  TransferCandidatesResponse,
+  TransferResponse,
 } from "@finanzas/schema/api";
 import { type ReactNode, useState } from "react";
 import { useApi } from "../ApiContext";
@@ -60,8 +65,6 @@ function CambiarCategoria({
   const [picked, setPicked] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>("ONE");
   const [error, setError] = useState<string | null>(null);
-  const kind = d.amountCents < 0 ? "EXPENSE" : "INCOME";
-  const usable = categories.filter((c) => c.kind === kind);
   const name = (id: string) => {
     const c = categories.find((x) => x.id === id);
     return c ? categoryLabel(c, categories) : id;
@@ -90,7 +93,8 @@ function CambiarCategoria({
   return (
     <div className="hm-cambiar">
       <CategoryPicker
-        categories={usable}
+        categories={categories}
+        amountCents={d.amountCents}
         label={picked ? `Categoría nueva: ${name(picked)}` : "Cambiar la categoría"}
         onPick={setPicked}
       />
@@ -242,11 +246,28 @@ function LaRegla({
   );
 }
 
-/** Devoluciones: las enganchadas (con «Quitar») y, en un ingreso, enganchar a un gasto. */
-function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => void }) {
+/**
+ * «Atar con otro movimiento» (encargo 020): lo ya atado (devoluciones con «Desatar», o la otra pata
+ * del traspaso con «No es un traspaso») y las dos formas de atar dichas en llano: es la devolución
+ * de un gasto (desde el ingreso) o es un traspaso entre mis cuentas (con su otra pata, o solo este).
+ * Si está en un traspaso propuesto, se decide aquí mismo. Qué sale lo decide `entrySheetOffers`.
+ */
+function Atar({
+  d,
+  accountName,
+  onDone,
+}: {
+  d: EntryDetail;
+  accountName: (id: string) => string;
+  onDone: (msg: string) => void;
+}) {
   const api = useApi();
-  const [candidates, setCandidates] = useState<ReimbursementCandidatesResponse | null>(null);
+  const [refunds, setRefunds] = useState<ReimbursementCandidatesResponse | null>(null);
+  const [pairs, setPairs] = useState<EntrySummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const offers = entrySheetOffers(d);
+  const income = d.amountCents > 0;
+  const id = encodeURIComponent(d.id);
   const run = async (fn: () => Promise<string>) => {
     setError(null);
     try {
@@ -255,24 +276,95 @@ function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => 
       setError(e instanceof Error ? e.message : String(e));
     }
   };
-  const loadCandidates = async () => {
+  const load = async (fn: () => Promise<void>) => {
     setError(null);
     try {
-      setCandidates(
-        await api.get(
-          `/api/entries/${encodeURIComponent(d.id)}/reimbursement-candidates`,
-          ReimbursementCandidatesResponse,
-        ),
-      );
+      await fn();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
-  const income = d.amountCents > 0;
-  const offers = entrySheetOffers(d);
+  const line = (o: LinkedEntry) =>
+    `${pairLine(o)}${o.accountId ? ` · ${accountName(o.accountId)}` : ""}`;
+  const mark = (otherEntryId?: string) =>
+    run(async () => {
+      await api.send(
+        "POST",
+        `/api/entries/${id}/transfer`,
+        EntrySummary,
+        otherEntryId === undefined ? undefined : { otherEntryId },
+      );
+      return otherEntryId === undefined ? ENTRY_TEXTS.marked : ENTRY_TEXTS.markedPair;
+    });
+
+  if (offers.pendingTransfer && d.pendingTransfer) {
+    const tc = encodeURIComponent(d.pendingTransfer.id);
+    return (
+      <div className="hm-devol">
+        <p className="hm-nota">{ENTRY_TEXTS.pending(line(d.pendingTransfer.other))}</p>
+        <div className="hm-acciones">
+          <Pildora
+            mini
+            escribe
+            variante="prim"
+            onClick={() =>
+              void run(async () => {
+                await api.send("POST", `/api/review/transfers/${tc}/confirm`, TransferResponse);
+                return ENTRY_TEXTS.pendingConfirmed;
+              })
+            }
+          >
+            {ENTRY_TEXTS.confirmPending}
+          </Pildora>
+          <Pildora
+            mini
+            escribe
+            onClick={() =>
+              void run(async () => {
+                await api.send("POST", `/api/review/transfers/${tc}/reject`, TransferResponse);
+                return ENTRY_TEXTS.pendingRejected;
+              })
+            }
+          >
+            {ENTRY_TEXTS.rejectPending}
+          </Pildora>
+        </div>
+        <Fallo error={error} />
+      </div>
+    );
+  }
+
+  if (d.type === "TRANSFER") {
+    return (
+      <div className="hm-devol">
+        <p className="hm-nota">
+          {d.transferPair ? ENTRY_TEXTS.pairWith(line(d.transferPair.other)) : entryReason(d)}
+        </p>
+        {offers.unmarkTransfer && (
+          <>
+            {d.transferPair && <p className="hm-nota">{ENTRY_TEXTS.unmarkPairNote}</p>}
+            <Pildora
+              mini
+              escribe
+              onClick={() =>
+                void run(async () => {
+                  await api.send("DELETE", `/api/entries/${id}/transfer`, EntrySummary);
+                  return ENTRY_TEXTS.unmarked;
+                })
+              }
+            >
+              {ENTRY_TEXTS.unmarkTransfer}
+            </Pildora>
+          </>
+        )}
+        <Fallo error={error} />
+      </div>
+    );
+  }
+
   return (
     <div className="hm-devol">
-      {d.reimbursements.length > 0 && (
+      {offers.refunds && (
         <ul className="hm-lista">
           {d.reimbursements.map((r) => (
             <li key={r.id}>
@@ -297,50 +389,162 @@ function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => 
           ))}
         </ul>
       )}
-      {offers.findRefund &&
-        (candidates === null ? (
-          <Pildora mini onClick={() => void loadCandidates()}>
-            {ENTRY_TEXTS.findRefund}
-          </Pildora>
-        ) : candidates.candidates.length === 0 ? (
-          <p className="hm-nota">{ENTRY_TEXTS.noCandidates}</p>
-        ) : (
-          <ul className="hm-lista">
-            {candidates.candidates.map((c) => (
-              <li key={c.entry.id}>
-                <span>
-                  {formatDate(c.entry.effectiveDate)} · {c.entry.description} ·{" "}
-                  <Money cents={c.entry.amountCents} />
-                  {c.share && <span className="hm-nota"> · es {SHARE_LABEL[c.share]}</span>}
-                </span>
-                <Pildora
-                  mini
-                  escribe
-                  onClick={() =>
-                    void run(async () => {
-                      await api.send("POST", "/api/reimbursements", ReimbursementResponse, {
-                        incomeEntryId: d.id,
-                        expenseEntryId: c.entry.id,
-                      });
-                      setCandidates(null);
-                      return ENTRY_TEXTS.linked(c.entry.description);
-                    })
-                  }
-                >
-                  {ENTRY_TEXTS.link}
-                </Pildora>
-              </li>
-            ))}
-          </ul>
-        ))}
-      {offers.refundHint && <p className="hm-nota">{ENTRY_TEXTS.refundHint}</p>}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+      {offers.link && !offers.refunds && <p className="hm-nota">{ENTRY_TEXTS.linkNote}</p>}
+      {(offers.findRefund || offers.markTransfer) && refunds === null && pairs === null && (
+        <div className="hm-acciones">
+          {offers.findRefund && (
+            <Pildora
+              mini
+              onClick={() =>
+                void load(async () =>
+                  setRefunds(
+                    await api.get(
+                      `/api/entries/${id}/reimbursement-candidates`,
+                      ReimbursementCandidatesResponse,
+                    ),
+                  ),
+                )
+              }
+            >
+              {ENTRY_TEXTS.findRefund}
+            </Pildora>
+          )}
+          {offers.markTransfer && (
+            <Pildora
+              mini
+              onClick={() =>
+                void load(async () =>
+                  setPairs(
+                    (
+                      await api.get(
+                        `/api/entries/${id}/transfer-candidates`,
+                        TransferCandidatesResponse,
+                      )
+                    ).candidates,
+                  ),
+                )
+              }
+            >
+              {ENTRY_TEXTS.markTransfer}
+            </Pildora>
+          )}
+        </div>
       )}
+      {refunds !== null && (
+        <>
+          <p className="hm-nota">{ENTRY_TEXTS.findRefundNote}</p>
+          {refunds.candidates.length === 0 ? (
+            <p className="hm-nota">{ENTRY_TEXTS.noCandidates}</p>
+          ) : (
+            <ul className="hm-lista">
+              {refunds.candidates.map((c) => (
+                <li key={c.entry.id}>
+                  <span>
+                    {formatDate(c.entry.effectiveDate)} · {maskText(c.entry.description)} ·{" "}
+                    <Money cents={c.entry.amountCents} />
+                    {c.share && <span className="hm-nota"> · es {SHARE_LABEL[c.share]}</span>}
+                  </span>
+                  <Pildora
+                    mini
+                    escribe
+                    onClick={() =>
+                      void run(async () => {
+                        await api.send("POST", "/api/reimbursements", ReimbursementResponse, {
+                          incomeEntryId: d.id,
+                          expenseEntryId: c.entry.id,
+                        });
+                        setRefunds(null);
+                        return ENTRY_TEXTS.linked(c.entry.description);
+                      })
+                    }
+                  >
+                    {ENTRY_TEXTS.link}
+                  </Pildora>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Pildora mini onClick={() => setRefunds(null)}>
+            {ENTRY_TEXTS.cancel}
+          </Pildora>
+        </>
+      )}
+      {pairs !== null && (
+        <>
+          <p className="hm-nota">{ENTRY_TEXTS.transferNote}</p>
+          {pairs.length === 0 ? (
+            <p className="hm-nota">{ENTRY_TEXTS.noPair}</p>
+          ) : (
+            <>
+              <p className="hm-nota">{ENTRY_TEXTS.pickPair}</p>
+              <ul className="hm-lista">
+                {pairs.map((p) => (
+                  <li key={p.id}>
+                    <span>
+                      {formatDate(p.effectiveDate)} · {maskText(p.description)} ·{" "}
+                      {accountName(p.accountId)} · <Money cents={p.amountCents} />
+                    </span>
+                    <Pildora mini escribe onClick={() => void mark(p.id)}>
+                      {ENTRY_TEXTS.markPair}
+                    </Pildora>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="hm-acciones">
+            <Pildora mini escribe onClick={() => void mark()}>
+              {ENTRY_TEXTS.onlyThisLeg}
+            </Pildora>
+            <Pildora mini onClick={() => setPairs(null)}>
+              {ENTRY_TEXTS.cancel}
+            </Pildora>
+          </div>
+        </>
+      )}
+      {offers.refundHint && refunds === null && pairs === null && (
+        <p className="hm-nota">{ENTRY_TEXTS.refundHint}</p>
+      )}
+      <Fallo error={error} />
     </div>
   );
+}
+
+/** Fuera del análisis (020): sacarlo o volver a contarlo, diciendo qué cambia. */
+function Analisis({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => void }) {
+  const api = useApi();
+  const [error, setError] = useState<string | null>(null);
+  const offers = entrySheetOffers(d);
+  const set = async (excluded: boolean) => {
+    setError(null);
+    try {
+      await api.send("PATCH", `/api/entries/${encodeURIComponent(d.id)}`, EntrySummary, {
+        excludedFromAnalysis: excluded,
+      });
+      onDone(excluded ? ENTRY_TEXTS.excludedDone : ENTRY_TEXTS.includedDone);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <div className="hm-devol">
+      <p className="hm-nota">
+        {offers.include ? ENTRY_TEXTS.excludedNote : ENTRY_TEXTS.excludeNote}
+      </p>
+      <Pildora mini escribe onClick={() => void set(!offers.include)}>
+        {offers.include ? ENTRY_TEXTS.include : ENTRY_TEXTS.exclude}
+      </Pildora>
+      <Fallo error={error} />
+    </div>
+  );
+}
+
+function Fallo({ error }: { error: string | null }) {
+  return error ? (
+    <p role="alert" className="error">
+      {error}
+    </p>
+  ) : null;
 }
 
 /**
@@ -379,19 +583,12 @@ export function EntrySheet({
   const offers = d ? entrySheetOffers(d) : null;
   const catName = (id: string | null) =>
     id ? (categories.find((c) => c.id === id)?.name ?? id) : "Sin categoría";
-  const transfer = async (mark: boolean) => {
-    setError(null);
-    try {
-      await api.send(
-        mark ? "POST" : "DELETE",
-        `/api/entries/${encodeURIComponent(entryId)}/transfer`,
-        EntrySummary,
-      );
-      done(mark ? ENTRY_TEXTS.marked : ENTRY_TEXTS.unmarked);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
+  const refundNote = d
+    ? refundCategoryNote(
+        d.amountCents,
+        categories.find((c) => c.id === d.categoryId),
+      )
+    : null;
   return (
     <Hoja
       titulo={d ? maskText(d.description) : "Movimiento"}
@@ -413,6 +610,7 @@ export function EntrySheet({
             {d.reimbursedCents && d.amountCents < 0 && (
               <> · {ENTRY_TEXTS.refunded(d.reimbursedCents)}</>
             )}
+            {d.excludedFromAnalysis && <> · {ENTRY_TEXTS.excludedMark}</>}
           </p>
           {msg && (
             <p role="status" className="hm-ok">
@@ -426,8 +624,11 @@ export function EntrySheet({
               </p>
               <p className="hm-nota">
                 {entryReason(d)}
-                {d.categorySource === "AI" && d.explanation ? ` ${maskText(d.explanation)}` : ""}
+                {d.categorySource === "AI" && d.explanation && !d.categoryFromEntryId
+                  ? ` ${maskText(d.explanation)}`
+                  : ""}
               </p>
+              {refundNote && <p className="hm-nota">{refundNote}</p>}
               {offers.rule && d.ruleId && (
                 <LaRegla
                   ruleId={d.ruleId}
@@ -436,34 +637,26 @@ export function EntrySheet({
                   key={`${d.ruleId}-${version}`}
                 />
               )}
-              <CambiarCategoria d={d} categories={categories} onDone={done} key={`c-${version}`} />
+              {offers.changeCategory && (
+                <CambiarCategoria
+                  d={d}
+                  categories={categories}
+                  onDone={done}
+                  key={`c-${version}`}
+                />
+              )}
             </Bloque>
           )}
-          {(offers.refunds || offers.link) && (
-            <Bloque titulo={ENTRY_TEXTS.sections.refunds}>
-              <Devoluciones d={d} onDone={done} key={`d-${version}`} />
+          {(offers.link || offers.refunds || offers.pendingTransfer || d.type === "TRANSFER") && (
+            <Bloque titulo={ENTRY_TEXTS.sections.link}>
+              <Atar d={d} accountName={accountName} onDone={done} key={`a-${version}`} />
             </Bloque>
           )}
-          <Bloque titulo={ENTRY_TEXTS.sections.transfer}>
-            {d.type === "TRANSFER" ? (
-              <>
-                <p className="hm-nota">{entryReason(d)}</p>
-                {/* Solo lo marcado a mano se desmarca aquí (`entrySheetOffers`: el servidor lo exige). */}
-                {offers.unmarkTransfer && (
-                  <Pildora mini escribe onClick={() => void transfer(false)}>
-                    {ENTRY_TEXTS.unmarkTransfer}
-                  </Pildora>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="hm-nota">{ENTRY_TEXTS.transferNote}</p>
-                <Pildora mini escribe onClick={() => void transfer(true)}>
-                  {ENTRY_TEXTS.markTransfer}
-                </Pildora>
-              </>
-            )}
-          </Bloque>
+          {(offers.exclude || offers.include) && (
+            <Bloque titulo={ENTRY_TEXTS.sections.analysis}>
+              <Analisis d={d} onDone={done} key={`f-${version}`} />
+            </Bloque>
+          )}
           {offers.bill && (
             <Bloque titulo={ENTRY_TEXTS.sections.bill}>
               <ConvertirEnRecibo entryId={d.id} />

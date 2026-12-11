@@ -36,7 +36,7 @@ export const PICKER_TEXTS = {
   placeholder: "Elige o escribe…",
   income: "De ingreso",
   refund: "Es la devolución de un gasto de…",
-  empty: "Ninguna categoría se llama así.",
+  empty: "Ninguna categoría coincide",
   /** Bajo la categoría de un ingreso que lleva una de gasto. */
   refundNote: (name: string) => `Resta del gasto en «${name}».`,
 } as const;
@@ -83,6 +83,18 @@ export function categorySections(
           { title: PICKER_TEXTS.refund, options: keep(tree(categories, "EXPENSE")) },
         ];
   return sections.filter((s) => s.options.length > 0);
+}
+
+/**
+ * Para un selector que no es de un movimiento (un recibo, fusionar categorías): las que llegan,
+ * de gasto y luego de ingreso, en una sola sección sin título.
+ */
+export function plainSections(categories: readonly PickerCategory[], query = ""): PickerSection[] {
+  const needle = foldText(query.trim());
+  const options = [...tree(categories, "EXPENSE"), ...tree(categories, "INCOME")].filter(
+    (o) => needle === "" || foldText(o.label).includes(needle),
+  );
+  return options.length === 0 ? [] : [{ title: null, options }];
 }
 
 /** Todas las opciones seguidas, en el orden en que se ven (para moverse con las flechas). */

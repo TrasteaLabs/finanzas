@@ -1,6 +1,7 @@
 /**
  * Ajustes, «Cuentas» (encargo 019): dar de alta una cuenta con el arranque ya terminado, cambiarle
- * el nombre, el IBAN o los últimos dígitos, y archivarla o recuperarla. Usa la misma hoja que el
+ * el nombre, el IBAN o los últimos dígitos, archivarla o recuperarla y, desde el 020, cambiar el
+ * orden en que se ven (con «Subir» y «Bajar», también con teclado). Usa la misma hoja que el
  * asistente (`CuentaForm`).
  */
 import { formatCents, TEXTS } from "@finanzas/panel";
@@ -118,6 +119,38 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
     zona.current?.querySelector<HTMLElement>("form input, form select")?.focus();
   }, [editando]);
 
+  // Orden (020): tras subir o bajar una cuenta, el foco sigue en el botón que se pulsó (o en el
+  // otro de la misma cuenta si ese ya no se puede pulsar), aunque la fila haya cambiado de sitio.
+  const [foco, setFoco] = useState<{ id: string; dir: "up" | "down" } | null>(null);
+  useEffect(() => {
+    if (foco === null || s.loading) return;
+    const fila = zona.current?.querySelector<HTMLElement>(`[data-cuenta="${foco.id}"]`);
+    const boton =
+      fila?.querySelector<HTMLButtonElement>(`[data-dir="${foco.dir}"]:not(:disabled)`) ??
+      fila?.querySelector<HTMLButtonElement>("[data-dir]:not(:disabled)");
+    boton?.focus();
+  }, [foco, s.loading]);
+
+  async function mover(ids: readonly string[], index: number, dir: "up" | "down") {
+    const to = dir === "up" ? index - 1 : index + 1;
+    const id = ids[index];
+    if (id === undefined || to < 0 || to >= ids.length) return;
+    const next = [...ids];
+    next.splice(index, 1);
+    next.splice(to, 0, id);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.send("PUT", "/api/accounts/order", z.unknown(), { ids: next });
+      setFoco({ id, dir });
+      s.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function archivar(id: string, archived: boolean) {
     setBusy(true);
     setError(null);
@@ -148,8 +181,8 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
           const cuentas = d.accounts.filter((a) => a.imported);
           return (
             <>
-              <ul className="cuentas-arranque">
-                {cuentas.map((a) =>
+              <ul className="cuentas-arranque" aria-label="Tus cuentas, en el orden en que se ven">
+                {cuentas.map((a, i) =>
                   editando === a.id ? (
                     <li key={a.id}>
                       <CuentaForm
@@ -165,12 +198,49 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
                       />
                     </li>
                   ) : (
-                    <li key={a.id} className="fila-cuenta" data-testid="cuenta-ajustes">
+                    <li
+                      key={a.id}
+                      className="fila-cuenta"
+                      data-testid="cuenta-ajustes"
+                      data-cuenta={a.id}
+                    >
                       <div>
                         <div className="n">{a.name}</div>
                         <div className="s">{subDe(a)}</div>
                       </div>
                       <div className="acc">
+                        <Pildora
+                          mini
+                          escribe
+                          data-dir="up"
+                          disabled={busy || i === 0}
+                          aria-label={`Subir ${a.name}`}
+                          onClick={() =>
+                            void mover(
+                              cuentas.map((c) => c.id),
+                              i,
+                              "up",
+                            )
+                          }
+                        >
+                          Subir
+                        </Pildora>
+                        <Pildora
+                          mini
+                          escribe
+                          data-dir="down"
+                          disabled={busy || i === cuentas.length - 1}
+                          aria-label={`Bajar ${a.name}`}
+                          onClick={() =>
+                            void mover(
+                              cuentas.map((c) => c.id),
+                              i,
+                              "down",
+                            )
+                          }
+                        >
+                          Bajar
+                        </Pildora>
                         <Pildora
                           mini
                           onClick={() => setEditando(a.id)}
@@ -219,8 +289,9 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
                 )
               )}
               <p className="pie">
-                Archivar una cuenta la quita de la app sin borrar nada. Solo se puede sin dinero
-                dentro, o si aún no tiene movimientos.
+                El orden de aquí es el de Inicio, Patrimonio y los selectores. Archivar una cuenta
+                la quita de la app sin borrar nada. Solo se puede sin dinero dentro, o si aún no
+                tiene movimientos.
               </p>
               <ReglasHuerfanas cuentas={cuentas} />
               {(d.archived ?? []).length > 0 && (

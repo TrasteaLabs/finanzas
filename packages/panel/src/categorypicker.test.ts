@@ -4,6 +4,7 @@ import {
   flatOptions,
   PICKER_TEXTS,
   type PickerCategory,
+  plainSections,
   refundCategoryNote,
 } from "./index";
 
@@ -48,6 +49,20 @@ describe("categorySections", () => {
     expect(flatOptions(byGroup)).toHaveLength(3);
     expect(categorySections(CATS, -1, "zzz")).toEqual([]);
     expect(categorySections(CATS, -1, "  ")).toHaveLength(1);
+  });
+
+  it("sin movimiento: gasto y luego ingreso, en una sección; filtrar igual", () => {
+    expect(flatOptions(plainSections(CATS)).map((o) => o.id)).toEqual([
+      "comida",
+      "super",
+      "restaurantes",
+      "transporte",
+      "huerfana",
+      "nomina",
+      "otros-ingresos",
+    ]);
+    expect(flatOptions(plainSections(CATS, "otros")).map((o) => o.id)).toEqual(["otros-ingresos"]);
+    expect(plainSections(CATS, "zzz")).toEqual([]);
   });
 
   it("la frase de un ingreso con categoría de gasto", () => {
