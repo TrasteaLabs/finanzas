@@ -8,6 +8,8 @@ import {
   formatSignedCents,
   maskText,
   merchantScopeNote,
+  pairLine,
+  refundCategoryNote,
   refundLine,
   ruleLine,
   SHARE_LABEL,
@@ -16,14 +18,15 @@ import {
 import type { Category } from "@finanzas/schema";
 import type {
   EntryDetail,
+  EntrySummary,
+  LinkedEntry,
   MerchantImpact,
   ReimbursementCandidatesResponse,
   RuleImpact,
 } from "@finanzas/schema/api";
 import { type ReactNode, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
-  campo,
   Esqueleto,
   Hoja,
   Pildora,
@@ -35,7 +38,7 @@ import {
 } from "../../cristal";
 import type { PanelApi } from "../../home/client";
 import type { Result } from "../../http";
-import { searchCategories } from "../../review/controller";
+import { SelectorCategoria } from "../SelectorCategoria";
 
 /** Lo que la hoja de un movimiento pide al servidor: las mismas rutas que `EntrySheet` de la web. */
 export type HojaMovimientoApi = Pick<
@@ -50,8 +53,12 @@ export type HojaMovimientoApi = Pick<
   | "getRefundCandidates"
   | "createRefund"
   | "deleteRefund"
+  | "getTransferCandidates"
   | "markTransfer"
   | "unmarkTransfer"
+  | "confirmTransfer"
+  | "rejectTransfer"
+  | "setExcluded"
   | "createBill"
 >;
 
@@ -93,10 +100,10 @@ export function nombreCategoria(id: string | null, categorias: readonly Category
 }
 
 /**
- * La hoja de un movimiento en el móvil (015), lo mismo que `EntrySheet` de la web (014): la
+ * La hoja de un movimiento en el móvil (015), lo mismo que `EntrySheet` de la web (014, 020): la
  * categoría («solo este» o «todos los de este comercio», diciendo cuántos antes), por qué la tiene y
- * la regla que la puso (cambiarla o quitarla), las devoluciones, si es un traspaso y convertirlo en
- * recibo. Tras cada cambio vuelve a pedir el movimiento **sin** vaciar la hoja y avisa con
+ * la regla que la puso (cambiarla o quitarla), atarlo con otro movimiento (devolución o traspaso),
+ * dejarlo fuera del análisis y convertirlo en recibo. Tras cada cambio vuelve a pedir el movimiento **sin** vaciar la hoja y avisa con
  * `onChanged` para que el mes (e Inicio) vuelvan a pedir sus cifras.
  */
 export function HojaMovimiento({
@@ -240,18 +247,19 @@ function Contenido({
 }) {
   const tx = texto(useTema());
   const offers = entrySheetOffers(d);
-  const traspaso = useAccion();
-  const marcar = async (si: boolean) => {
-    const r = await traspaso.correr(() => (si ? api.markTransfer(d.id) : api.unmarkTransfer(d.id)));
-    if (r) hecho(si ? ENTRY_TEXTS.marked : ENTRY_TEXTS.unmarked);
-  };
   const devuelto = d.reimbursedCents && d.amountCents < 0 ? d.reimbursedCents : null;
+  const notaDevolucion = refundCategoryNote(
+    d.amountCents,
+    categorias.find((c) => c.id === d.categoryId),
+  );
   return (
     <View style={styles.contenido} testID="hoja-movimiento">
       <Text style={tx.sub}>
         {/* Una sola cadena: así `Texto` lee «importe oculto» en modo privado. */}
         {`${shortDate(d.effectiveDate)} · ${cuenta(d.accountId)}${devuelto ? ` · ${ENTRY_TEXTS.refunded(devuelto)}` : ""}`}
       </Text>
+      {/* La marca en su propia línea: en una fila de dos columnas se cortaría («…»). */}
+      {d.excludedFromAnalysis && <Text style={tx.etiqueta}>{ENTRY_TEXTS.excludedMark}</Text>}
       {msg && (
         <Text style={tx.cuerpo} accessibilityLiveRegion="polite" testID="hoja-hecho">
           {msg}
@@ -263,8 +271,11 @@ function Contenido({
           <Text style={tx.fuerte}>{nombreCategoria(d.categoryId, categorias)}</Text>
           <Nota>
             {entryReason(d)}
-            {d.categorySource === "AI" && d.explanation ? ` ${maskText(d.explanation)}` : ""}
+            {d.categorySource === "AI" && d.explanation && !d.categoryFromEntryId
+              ? ` ${maskText(d.explanation)}`
+              : ""}
           </Nota>
+          {notaDevolucion && <Nota>{notaDevolucion}</Nota>}
           {offers.rule && d.ruleId && (
             <LaRegla
               key={`r-${d.ruleId}-${version}`}
@@ -274,53 +285,27 @@ function Contenido({
               hecho={hecho}
             />
           )}
-          <CambiarCategoria
-            key={`c-${version}`}
-            api={api}
-            d={d}
-            categorias={categorias}
-            hecho={hecho}
-          />
+          {offers.changeCategory && (
+            <CambiarCategoria
+              key={`c-${version}`}
+              api={api}
+              d={d}
+              categorias={categorias}
+              hecho={hecho}
+            />
+          )}
         </Bloque>
       )}
-      {(offers.refunds || offers.link) && (
-        <Bloque titulo={ENTRY_TEXTS.sections.refunds}>
-          <Devoluciones key={`d-${version}`} api={api} d={d} hecho={hecho} />
+      {(offers.link || offers.refunds || offers.pendingTransfer || d.type === "TRANSFER") && (
+        <Bloque titulo={ENTRY_TEXTS.sections.link}>
+          <Atar key={`a-${version}`} api={api} d={d} cuenta={cuenta} hecho={hecho} />
         </Bloque>
       )}
-      <Bloque titulo={ENTRY_TEXTS.sections.transfer}>
-        {d.type === "TRANSFER" ? (
-          <>
-            <Nota>{entryReason(d)}</Nota>
-            {/* Solo lo marcado a mano se desmarca aquí (`entrySheetOffers`: el servidor lo exige). */}
-            {offers.unmarkTransfer && (
-              <Acciones>
-                <Pildora
-                  mini
-                  escribe
-                  label={ENTRY_TEXTS.unmarkTransfer}
-                  disabled={traspaso.ocupada}
-                  onPress={() => void marcar(false)}
-                />
-              </Acciones>
-            )}
-          </>
-        ) : (
-          <>
-            <Nota>{ENTRY_TEXTS.transferNote}</Nota>
-            <Acciones>
-              <Pildora
-                mini
-                escribe
-                label={ENTRY_TEXTS.markTransfer}
-                disabled={traspaso.ocupada}
-                onPress={() => void marcar(true)}
-              />
-            </Acciones>
-          </>
-        )}
-        {traspaso.error && <Aviso texto={traspaso.error} />}
-      </Bloque>
+      {(offers.exclude || offers.include) && (
+        <Bloque titulo={ENTRY_TEXTS.sections.analysis}>
+          <Analisis key={`f-${version}`} api={api} d={d} hecho={hecho} />
+        </Bloque>
+      )}
       {offers.bill && (
         <Bloque titulo={ENTRY_TEXTS.sections.bill}>
           <ConvertirEnRecibo api={api} entryId={d.id} onChanged={hecho} />
@@ -333,60 +318,6 @@ function Contenido({
           ))}
         </Bloque>
       )}
-    </View>
-  );
-}
-
-/**
- * Elegir categoría dentro de la hoja: un buscador y la lista en su sitio (no hay hojas dentro de
- * hojas). Solo las del mismo tipo: de gasto para un cargo, de ingreso para un abono.
- */
-function ElegirCategoria({
-  categorias,
-  todas,
-  elegida,
-  onPick,
-}: {
-  categorias: Category[];
-  todas: Category[];
-  elegida: string | null;
-  onPick: (id: string) => void;
-}) {
-  const t = useTema();
-  const tx = texto(t);
-  const [busca, setBusca] = useState("");
-  const halladas = searchCategories(categorias, busca);
-  return (
-    <View style={styles.bloque}>
-      <TextInput
-        {...campo(t)}
-        value={busca}
-        onChangeText={setBusca}
-        placeholder="Buscar categoría"
-        accessibilityLabel="Buscar categoría"
-        autoCorrect={false}
-        autoComplete="off"
-      />
-      <ScrollView
-        style={[styles.elegir, { borderColor: t.c.line }]}
-        nestedScrollEnabled
-        keyboardShouldPersistTaps="handled"
-        testID="elegir-categoria"
-      >
-        {halladas.length === 0 && <Text style={tx.sub}>Ninguna categoría coincide.</Text>}
-        {halladas.map((c) => (
-          <Tocable
-            key={c.id}
-            onPress={() => onPick(c.id)}
-            accessibilityState={{ selected: elegida === c.id }}
-            accessibilityLabel={nombreCategoria(c.id, todas)}
-            style={[styles.filaCat, elegida === c.id && { backgroundColor: t.c.chip }]}
-          >
-            <View style={[styles.punto, { backgroundColor: c.color }]} />
-            <Text style={[tx.cuerpo, styles.flex]}>{nombreCategoria(c.id, todas)}</Text>
-          </Tocable>
-        ))}
-      </ScrollView>
     </View>
   );
 }
@@ -441,7 +372,6 @@ function CambiarCategoria({
   const [elegida, setElegida] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>("ONE");
   const accion = useAccion();
-  const tipo = d.amountCents < 0 ? "EXPENSE" : "INCOME";
   const abrir = async () => {
     setAbierta(true);
     const m = await accion.correr(() => api.getMerchantImpact(d.id));
@@ -476,9 +406,9 @@ function CambiarCategoria({
   }
   return (
     <View style={styles.bloque}>
-      <ElegirCategoria
-        categorias={categorias.filter((c) => c.kind === tipo)}
-        todas={categorias}
+      <SelectorCategoria
+        categorias={categorias}
+        amountCents={d.amountCents}
         elegida={elegida}
         onPick={setElegida}
       />
@@ -567,9 +497,8 @@ function LaRegla({
       )}
       {modo === "edit" && (
         <>
-          <ElegirCategoria
+          <SelectorCategoria
             categorias={categorias.filter((c) => c.kind === tipo)}
-            todas={categorias}
             elegida={elegida}
             onPick={setElegida}
           />
@@ -606,75 +535,260 @@ function LaRegla({
   );
 }
 
-/** Devoluciones: las enganchadas (con «Quitar») y, en un ingreso, engancharlo a un gasto. */
-function Devoluciones({ api, d, hecho }: { api: HojaMovimientoApi; d: EntryDetail; hecho: Hecho }) {
-  const t = useTema();
-  const tx = texto(t);
-  const [candidatos, setCandidatos] = useState<ReimbursementCandidatesResponse | null>(null);
-  const accion = useAccion();
-  const ingreso = d.amountCents > 0;
-  const offers = entrySheetOffers(d);
-  const quitar = async (id: string) => {
-    if (await accion.correr(() => api.deleteRefund(id))) hecho(ENTRY_TEXTS.unlinked);
-  };
-  const buscar = async () => {
-    const r = await accion.correr(() => api.getRefundCandidates(d.id));
-    if (r) setCandidatos(r);
-  };
-  const enganchar = async (expenseEntryId: string, descripcion: string) => {
-    const r = await accion.correr(() => api.createRefund({ incomeEntryId: d.id, expenseEntryId }));
-    if (r) hecho(ENTRY_TEXTS.linked(maskText(descripcion)));
-  };
+/** Un movimiento candidato: descripción y, debajo, fecha · cuenta · importe; a la derecha, la acción. */
+function Candidato({
+  titulo,
+  linea,
+  accion,
+}: {
+  titulo: string;
+  linea: string;
+  accion: ReactNode;
+}) {
+  const tx = texto(useTema());
   return (
-    <View style={styles.bloque}>
-      {d.reimbursements.map((r) => (
-        <View key={r.id} style={styles.fila}>
-          <Text style={[tx.sub, styles.flex]}>
-            {maskText(refundLine(ingreso, r.other, r.cents))}
-          </Text>
+    <View style={styles.fila}>
+      <View style={styles.flex}>
+        <Text style={tx.cuerpo}>{titulo}</Text>
+        <Text style={tx.pie}>{linea}</Text>
+      </View>
+      {accion}
+    </View>
+  );
+}
+
+/**
+ * «Atar con otro movimiento» (encargo 020), lo mismo que la web: lo ya atado (devoluciones con
+ * «Desatar», o la otra pata del traspaso con «No es un traspaso») y las dos formas de atar dichas
+ * en llano: es la devolución de un gasto (desde el ingreso) o es un traspaso entre mis cuentas (con
+ * su otra pata, o solo este). Si está en un traspaso propuesto, se decide aquí mismo. Qué sale lo
+ * decide `entrySheetOffers`.
+ */
+function Atar({
+  api,
+  d,
+  cuenta,
+  hecho,
+}: {
+  api: HojaMovimientoApi;
+  d: EntryDetail;
+  cuenta: (id: string) => string;
+  hecho: Hecho;
+}) {
+  const [devoluciones, setDevoluciones] = useState<ReimbursementCandidatesResponse | null>(null);
+  const [parejas, setParejas] = useState<EntrySummary[] | null>(null);
+  const tx = texto(useTema());
+  const accion = useAccion();
+  const offers = entrySheetOffers(d);
+  const ingreso = d.amountCents > 0;
+  const linea = (o: LinkedEntry) =>
+    `${pairLine(o)}${o.accountId ? ` · ${cuenta(o.accountId)}` : ""}`;
+  const hacer = async <T,>(llamada: () => Promise<Result<T>>, frase: string) => {
+    if (await accion.correr(llamada)) hecho(frase);
+  };
+  const marcar = (otra?: string) =>
+    hacer(
+      () => api.markTransfer(d.id, otra),
+      otra === undefined ? ENTRY_TEXTS.marked : ENTRY_TEXTS.markedPair,
+    );
+
+  if (offers.pendingTransfer && d.pendingTransfer) {
+    const tc = d.pendingTransfer.id;
+    return (
+      <View style={styles.bloque}>
+        <Nota>{maskText(ENTRY_TEXTS.pending(linea(d.pendingTransfer.other)))}</Nota>
+        <Acciones>
           <Pildora
             mini
             escribe
-            label={ENTRY_TEXTS.unlink}
-            accessibilityLabel={`Quitar la devolución de ${formatCents(r.cents)}`}
+            variante="prim"
+            label={ENTRY_TEXTS.confirmPending}
             disabled={accion.ocupada}
-            onPress={() => void quitar(r.id)}
+            onPress={() => void hacer(() => api.confirmTransfer(tc), ENTRY_TEXTS.pendingConfirmed)}
           />
-        </View>
-      ))}
-      {offers.findRefund &&
-        (candidatos === null ? (
-          <Acciones>
+          <Pildora
+            mini
+            escribe
+            label={ENTRY_TEXTS.rejectPending}
+            disabled={accion.ocupada}
+            onPress={() => void hacer(() => api.rejectTransfer(tc), ENTRY_TEXTS.pendingRejected)}
+          />
+        </Acciones>
+        {accion.error && <Aviso texto={accion.error} />}
+      </View>
+    );
+  }
+
+  if (d.type === "TRANSFER") {
+    return (
+      <View style={styles.bloque}>
+        <Nota>
+          {d.transferPair
+            ? maskText(ENTRY_TEXTS.pairWith(linea(d.transferPair.other)))
+            : entryReason(d)}
+        </Nota>
+        {/* Solo lo marcado a mano se desmarca aquí (`entrySheetOffers`: el servidor lo exige). */}
+        {offers.unmarkTransfer && (
+          <>
+            {d.transferPair && <Nota>{ENTRY_TEXTS.unmarkPairNote}</Nota>}
+            <Acciones>
+              <Pildora
+                mini
+                escribe
+                label={ENTRY_TEXTS.unmarkTransfer}
+                disabled={accion.ocupada}
+                onPress={() => void hacer(() => api.unmarkTransfer(d.id), ENTRY_TEXTS.unmarked)}
+              />
+            </Acciones>
+          </>
+        )}
+        {accion.error && <Aviso texto={accion.error} />}
+      </View>
+    );
+  }
+
+  const cerrado = devoluciones === null && parejas === null;
+  return (
+    <View style={styles.bloque}>
+      {offers.refunds &&
+        d.reimbursements.map((r) => (
+          <View key={r.id} style={styles.fila}>
+            <Text style={[tx.sub, styles.flex]}>
+              {maskText(refundLine(ingreso, r.other, r.cents))}
+            </Text>
+            <Pildora
+              mini
+              escribe
+              label={ENTRY_TEXTS.unlink}
+              accessibilityLabel={`Desatar la devolución de ${formatCents(r.cents)}`}
+              disabled={accion.ocupada}
+              onPress={() => void hacer(() => api.deleteRefund(r.id), ENTRY_TEXTS.unlinked)}
+            />
+          </View>
+        ))}
+      {offers.link && !offers.refunds && cerrado && <Nota>{ENTRY_TEXTS.linkNote}</Nota>}
+      {(offers.findRefund || offers.markTransfer) && cerrado && (
+        <Acciones>
+          {offers.findRefund && (
             <Pildora
               mini
               label={ENTRY_TEXTS.findRefund}
               disabled={accion.ocupada}
-              onPress={() => void buscar()}
+              onPress={() =>
+                void accion
+                  .correr(() => api.getRefundCandidates(d.id))
+                  .then((r) => r && setDevoluciones(r))
+              }
             />
-          </Acciones>
-        ) : candidatos.candidates.length === 0 ? (
-          <Nota>{ENTRY_TEXTS.noCandidates}</Nota>
-        ) : (
-          candidatos.candidates.map((c) => (
-            <View key={c.entry.id} style={styles.fila}>
-              <View style={styles.flex}>
-                <Text style={tx.cuerpo}>{maskText(c.entry.description)}</Text>
-                <Text style={tx.pie}>
-                  {`${shortDate(c.entry.effectiveDate)} · ${formatCents(c.entry.amountCents)}${c.share ? ` · es ${SHARE_LABEL[c.share]}` : ""}`}
-                </Text>
-              </View>
-              <Pildora
-                mini
-                escribe
-                label={ENTRY_TEXTS.link}
-                accessibilityLabel={`Enganchar a ${maskText(c.entry.description)}, ${formatCents(c.entry.amountCents)}`}
-                disabled={accion.ocupada}
-                onPress={() => void enganchar(c.entry.id, c.entry.description)}
+          )}
+          {offers.markTransfer && (
+            <Pildora
+              mini
+              label={ENTRY_TEXTS.markTransfer}
+              disabled={accion.ocupada}
+              onPress={() =>
+                void accion
+                  .correr(() => api.getTransferCandidates(d.id))
+                  .then((r) => r && setParejas(r.candidates))
+              }
+            />
+          )}
+        </Acciones>
+      )}
+      {devoluciones !== null && (
+        <>
+          <Nota>{ENTRY_TEXTS.findRefundNote}</Nota>
+          {devoluciones.candidates.length === 0 ? (
+            <Nota>{ENTRY_TEXTS.noCandidates}</Nota>
+          ) : (
+            devoluciones.candidates.map((c) => (
+              <Candidato
+                key={c.entry.id}
+                titulo={maskText(c.entry.description)}
+                linea={`${shortDate(c.entry.effectiveDate)} · ${formatCents(c.entry.amountCents)}${c.share ? ` · es ${SHARE_LABEL[c.share]}` : ""}`}
+                accion={
+                  <Pildora
+                    mini
+                    escribe
+                    label={ENTRY_TEXTS.link}
+                    accessibilityLabel={`Atar a ${maskText(c.entry.description)}, ${formatCents(c.entry.amountCents)}`}
+                    disabled={accion.ocupada}
+                    onPress={() =>
+                      void hacer(
+                        () => api.createRefund({ incomeEntryId: d.id, expenseEntryId: c.entry.id }),
+                        ENTRY_TEXTS.linked(maskText(c.entry.description)),
+                      )
+                    }
+                  />
+                }
               />
-            </View>
-          ))
-        ))}
-      {offers.refundHint && <Nota>{ENTRY_TEXTS.refundHint}</Nota>}
+            ))
+          )}
+          <Acciones>
+            <Pildora mini label={ENTRY_TEXTS.cancel} onPress={() => setDevoluciones(null)} />
+          </Acciones>
+        </>
+      )}
+      {parejas !== null && (
+        <>
+          <Nota>{ENTRY_TEXTS.transferNote}</Nota>
+          <Nota>{parejas.length === 0 ? ENTRY_TEXTS.noPair : ENTRY_TEXTS.pickPair}</Nota>
+          {parejas.map((p) => (
+            <Candidato
+              key={p.id}
+              titulo={maskText(p.description)}
+              linea={`${shortDate(p.effectiveDate)} · ${cuenta(p.accountId)} · ${formatSignedCents(p.amountCents)}`}
+              accion={
+                <Pildora
+                  mini
+                  escribe
+                  label={ENTRY_TEXTS.markPair}
+                  accessibilityLabel={`${ENTRY_TEXTS.markPair}: este y ${maskText(p.description)}`}
+                  disabled={accion.ocupada}
+                  onPress={() => void marcar(p.id)}
+                />
+              }
+            />
+          ))}
+          <Acciones>
+            <Pildora
+              mini
+              escribe
+              label={ENTRY_TEXTS.onlyThisLeg}
+              disabled={accion.ocupada}
+              onPress={() => void marcar()}
+            />
+            <Pildora mini label={ENTRY_TEXTS.cancel} onPress={() => setParejas(null)} />
+          </Acciones>
+        </>
+      )}
+      {offers.refundHint && cerrado && <Nota>{ENTRY_TEXTS.refundHint}</Nota>}
+      {accion.error && <Aviso texto={accion.error} />}
+    </View>
+  );
+}
+
+/** Fuera del análisis (020): sacarlo o volver a contarlo, diciendo qué cambia. */
+function Analisis({ api, d, hecho }: { api: HojaMovimientoApi; d: EntryDetail; hecho: Hecho }) {
+  const accion = useAccion();
+  const dentro = !entrySheetOffers(d).include;
+  const cambiar = async () => {
+    if (await accion.correr(() => api.setExcluded(d.id, dentro))) {
+      hecho(dentro ? ENTRY_TEXTS.excludedDone : ENTRY_TEXTS.includedDone);
+    }
+  };
+  return (
+    <View style={styles.bloque}>
+      <Nota>{dentro ? ENTRY_TEXTS.excludeNote : ENTRY_TEXTS.excludedNote}</Nota>
+      <Acciones>
+        <Pildora
+          mini
+          escribe
+          label={dentro ? ENTRY_TEXTS.exclude : ENTRY_TEXTS.include}
+          disabled={accion.ocupada}
+          onPress={() => void cambiar()}
+        />
+      </Acciones>
       {accion.error && <Aviso texto={accion.error} />}
     </View>
   );
@@ -726,16 +840,6 @@ const styles = StyleSheet.create({
   acciones: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   periodos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  elegir: { maxHeight: 264, borderWidth: 1, borderRadius: RADIO.fila },
-  filaCat: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: RADIO.fila,
-  },
-  punto: { width: 10, height: 10, borderRadius: 5 },
   opcion: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   aro: {
     width: 20,

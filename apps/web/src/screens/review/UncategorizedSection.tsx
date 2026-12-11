@@ -2,10 +2,10 @@
  * La limpieza de Revisión (encargo 014): lo que está sin categoría, agrupado por la categoría que
  * propone la IA, con «Aceptar todo el grupo» de un clic (ese clic es la confirmación humana); un
  * grupo «Sin propuesta» donde se marcan varios comercios y se les pone categoría a la vez; y la
- * zona de Bizum y transferencias de personas: los recibidos se enganchan a un gasto y los
+ * zona de Bizum y transferencias de personas: los recibidos se atan a un gasto y los
  * enviados se categorizan sin regla.
  */
-import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { ENTRY_TEXTS, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { Category } from "@finanzas/schema";
 import {
   AcceptBatchResponse,
@@ -270,7 +270,7 @@ function NoProposalBlock({
 
 const SHARE_LABEL = { HALF: "la mitad", THIRD: "un tercio", QUARTER: "un cuarto" } as const;
 
-/** Un Bizum recibido: «Es la parte de un gasto mío» y, al abrirlo, sus candidatos. */
+/** Un Bizum recibido: «Es la devolución de un gasto» y, al abrirlo, sus candidatos (como la hoja). */
 function ReceivedRow({ entry, busy, act }: { entry: EntrySummary; busy: boolean; act: Act }) {
   const api = useApi();
   const sinServidor = useSinServidor();
@@ -300,12 +300,10 @@ function ReceivedRow({ entry, busy, act }: { entry: EntrySummary; busy: boolean;
       </div>
       {candidates === null ? (
         <button type="button" disabled={busy} onClick={() => void open()}>
-          Es la parte de un gasto mío
+          {ENTRY_TEXTS.findRefund}
         </button>
       ) : candidates.candidates.length === 0 ? (
-        <div className="muted small">
-          No hay gastos de los 45 días anteriores que puedan ser de este ingreso.
-        </div>
+        <div className="muted small">{ENTRY_TEXTS.noCandidates}</div>
       ) : (
         <div>
           <p className="muted small">¿De qué gasto es? (los 45 días anteriores)</p>
@@ -327,11 +325,11 @@ function ReceivedRow({ entry, busy, act }: { entry: EntrySummary; busy: boolean;
                         incomeEntryId: entry.id,
                         expenseEntryId: c.entry.id,
                       });
-                      return `Enganchado a «${c.entry.description}»: ese gasto baja en su categoría.`;
+                      return ENTRY_TEXTS.linked(c.entry.description);
                     })
                   }
                 >
-                  Enganchar
+                  {ENTRY_TEXTS.link}
                 </button>
               </li>
             ))}
@@ -427,8 +425,8 @@ function PeopleSection({
     <Cristal>
       <h3>Bizum y transferencias de personas</h3>
       <p className="muted small">
-        Lo que te devolvieron se engancha a su gasto (no cuenta como ingreso y el gasto baja). Lo
-        que mandaste es un gasto: dale categoría.
+        Lo que te devolvieron se ata a su gasto (no cuenta como ingreso y el gasto baja). Lo que
+        mandaste es un gasto: dale categoría.
       </p>
       {received.length > 0 && (
         <>

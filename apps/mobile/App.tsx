@@ -162,8 +162,12 @@ const detalleApi: NonNullable<HomeScreenProps["detalleApi"]> = {
     getRefundCandidates: async (id) => (await cliente()).getRefundCandidates(id),
     createRefund: async (body) => (await cliente()).createRefund(body),
     deleteRefund: async (id) => (await cliente()).deleteRefund(id),
-    markTransfer: async (id) => (await cliente()).markTransfer(id),
+    getTransferCandidates: async (id) => (await cliente()).getTransferCandidates(id),
+    markTransfer: async (id, otherEntryId) => (await cliente()).markTransfer(id, otherEntryId),
     unmarkTransfer: async (id) => (await cliente()).unmarkTransfer(id),
+    confirmTransfer: async (id) => (await cliente()).confirmTransfer(id),
+    rejectTransfer: async (id) => (await cliente()).rejectTransfer(id),
+    setExcluded: async (id, excluded) => (await cliente()).setExcluded(id, excluded),
     createBill: async (body) => (await cliente()).createBill(body),
   },
 };

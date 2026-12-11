@@ -25,6 +25,7 @@ import {
 import {
   AccountsResponse,
   CategoriesResponse,
+  type CorrectEntryRequest,
   CorrectionResponse,
   type CreateReimbursementRequest,
   EntryDetail,
@@ -33,11 +34,12 @@ import {
   MonthDetailResponse,
   OkResponse,
   PanelResponse,
-  type PatchEntryRequest,
   RecategorizeRuleResponse,
   ReimbursementCandidatesResponse,
   ReimbursementResponse,
   RuleImpact,
+  TransferCandidatesResponse,
+  TransferResponse,
 } from "@finanzas/schema/api";
 import { type ClientConfig, createCaller, type Result } from "../http";
 
@@ -122,8 +124,13 @@ export function createPanelClient(config: ClientConfig) {
     getMerchantImpact: (id: string) =>
       call("GET", `/api/entries/${encodeURIComponent(id)}/merchant`, MerchantImpact),
     /** Cambiar la categoría: «solo este» (`createRule: false`) o todo el comercio. */
-    patchEntry: (id: string, body: PatchEntryRequest) =>
+    patchEntry: (id: string, body: CorrectEntryRequest) =>
       call("PATCH", `/api/entries/${encodeURIComponent(id)}`, CorrectionResponse, { body }),
+    /** Fuera del análisis (020): sacarlo de las cifras o volver a contarlo; el saldo no cambia. */
+    setExcluded: (id: string, excludedFromAnalysis: boolean) =>
+      call("PATCH", `/api/entries/${encodeURIComponent(id)}`, EntrySummary, {
+        body: { excludedFromAnalysis },
+      }),
     getRuleImpact: (id: string) =>
       call("GET", `/api/rules/${encodeURIComponent(id)}/impact`, RuleImpact),
     recategorizeRule: (id: string, categoryId: string) =>
@@ -142,11 +149,37 @@ export function createPanelClient(config: ClientConfig) {
       call("POST", "/api/reimbursements", ReimbursementResponse, { body }),
     deleteRefund: (id: string) =>
       call("DELETE", `/api/reimbursements/${encodeURIComponent(id)}`, OkResponse),
-    /** Marca (o desmarca, solo lo marcado a mano) un traspaso entre cuentas propias. */
-    markTransfer: (id: string) =>
-      call("POST", `/api/entries/${encodeURIComponent(id)}/transfer`, EntrySummary),
+    /** La otra pata posible de un traspaso (020): otra cuenta tuya, mismo importe al revés. */
+    getTransferCandidates: (id: string) =>
+      call(
+        "GET",
+        `/api/entries/${encodeURIComponent(id)}/transfer-candidates`,
+        TransferCandidatesResponse,
+      ),
+    /** Marca un traspaso entre cuentas propias: con su otra pata (las dos) o solo este. */
+    markTransfer: (id: string, otherEntryId?: string) =>
+      call(
+        "POST",
+        `/api/entries/${encodeURIComponent(id)}/transfer`,
+        EntrySummary,
+        otherEntryId === undefined ? {} : { body: { otherEntryId } },
+      ),
+    /** Desmarca lo marcado a mano; si tiene pareja, las dos patas. */
     unmarkTransfer: (id: string) =>
       call("DELETE", `/api/entries/${encodeURIComponent(id)}/transfer`, EntrySummary),
+    /** Decidir en la hoja un traspaso propuesto (020), como en Revisión. */
+    confirmTransfer: (transferId: string) =>
+      call(
+        "POST",
+        `/api/review/transfers/${encodeURIComponent(transferId)}/confirm`,
+        TransferResponse,
+      ),
+    rejectTransfer: (transferId: string) =>
+      call(
+        "POST",
+        `/api/review/transfers/${encodeURIComponent(transferId)}/reject`,
+        TransferResponse,
+      ),
     /** Qué notificar ahora: lo decide el servidor (ventana, máximo al día, agrupado). */
     getNotification: () => call("GET", "/api/alerts/notification", NotificationResponse),
     /** Confirma lo que el móvil sí enseñó (204). */

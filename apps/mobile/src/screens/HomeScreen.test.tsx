@@ -531,7 +531,11 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     const hoja = {
       getEntry: async () => ({ ok: true as const, data: movimiento() as never }),
       getCategories: async () => ({ ok: true as const, data: { categories: categorias as never } }),
-      markTransfer: async () => ({ ok: true as const, data: movimiento() as never }),
+      setExcluded: async () => ({ ok: true as const, data: movimiento() as never }),
+      markTransfer: nada,
+      getTransferCandidates: nada,
+      confirmTransfer: nada,
+      rejectTransfer: nada,
       getMerchantImpact: nada,
       patchEntry: nada,
       getRuleImpact: nada,
@@ -555,7 +559,7 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     fireEvent.click(await screen.findByLabelText(/^Resto del gasto:/));
     fireEvent.click(await screen.findByLabelText(/^Comida:/));
     fireEvent.click(screen.getByLabelText(/^CENA INVENTADA, 8 nov/));
-    fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
+    fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await screen.findByTestId("hoja-hecho");
     expect(cargar).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText("Volver a Inicio"));

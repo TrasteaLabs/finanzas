@@ -180,9 +180,6 @@ export const ENTRY_TEXTS = {
     category: "Categoría",
     link: "Atar con otro movimiento",
     analysis: "Análisis",
-    // Los títulos de antes del 020: se van cuando la web y el móvil usen la zona de atar.
-    refunds: "Devoluciones",
-    transfer: "Traspaso entre mis cuentas",
     bill: "Recibo",
     raw: "Texto original",
   },
@@ -231,6 +228,9 @@ export const ENTRY_TEXTS = {
   pendingConfirmed: "Confirmado: es un traspaso entre tus cuentas.",
   pendingRejected: "Rechazado: cuenta como gasto o ingreso.",
   excludedMark: "Fuera del análisis",
+  /** Bajo la lista de los de un mes que están fuera (móvil, detalle del mes). */
+  excludedList:
+    "No cuentan en las cifras del mes; en el saldo de su cuenta, sí. Toca uno para volver a contarlo.",
   exclude: "Dejar fuera del análisis",
   excludeNote:
     "No contará como ingreso ni gasto del mes, ni pedirá categoría. El saldo de la cuenta no cambia.",

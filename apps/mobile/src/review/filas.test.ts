@@ -76,6 +76,27 @@ describe("filasDeRevision", () => {
     expect(grupos).toEqual(["MERCADONA", "LIDL"]);
   });
 
+  it("020: con traspasos exactos, «Confirmar las N exactas» va bajo su cabecera", () => {
+    const exacta = {
+      ...transfer("t2"),
+      status: "PROPOSED",
+      outgoing: { ...entry("o2", "SALE", -100), accountId: "bbva" },
+      incoming: { ...entry("i2", "ENTRA", 100), accountId: "ahorro" },
+    };
+    const filas = filasDeRevision(como({ ...emptyReview, transfers: [exacta, exacta] }));
+    expect(filas.map((f) => f.tipo)).toEqual([
+      "seccion",
+      "exactas",
+      "transferencia",
+      "transferencia",
+    ]);
+    expect(filas[1]?.tipo === "exactas" && filas[1].n).toBe(2);
+    // La misma cuenta a los dos lados no es exacta.
+    expect(
+      filasDeRevision(como({ ...emptyReview, transfers: [transfer("t3")] })).map((f) => f.tipo),
+    ).not.toContain("exactas");
+  });
+
   it("las secciones vacías no salen", () => {
     expect(filasDeRevision(como(review)).map((f) => f.tipo)).toEqual(["seccion", "grupo"]);
   });

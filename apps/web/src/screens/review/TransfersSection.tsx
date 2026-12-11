@@ -1,4 +1,4 @@
-import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { exactTransferCount, REVIEW_TEXTS, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   ConfirmExactTransfersResponse,
   type TransferProposal,
@@ -21,10 +21,7 @@ export function TransfersSection({
   post: Post;
 }) {
   const sinServidor = useSinServidor();
-  // Como `isExactTransfer` del servidor: como mucho un día hábil, entre dos cuentas distintas.
-  const exact = proposed.filter(
-    (t) => t.businessDaysApart <= 1 && t.outgoing.accountId !== t.incoming.accountId,
-  ).length;
+  const exact = exactTransferCount(proposed);
   return (
     <Cristal>
       <h3>Transferencias propuestas</h3>
@@ -38,18 +35,13 @@ export function TransfersSection({
               post(
                 "/api/review/transfers/confirm-exact",
                 ConfirmExactTransfersResponse,
-                exact === 1
-                  ? "Confirmada la transferencia que casaba exacta."
-                  : `Confirmadas las ${exact} transferencias que casaban exactas.`,
+                REVIEW_TEXTS.confirmedExact(exact),
               )
             }
           >
-            {exact === 1 ? "Confirmar la exacta" : `Confirmar las ${exact} exactas`}
+            {REVIEW_TEXTS.confirmExact(exact)}
           </Pildora>
-          <span className="muted small">
-            Mismo importe entre tus cuentas y como mucho un día hábil de diferencia. Las demás, una
-            a una.
-          </span>
+          <span className="muted small">{REVIEW_TEXTS.exactNote}</span>
         </div>
       )}
       <ul className="groups">

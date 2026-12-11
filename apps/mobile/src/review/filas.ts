@@ -1,3 +1,4 @@
+import { exactTransferCount } from "@finanzas/panel";
 import type {
   EntrySummary,
   ReviewMatch,
@@ -12,6 +13,8 @@ export type FilaRevision =
   | { tipo: "seccion"; clave: string; titulo: string }
   | { tipo: "match"; clave: string; match: ReviewMatch }
   | { tipo: "transferencia"; clave: string; transfer: TransferProposal }
+  /** «Confirmar las N exactas» (020): va bajo la cabecera de las transferencias si hay alguna. */
+  | { tipo: "exactas"; clave: string; n: number }
   | { tipo: "grupo"; clave: string; grupo: UncategorizedGroup }
   | { tipo: "pendiente"; clave: string; entry: EntrySummary }
   | { tipo: "notificacion"; clave: string; notification: ReviewNotification };
@@ -46,6 +49,8 @@ export function filasDeRevision(review: ReviewResponse): FilaRevision[] {
       clave: unica("seccion-transferencias"),
       titulo: `Transferencias entre tus cuentas (${review.transfers.length})`,
     });
+    const n = exactTransferCount(review.transfers);
+    if (n > 0) filas.push({ tipo: "exactas", clave: unica("transferencias-exactas"), n });
     for (const transfer of review.transfers)
       filas.push({ tipo: "transferencia", clave: unica(`transfer-${transfer.id}`), transfer });
   }

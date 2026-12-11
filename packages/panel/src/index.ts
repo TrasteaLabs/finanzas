@@ -174,6 +174,7 @@ export {
   setAmountsHidden,
   spoken,
 } from "./privacy";
+export { type ExactTransferInput, exactTransferCount, REVIEW_TEXTS } from "./revision";
 export { SERIES, type SeriesPalette, seriesColor } from "./series";
 export {
   axisTicks,

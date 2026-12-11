@@ -8,6 +8,7 @@ import { type Db, migrate, openDb } from "../db/db";
 import { MIGRATIONS } from "../db/migrations";
 import { computeBalances, loadAccounts, saveAccount, saveAccountOrder } from "../import/ledger";
 import { addBank, addMovement, BANK } from "../loans/test-support";
+import { monthDetail } from "../panel/month-detail";
 import { dailySpending, dashboard } from "./dashboard";
 import {
   getEntryDetail,
@@ -260,6 +261,25 @@ describe("fuera del análisis", () => {
     exclude("recarga");
     addMovement(db, { id: "b2", date: "2026-12-04", cents: 500, description: "BIZUM" });
     expect(() => link("b2", "recarga")).toThrow(/fuera del análisis/);
+  });
+
+  it("el detalle del mes no lo cuenta, pero lo trae aparte para verlo y volver a meterlo", () => {
+    correct("recarga", "compras");
+    const before = monthDetail(db, "2026-12-10", "2026-12");
+    expect(before.excluded).toEqual([]);
+    exclude("recarga");
+    const after = monthDetail(db, "2026-12-10", "2026-12");
+    expect(after.totalCents).toBe(before.totalCents - 25_000);
+    expect(after.categories.flatMap((c) => c.entries).map((e) => e.id)).not.toContain("recarga");
+    expect(after.excluded).toEqual([
+      {
+        id: "recarga",
+        date: "2026-12-03",
+        description: "RECARGA",
+        accountId: BANK,
+        amountCents: -25_000,
+      },
+    ]);
   });
 
   it("dos veces seguidas, o volver a meter uno que ya cuenta: avisa", () => {

@@ -2,7 +2,14 @@
  * El detalle del mes (encargo 014, `#/mes`): «¿en qué se me ha ido?». Textos y partes de barra de
  * `GET /api/reports/month`, iguales en la web y, después, en el móvil. Puro.
  */
-import { formatCents, formatEuros, monthName, monthTitle, shortDate } from "./format";
+import {
+  formatCents,
+  formatEuros,
+  formatSignedCents,
+  monthName,
+  monthTitle,
+  shortDate,
+} from "./format";
 
 /** Lo que llega de `MonthDetailResponse` (sin depender de Zod). */
 export interface MonthDetailData {
@@ -29,6 +36,16 @@ export interface MonthDetailData {
       refundedCents: number;
     }[];
   }[];
+  /** Fuera del análisis (020): no cuentan en nada de lo de arriba. */
+  excluded?:
+    | readonly {
+        id: string;
+        date: string;
+        description: string;
+        accountId: string;
+        amountCents: number;
+      }[]
+    | undefined;
 }
 
 export interface MonthEntryRow {
@@ -68,6 +85,8 @@ export interface MonthDetailView {
   next: string | null;
   rows: MonthCategoryRow[];
   empty: string | null;
+  /** Los del periodo fuera del análisis (020), con su importe firmado; vacío si no hay. */
+  excluded: MonthEntryRow[];
 }
 
 /** Menos de un 10 % de diferencia (o menos de 5 €) es «como siempre». */
@@ -125,5 +144,13 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
       })),
     })),
     empty: d.categories.length === 0 ? "No hay gastos en este mes." : null,
+    excluded: (d.excluded ?? []).map((e) => ({
+      id: e.id,
+      date: e.date,
+      description: e.description,
+      accountId: e.accountId,
+      value: formatSignedCents(e.amountCents),
+      refund: null,
+    })),
   };
 }

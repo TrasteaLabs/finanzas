@@ -9,8 +9,14 @@
  */
 import { normalizeMerchant } from "@finanzas/categorizer";
 import type { Period } from "@finanzas/schema";
-import type { MonthCategory, MonthDetailResponse, MonthEntry } from "@finanzas/schema/api";
+import type {
+  MonthCategory,
+  MonthDetailResponse,
+  MonthEntry,
+  MonthExcludedEntry,
+} from "@finanzas/schema/api";
 import { dashboardRange, ledgerRows, nextDay } from "../books/dashboard";
+import { EFFECTIVE_DATE_SQL } from "../books/entries";
 import { periodWithPrevious } from "../books/period";
 import { allReimbursements } from "../books/reimbursements";
 import type { Db } from "../db/db";
@@ -117,5 +123,21 @@ export function monthDetail(db: Db, today: string, month?: string): MonthDetailR
     normalCents: normalOf(db, previous),
     incomeCents: dash.totals.incomeCents,
     categories: result,
+    excluded: excludedOf(db, period.from, nextDay(period.to)),
   };
+}
+
+/** Los asentados del rango `[from, until)` fuera del análisis (020): se ven aparte, sin contar. */
+function excludedOf(db: Db, from: string, until: string): MonthExcludedEntry[] {
+  return db
+    .prepare(
+      `SELECT e.id AS id, ${EFFECTIVE_DATE_SQL} AS date, e.description AS description,
+              s0.account_id AS accountId, s0.amount_cents AS amountCents
+       FROM journal_entries e
+       JOIN splits s0 ON s0.entry_id = e.id AND s0.position = 0
+       WHERE e.status IN ('POSTED', 'RECONCILED') AND e.excluded_at IS NOT NULL
+         AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} < ?
+       ORDER BY date DESC, e.id DESC`,
+    )
+    .all(from, until) as unknown as MonthExcludedEntry[];
 }

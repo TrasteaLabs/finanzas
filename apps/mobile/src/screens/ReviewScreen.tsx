@@ -1,20 +1,27 @@
-import { formatCents, maskText } from "@finanzas/panel";
+import {
+  ENTRY_TEXTS,
+  formatCents,
+  maskText,
+  REVIEW_TEXTS,
+  SHARE_LABEL,
+  shortDate,
+} from "@finanzas/panel";
 import type {
   EntrySummary,
+  ReimbursementCandidatesResponse,
   ReviewMatch,
   ReviewNotification,
   TransferProposal,
   UncategorizedGroup,
 } from "@finanzas/schema/api";
 import * as Haptics from "expo-haptics";
-import { type ComponentRef, type RefObject, useRef, useState } from "react";
-import { FlatList, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { FlatList, Platform, ScrollView, StyleSheet, type TextInput, View } from "react-native";
 import {
   BARRA_ALTO,
   Banda,
   BarraSuperior,
   Cristal,
-  campo,
   Esqueleto,
   EstadoCentro,
   FilaDato,
@@ -27,9 +34,10 @@ import {
   useTema,
   useTituloFuera,
 } from "../cristal";
-import { monthOptions, type ReviewController, searchCategories } from "../review/controller";
+import { monthOptions, type ReviewController } from "../review/controller";
 import { type FilaRevision, filasDeRevision } from "../review/filas";
 import { useReview } from "../review/useReview";
+import { SelectorCategoria } from "./SelectorCategoria";
 
 const MONTHS = [
   "enero",
@@ -88,10 +96,15 @@ function EntryLine({ entry }: { entry: EntrySummary }) {
   );
 }
 
-/** Hoja para elegir categoría: buscador y lista (sin acentos ni mayúsculas). */
+/** El signo de un grupo de la cola: de gasto si alguno sale (como `signOf` de la web). */
+const signoDe = (group: UncategorizedGroup) =>
+  group.entries.some((e) => e.amountCents < 0) ? -1 : 1;
+
+/** Hoja para elegir categoría: el selector de siempre (020), con las que valen para el grupo. */
 function CategorySheet(props: {
   title: string;
-  categories: Parameters<typeof searchCategories>[0];
+  group: UncategorizedGroup;
+  categories: Parameters<typeof SelectorCategoria>[0]["categorias"];
   onPick: (categoryId: string) => void;
   onClose: () => void;
 }) {
@@ -104,47 +117,117 @@ function CategorySheet(props: {
       desplazable={false}
       onAbierta={() => search.current?.focus()}
     >
-      <CategoryPicker {...props} search={search} />
+      <SelectorCategoria
+        categorias={props.categories}
+        amountCents={signoDe(props.group)}
+        elegida={null}
+        onPick={props.onPick}
+        buscador={search}
+      />
+      <Btn label="Cancelar" lee onPress={props.onClose} disabled={false} />
     </Hoja>
   );
 }
 
-function CategoryPicker(props: {
-  categories: Parameters<typeof searchCategories>[0];
-  onPick: (categoryId: string) => void;
+/**
+ * «Es la devolución de un gasto» desde la cola (020, como la web): se elige el ingreso si el grupo
+ * tiene varios y se ata a su gasto. Hecho, toma la categoría del gasto y sale de la cola.
+ */
+function DevolucionSheet(props: {
+  group: UncategorizedGroup;
+  controller: ReviewController;
   onClose: () => void;
-  search: RefObject<ComponentRef<typeof TextInput> | null>;
 }) {
-  const t = useTema();
-  const tx = texto(t);
-  const [query, setQuery] = useState("");
-  const found = searchCategories(props.categories, query);
   return (
-    <>
-      <TextInput
-        {...campo(t)}
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Buscar categoría"
-        autoCorrect={false}
-        autoComplete="off"
-        ref={props.search}
-      />
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.lista} nestedScrollEnabled>
-        {found.length === 0 && <Text style={tx.sub}>Ninguna categoría coincide.</Text>}
-        {found.map((category) => (
-          <Tocable
-            key={category.id}
-            style={styles.categoryRow}
-            onPress={() => props.onPick(category.id)}
-          >
-            <View style={[styles.dot, { backgroundColor: category.color }]} />
-            <Text style={tx.cuerpo}>{category.name}</Text>
-          </Tocable>
+    <Hoja titulo={ENTRY_TEXTS.findRefund} onClose={props.onClose}>
+      <Devolucion {...props} />
+    </Hoja>
+  );
+}
+
+/** Dentro de la hoja: `useTema()` aquí da las tintas de la hoja. */
+function Devolucion({
+  group,
+  controller,
+  onClose,
+}: {
+  group: UncategorizedGroup;
+  controller: ReviewController;
+  onClose: () => void;
+}) {
+  const tx = texto(useTema());
+  const ingresos = group.entries.filter((e) => e.amountCents > 0);
+  const [elegido, setElegido] = useState<EntrySummary | null>(
+    ingresos.length === 1 ? (ingresos[0] ?? null) : null,
+  );
+  const [candidatos, setCandidatos] = useState<ReimbursementCandidatesResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!elegido) return;
+    let viva = true;
+    setCandidatos(null);
+    setError(null);
+    void controller.refundCandidates(elegido.id).then((r) => {
+      if (!viva) return;
+      if (r.ok) setCandidatos(r.data);
+      else setError(r.error.message);
+    });
+    return () => {
+      viva = false;
+    };
+  }, [controller, elegido]);
+  if (!elegido) {
+    return (
+      <View style={styles.hoja}>
+        <Text style={tx.sub}>¿Cuál de estos ingresos?</Text>
+        {ingresos.map((e) => (
+          <FilaDato
+            key={e.id}
+            nombre={maskText(e.description)}
+            sub={dateLabel(e.effectiveDate)}
+            movimiento={e.amountCents}
+            lineas={2}
+            onPress={() => setElegido(e)}
+          />
         ))}
-      </ScrollView>
-      <Btn label="Cancelar" lee onPress={props.onClose} disabled={false} />
-    </>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.hoja}>
+      <EntryLine entry={elegido} />
+      <Text style={tx.pie}>{ENTRY_TEXTS.findRefundNote}</Text>
+      {error && (
+        <Text style={tx.sub} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      {!candidatos && !error && <Esqueleto alto={48} />}
+      {candidatos?.candidates.length === 0 && (
+        <Text style={tx.sub}>{ENTRY_TEXTS.noCandidates}</Text>
+      )}
+      {candidatos?.candidates.map((c) => (
+        <View key={c.entry.id} style={styles.candidato}>
+          <View style={styles.flex}>
+            <Text style={tx.cuerpo}>{maskText(c.entry.description)}</Text>
+            <Text style={tx.pie}>
+              {`${shortDate(c.entry.effectiveDate)} · ${formatCents(c.entry.amountCents)}${c.share ? ` · es ${SHARE_LABEL[c.share]}` : ""}`}
+            </Text>
+          </View>
+          <Pildora
+            mini
+            escribe
+            label={ENTRY_TEXTS.link}
+            accessibilityLabel={`Atar a ${maskText(c.entry.description)}, ${formatCents(c.entry.amountCents)}`}
+            onPress={() => {
+              onClose();
+              void controller.linkRefund(elegido.id, c.entry.id, maskText(c.entry.description));
+            }}
+          />
+        </View>
+      ))}
+      <Btn label="Cancelar" lee onPress={onClose} disabled={false} />
+    </View>
   );
 }
 
@@ -186,6 +269,7 @@ function MonthBar(props: {
 export function ReviewScreen() {
   const { controller, state } = useReview();
   const [picking, setPicking] = useState<UncategorizedGroup | null>(null);
+  const [devolviendo, setDevolviendo] = useState<UncategorizedGroup | null>(null);
   const t = useTema();
   const tx = texto(t);
   const { fuera, alDesplazar } = useTituloFuera();
@@ -283,7 +367,13 @@ export function ReviewScreen() {
               index === 0 || item.tipo === "seccion" ? styles.entreSecciones : styles.entreFilas
             }
           >
-            <Fila fila={item} busy={state.busy} controller={controller} onElegir={setPicking} />
+            <Fila
+              fila={item}
+              busy={state.busy}
+              controller={controller}
+              onElegir={setPicking}
+              onDevolucion={setDevolviendo}
+            />
           </View>
         )}
         ListHeaderComponent={cabecera}
@@ -313,6 +403,7 @@ export function ReviewScreen() {
       {picking && (
         <CategorySheet
           title={picking.merchant || picking.entries[0]?.description || "este grupo"}
+          group={picking}
           categories={state.categories}
           onClose={() => setPicking(null)}
           onPick={(categoryId) => {
@@ -326,6 +417,13 @@ export function ReviewScreen() {
           }}
         />
       )}
+      {devolviendo && (
+        <DevolucionSheet
+          group={devolviendo}
+          controller={controller}
+          onClose={() => setDevolviendo(null)}
+        />
+      )}
     </View>
   );
 }
@@ -336,6 +434,7 @@ function Fila(props: {
   busy: boolean;
   controller: ReviewController;
   onElegir: (group: UncategorizedGroup) => void;
+  onDevolucion: (group: UncategorizedGroup) => void;
 }) {
   const { fila, busy, controller } = props;
   const tx = texto(useTema());
@@ -350,6 +449,20 @@ function Fila(props: {
       return <MatchCard match={fila.match} busy={busy} controller={controller} />;
     case "transferencia":
       return <TransferCard transfer={fila.transfer} busy={busy} controller={controller} />;
+    case "exactas":
+      return (
+        <Cristal>
+          <View style={styles.actions}>
+            <Btn
+              label={REVIEW_TEXTS.confirmExact(fila.n)}
+              primary
+              disabled={busy}
+              onPress={() => void controller.confirmExactTransfers()}
+            />
+          </View>
+          <Text style={tx.pie}>{REVIEW_TEXTS.exactNote}</Text>
+        </Cristal>
+      );
     case "notificacion":
       return (
         <NotificationCard notification={fila.notification} busy={busy} controller={controller} />
@@ -381,6 +494,14 @@ function Fila(props: {
               disabled={busy}
               onPress={() => void controller.leaveUncategorized(group)}
             />
+            {group.entries.some((e) => e.amountCents > 0) && (
+              <Btn
+                label={ENTRY_TEXTS.findRefund}
+                lee
+                disabled={busy}
+                onPress={() => props.onDevolucion(group)}
+              />
+            )}
           </View>
         </Cristal>
       );
@@ -539,14 +660,6 @@ const styles = StyleSheet.create({
   // El ScrollView recorta el hitSlop de las píldoras mini (36 → 48): 6 dp de aire por arriba y abajo.
   monthBar: { flexGrow: 0, marginHorizontal: -HUECO.pantalla, marginVertical: -6 },
   monthBarContent: { paddingHorizontal: HUECO.pantalla, paddingVertical: 6, gap: 12 },
-  lista: { flexShrink: 1 },
-  categoryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 48,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-  },
-  dot: { width: 14, height: 14, borderRadius: 7 },
+  hoja: { gap: 12, paddingBottom: 16 },
+  candidato: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
 });

@@ -1,3 +1,4 @@
+import { ENTRY_TEXTS, REVIEW_TEXTS } from "@finanzas/panel";
 import type { Category } from "@finanzas/schema";
 import type { ReviewMonth, ReviewResponse, UncategorizedGroup } from "@finanzas/schema/api";
 import type { Failure, Result, ReviewApi } from "./client";
@@ -52,16 +53,6 @@ const PHASE_OF: Partial<Record<Failure["kind"], ReviewPhase>> = {
   UNAUTHORIZED: "UNAUTHORIZED",
   NOT_CONFIGURED: "NOT_CONFIGURED",
 };
-
-/** Minúsculas y sin acentos, para buscar categorías. */
-export function fold(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
-export function searchCategories(categories: Category[], query: string): Category[] {
-  const q = fold(query.trim());
-  return categories.filter((c) => !c.archived && (!q || fold(c.name).includes(q)));
-}
 
 /**
  * Estado de la cola de revisión y sus acciones. No sabe de React Native: la pantalla se suscribe y
@@ -217,6 +208,26 @@ export function createReviewController(api: ReviewApi) {
       act(
         async () => [await api.rejectTransfer(id)],
         () => "No es una transferencia.",
+      ),
+    /** Confirma de una vez los traspasos exactos (020, como la web); dice cuántos confirmó el servidor. */
+    async confirmExactTransfers() {
+      let confirmed = 0;
+      await act(
+        async () => {
+          const result = await api.confirmExactTransfers();
+          if (result.ok) confirmed = result.data.confirmed;
+          return [result];
+        },
+        () => REVIEW_TEXTS.confirmedExact(confirmed),
+      );
+    },
+    /** Los gastos de los que puede ser la devolución un ingreso de la cola: solo lee. */
+    refundCandidates: (entryId: string) => api.getRefundCandidates(entryId),
+    /** Ata un ingreso de la cola a su gasto (020): toma su categoría y sale de la cola. */
+    linkRefund: (incomeEntryId: string, expenseEntryId: string, expense: string) =>
+      act(
+        async () => [await api.linkRefund(incomeEntryId, expenseEntryId)],
+        () => ENTRY_TEXTS.linked(expense),
       ),
     confirmMatch: (id: string) =>
       act(

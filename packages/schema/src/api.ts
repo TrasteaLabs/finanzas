@@ -347,6 +347,7 @@ export const CorrectEntryRequest = z.strictObject({
    */
   allOfMerchant: z.boolean().default(false),
 });
+export type CorrectEntryRequest = z.infer<typeof CorrectEntryRequest>;
 /** Encargo 020: sacar un movimiento del análisis (`true`) o volver a meterlo (`false`). */
 export const ExcludeEntryRequest = z.strictObject({ excludedFromAnalysis: z.boolean() });
 /** `PATCH /api/entries/:id`: o la categoría, o fuera del análisis. */
@@ -1131,6 +1132,16 @@ export const MonthEntry = z.object({
 });
 export type MonthEntry = z.infer<typeof MonthEntry>;
 
+/** Un movimiento del mes fuera del análisis (encargo 020): no cuenta, pero se ve y se puede volver a contar. */
+export const MonthExcludedEntry = z.object({
+  id: Id,
+  date: z.iso.date(),
+  description: z.string(),
+  accountId: Id,
+  amountCents: Cents,
+});
+export type MonthExcludedEntry = z.infer<typeof MonthExcludedEntry>;
+
 /** Una categoría de primer nivel del mes con sus detalles, sus comercios y sus gastos. */
 export const MonthCategory = z.object({
   categoryId: Id.nullable(),
@@ -1160,6 +1171,8 @@ export const MonthDetailResponse = z.object({
   incomeCents: Cents,
   /** Solo gasto, de mayor a menor; «Sin clasificar» al final. */
   categories: z.array(MonthCategory),
+  /** Los del periodo fuera del análisis (020), del más reciente al más antiguo. Opcional: un servidor de antes no lo manda. */
+  excluded: z.array(MonthExcludedEntry).optional(),
 });
 export type MonthDetailResponse = z.infer<typeof MonthDetailResponse>;
 
