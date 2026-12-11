@@ -45,6 +45,7 @@ export {
   PERIOD_TEXTS,
 } from "./billtable";
 export * from "./billtabs";
+export * from "./caja";
 export {
   type MarcaLinea,
   MIN_PUNTOS_REFERENCIA,
