@@ -169,7 +169,7 @@ export function confirmTransfer(db: Db, id: string, now: string): TransferPropos
       throw conflict(`El movimiento ${entryId} tiene más de una contrapartida.`);
     }
     if (hasReimbursement(db, entryId)) {
-      throw conflict(`El movimiento ${entryId} tiene una devolución enganchada: quítala antes.`);
+      throw conflict(`El movimiento ${entryId} está atado como devolución: desátalo antes.`);
     }
     updateEntry(
       db,

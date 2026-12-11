@@ -60,7 +60,7 @@ function usable(db: Db, id: string, role: "ingreso" | "gasto") {
     throw conflict(`El ${role} aún no está asentado: revísalo primero.`);
   }
   if (row.type === "TRANSFER") {
-    throw conflict("Es una transferencia entre cuentas propias: no se engancha como devolución.");
+    throw conflict("Es una transferencia entre cuentas propias: no se ata como devolución.");
   }
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [id]).length > 0) {
     throw conflict("Está en una transferencia propuesta: confírmala o recházala primero.");
@@ -79,11 +79,11 @@ export function createReimbursement(
   const income = usable(db, request.incomeEntryId, "ingreso");
   const expense = usable(db, request.expenseEntryId, "gasto");
   if (income.amount_cents <= 0) throw invalid("La devolución tiene que ser un ingreso.");
-  if (expense.amount_cents >= 0) throw invalid("Solo se engancha a un gasto.");
+  if (expense.amount_cents >= 0) throw invalid("Solo se ata a un gasto.");
   const exists = db
     .prepare("SELECT 1 FROM reimbursements WHERE income_entry_id = ? AND expense_entry_id = ?")
     .get(income.id, expense.id);
-  if (exists) throw conflict("Ese ingreso ya está enganchado a ese gasto.");
+  if (exists) throw conflict("Ese ingreso ya está atado a ese gasto.");
 
   const incomeCents = income.amount_cents;
   const expenseCents = -expense.amount_cents;
@@ -123,7 +123,7 @@ export function deleteReimbursement(db: Db, id: string): void {
   const link = db
     .prepare("SELECT income_entry_id AS income FROM reimbursements WHERE id = ?")
     .get(id) as { income: string } | undefined;
-  if (!link) throw notFound("Ese enganche no existe.");
+  if (!link) throw notFound("Esa devolución atada no existe.");
   db.prepare("DELETE FROM reimbursements WHERE id = ?").run(id);
   if (linkedSum(db, "income_entry_id", link.income) > 0) return;
   // Vuelve a Revisión solo si fue un enganche quien lo sacó (lleva su marca): uno que ya se había

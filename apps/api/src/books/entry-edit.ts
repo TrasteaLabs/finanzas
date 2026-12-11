@@ -197,7 +197,7 @@ function markable(db: Db, entryId: string) {
     throw conflict("Está en un traspaso propuesto: confírmalo o recházalo antes.");
   }
   if (hasReimbursement(db, entryId))
-    throw conflict("Tiene una devolución enganchada: quítala antes de marcarlo como traspaso.");
+    throw conflict("Está atado como devolución: desátalo antes de marcarlo como traspaso.");
   if (row.excluded_at !== null) throw conflict(EXCLUDED_CONFLICT);
   const entry = loadEntry(db, entryId);
   const [own, counterpart, ...rest] = entry?.splits ?? [];

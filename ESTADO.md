@@ -3,7 +3,7 @@
 Actualizado: 2026-12-11 (020 en construcción).
 
 ## Encargo en curso
-020-movimientos-coherentes · fase: construcción (bloque 5 de 6) · [plan](docs/encargos/020-movimientos-coherentes/plan.md).
+020-movimientos-coherentes · fase: construcción (bloque 6 de 6) · [plan](docs/encargos/020-movimientos-coherentes/plan.md).
 Después va el 021-bancos-vivienda-ajustes, con el [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md) ya escrito y sin aprobar: se lanza cuando quien usa la app haya probado el 020.
 Los encargos anteriores al 018 no son públicos.
 

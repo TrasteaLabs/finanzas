@@ -73,7 +73,7 @@ test("importar → revisar → ver", async ({ page }) => {
   await expect(groups).toHaveCount(before);
 
   // Corregir el primero: escribir y Enter.
-  const input = first.getByRole("textbox");
+  const input = first.getByRole("combobox");
   await input.fill("ocio");
   await input.press("Enter");
   await expect(page.locator(".ok")).toContainText("Regla creada");

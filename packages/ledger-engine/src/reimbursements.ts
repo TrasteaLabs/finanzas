@@ -70,7 +70,7 @@ export function reimbursementProblem(input: {
     return "Lo devuelto pasaría del gasto.";
   }
   if (input.linkedFromIncomeCents + input.cents > input.incomeCents) {
-    return "Se engancharía más de lo que entró.";
+    return "Se ataría más de lo que entró.";
   }
   return null;
 }
