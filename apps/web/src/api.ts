@@ -155,6 +155,8 @@ export function createApi(
     try {
       res = await fetch(path, { ...init, headers, ...(corte ? { signal: corte.signal } : {}) });
       data = await res.json().catch(() => null);
+      // El cuerpo cortado a medias (el PC se durmió respondiendo) es estar sin servidor, no un `null`.
+      if (corte?.signal.aborted) throw new Error("corte");
     } catch {
       if (key !== undefined) return guardada(key, schema);
       conexion.sinConexion(null);

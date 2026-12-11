@@ -105,6 +105,7 @@ export function createCaller(config: ClientConfig): Caller {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let response: Response;
+    let data: unknown;
     try {
       response = await config.fetch(`${baseUrl}${path}${query ? `?${query}` : ""}`, {
         method,
@@ -112,12 +113,14 @@ export function createCaller(config: ClientConfig): Caller {
         ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
         signal: controller.signal,
       });
+      // El tope cubre también el cuerpo: uno que se queda a medias es estar sin servidor.
+      data = await response.json().catch(() => null);
+      if (controller.signal.aborted) throw new Error("corte");
     } catch {
       return sinConexion();
     } finally {
       clearTimeout(timer);
     }
-    const data: unknown = await response.json().catch(() => null);
     if (cajaDe && !response.ok && sirveLoGuardado(falloDeEstado(response.status, data))) {
       return sinConexion(response.status);
     }
