@@ -258,16 +258,22 @@ export type EntrySourceEvent = z.infer<typeof EntrySourceEvent>;
 
 /** `GET /api/entries/:id`. */
 /** Un enganche de devolución visto desde uno de sus dos asientos: el otro asiento y los céntimos. */
+/** Lo justo de otro movimiento para nombrarlo en la hoja. */
+export const LinkedEntry = z.object({
+  id: Id,
+  description: z.string(),
+  effectiveDate: z.iso.date(),
+  amountCents: Cents,
+  /** Su cuenta propia (020; en las devoluciones antiguas puede no venir). */
+  accountId: Id.optional(),
+});
+export type LinkedEntry = z.infer<typeof LinkedEntry>;
+
 export const ReimbursementLink = z.object({
   id: Id,
   cents: z.int().positive(),
   /** El otro asiento: el gasto si se mira desde el ingreso, y al revés. */
-  other: z.object({
-    id: Id,
-    description: z.string(),
-    effectiveDate: z.iso.date(),
-    amountCents: Cents,
-  }),
+  other: LinkedEntry,
 });
 export type ReimbursementLink = z.infer<typeof ReimbursementLink>;
 
@@ -276,8 +282,23 @@ export const EntryDetail = EntrySummary.extend({
   sourceEvents: z.array(EntrySourceEvent),
   /** Devoluciones enganchadas (encargo 014). */
   reimbursements: z.array(ReimbursementLink),
+  /**
+   * Encargo 020: está en un traspaso propuesto aún sin decidir, con esta otra pata. La hoja deja
+   * confirmarlo o rechazarlo ahí mismo (`/api/review/transfers/:id/confirm|reject`).
+   */
+  pendingTransfer: z.object({ id: Id, other: LinkedEntry }).optional(),
+  /** Encargo 020: es un traspaso con su pareja en el libro (marcado a mano o confirmado). */
+  transferPair: z.object({ other: LinkedEntry }).optional(),
 });
 export type EntryDetail = z.infer<typeof EntryDetail>;
+
+/** `POST /api/entries/:id/transfer` (020): sin cuerpo, o con la otra pata del traspaso. */
+export const MarkTransferRequest = z.strictObject({ otherEntryId: Id.optional() });
+export type MarkTransferRequest = z.infer<typeof MarkTransferRequest>;
+
+/** `GET /api/entries/:id/transfer-candidates` (020): las otras patas posibles. */
+export const TransferCandidatesResponse = z.object({ candidates: z.array(EntrySummary) });
+export type TransferCandidatesResponse = z.infer<typeof TransferCandidatesResponse>;
 
 /**
  * `POST /api/reimbursements` (encargo 014): engancha un ingreso a un gasto como devolución de su

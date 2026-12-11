@@ -10,6 +10,7 @@
  * - Marcar o desmarcar un traspaso entre cuentas propias (`markTransfer`, `unmarkTransfer`).
  */
 import { categorize, normalizeMerchant, ruleFromCorrection } from "@finanzas/categorizer";
+import { businessDaysBetween } from "@finanzas/ledger-engine";
 import { categoryFits, type Rule, TRANSFER_BRIDGE_ACCOUNT_ID } from "@finanzas/schema";
 import type { EntrySummary, MerchantImpact, RuleImpact } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
@@ -17,6 +18,7 @@ import { UNCATEGORIZED_EXPENSE_ID, UNCATEGORIZED_REVENUE_ID } from "../import/ba
 import { loadEntry, updateEntry } from "../import/ledger";
 import { assignableCategory, isLoanCategory } from "./categories";
 import {
+  EFFECTIVE_DATE_SQL,
   type EntryRow,
   getEntryRow,
   getEntrySummary,
@@ -24,11 +26,12 @@ import {
   NOTIFICATION_ORIGIN_SQL,
   selectEntryRows,
   toCategorizeInput,
+  toSummary,
   withChanges,
 } from "./entries";
-import { conflict } from "./errors";
+import { conflict, invalid } from "./errors";
 import { applyRules, fitsExpense, getRule, listRules, saveRule } from "./rules";
-import { hasReimbursement } from "./transfers";
+import { CONFIRMED_PAIR_NOTE, hasReimbursement } from "./transfers";
 
 /** Los que pueden llevar categoría: ni traspasos, ni en una propuesta, ni borradores del móvil. */
 const CATEGORIZABLE_SQL = `e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}`;
@@ -178,15 +181,20 @@ export function setExcluded(db: Db, entryId: string, excluded: boolean, now: str
 /** La marca que deja `markTransfer`: solo lo marcado así se puede desmarcar desde la hoja. */
 export const MANUAL_TRANSFER_NOTE = "Traspaso entre cuentas propias, marcado a mano.";
 
-/** `POST /api/entries/:id/transfer`: es un traspaso entre cuentas propias (ni gasto ni ingreso). */
-export function markTransfer(db: Db, entryId: string, now: string): EntrySummary {
+/** Días a cada lado en los que se busca la otra pata de un traspaso marcado a mano. */
+const PAIR_WINDOW_DAYS = 7;
+/** Cuántas otras patas se ofrecen como mucho. */
+const MAX_PAIR_CANDIDATES = 8;
+
+/** Un asiento de una sola contrapartida que se puede marcar como traspaso, o el motivo si no. */
+function markable(db: Db, entryId: string) {
   const row = getEntryRow(db, entryId);
   if (row.type === "TRANSFER") throw conflict("Ya es un traspaso entre cuentas propias.");
   if (row.status !== "POSTED" && row.status !== "RECONCILED") {
     throw conflict("El movimiento aún no está asentado: revísalo primero.");
   }
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [entryId]).length > 0) {
-    throw conflict("Está en una transferencia propuesta: confírmala o recházala desde Revisión.");
+    throw conflict("Está en un traspaso propuesto: confírmalo o recházalo antes.");
   }
   if (hasReimbursement(db, entryId))
     throw conflict("Tiene una devolución enganchada: quítala antes de marcarlo como traspaso.");
@@ -196,38 +204,134 @@ export function markTransfer(db: Db, entryId: string, now: string): EntrySummary
   if (!entry || !own || !counterpart || rest.length > 0) {
     throw conflict("El movimiento tiene más de una contrapartida: no se puede marcar así.");
   }
+  return { row, entry, own, counterpart };
+}
+
+/** La pata pasa a traspaso contra la cuenta puente, sin categoría y con `note`. */
+function toTransfer(db: Db, leg: ReturnType<typeof markable>, now: string, note: string) {
   updateEntry(
     db,
-    withChanges(entry, {
+    withChanges(leg.entry, {
       type: "TRANSFER",
       categoryId: undefined,
       categorySource: undefined,
       ruleId: undefined,
       reviewedAt: now,
-      explanation: MANUAL_TRANSFER_NOTE,
-      splits: [own, { ...counterpart, accountId: TRANSFER_BRIDGE_ACCOUNT_ID }],
+      explanation: note,
+      splits: [leg.own, { ...leg.counterpart, accountId: TRANSFER_BRIDGE_ACCOUNT_ID }],
     }),
   );
-  return getEntrySummary(db, entryId);
 }
 
 /**
- * `DELETE /api/entries/:id/transfer`: deja de ser un traspaso. Vuelve a ser un gasto o un ingreso
- * sin categoría y pasa por las reglas como cualquier otro.
+ * Otras patas posibles de un traspaso (encargo 020): de otra cuenta propia, con el mismo importe y
+ * el signo contrario, a menos de una semana y libres (ni traspaso, ni en otro par, ni atadas, ni
+ * fuera del análisis). Las más cercanas en fecha primero.
  */
-export function unmarkTransfer(db: Db, entryId: string, now: string): EntrySummary {
+const PAIR_FREE_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.type <> 'TRANSFER'
+  AND e.excluded_at IS NULL AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}
+  AND NOT EXISTS (SELECT 1 FROM reimbursements r WHERE e.id IN (r.income_entry_id, r.expense_entry_id))
+  AND NOT EXISTS (SELECT 1 FROM transfer_candidates t
+    WHERE t.status = 'CONFIRMED' AND e.id IN (t.outgoing_entry_id, t.incoming_entry_id))`;
+
+/** `GET /api/entries/:id/transfer-candidates`: las otras patas posibles de este traspaso. */
+export function transferCandidates(db: Db, entryId: string): EntrySummary[] {
   const row = getEntryRow(db, entryId);
-  if (row.type !== "TRANSFER") throw conflict("No es un traspaso.");
+  if (row.type === "TRANSFER" || row.amount_cents === 0) return [];
+  const rows = selectEntryRows(
+    db,
+    `${PAIR_FREE_SQL} AND s0.amount_cents = ? AND s0.account_id <> ? AND e.id <> ?
+       AND abs(julianday(${EFFECTIVE_DATE_SQL}) - julianday(?)) <= ${PAIR_WINDOW_DAYS}`,
+    [-row.amount_cents, row.account_id, row.id, row.effective_date],
+    `ORDER BY abs(julianday(effective_date) - julianday('${row.effective_date}')), e.id
+     LIMIT ${MAX_PAIR_CANDIDATES}`,
+  );
+  return rows.map(toSummary);
+}
+
+/**
+ * `POST /api/entries/:id/transfer`: es un traspaso entre cuentas propias (ni gasto ni ingreso).
+ * Con `otherEntryId` (encargo 020) marca también la otra pata y las deja como un par confirmado,
+ * igual que un traspaso propuesto que se confirma; sin ella, solo esta (la otra cuenta no está en
+ * el libro).
+ */
+export function markTransfer(
+  db: Db,
+  entryId: string,
+  now: string,
+  otherEntryId?: string,
+): EntrySummary {
+  const leg = markable(db, entryId);
+  if (otherEntryId === undefined) {
+    toTransfer(db, leg, now, MANUAL_TRANSFER_NOTE);
+    return getEntrySummary(db, entryId);
+  }
+  if (otherEntryId === entryId) throw invalid("La otra pata tiene que ser otro movimiento.");
+  const other = markable(db, otherEntryId);
+  if (
+    other.row.amount_cents !== -leg.row.amount_cents ||
+    other.row.account_id === leg.row.account_id
+  ) {
+    throw invalid(
+      "La otra pata tiene que ser de otra cuenta tuya, por el mismo importe y al revés.",
+    );
+  }
+  const [out, inc] = leg.row.amount_cents < 0 ? [leg.row, other.row] : [other.row, leg.row];
+  // Un par rechazado antes con alguna de las dos ya no vale: ahora se dice que sí lo es.
+  db.prepare(
+    `DELETE FROM transfer_candidates WHERE status = 'REJECTED'
+       AND (outgoing_entry_id IN (?, ?) OR incoming_entry_id IN (?, ?))`,
+  ).run(out.id, inc.id, out.id, inc.id);
+  db.prepare(
+    `INSERT INTO transfer_candidates (id, outgoing_entry_id, incoming_entry_id, from_account_id,
+       to_account_id, amount_cents, business_days_apart, status, created_at, decided_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?)`,
+  ).run(
+    `tc_${out.id}`,
+    out.id,
+    inc.id,
+    out.account_id,
+    inc.account_id,
+    inc.amount_cents,
+    businessDaysBetween(out.effective_date, inc.effective_date),
+    now,
+    now,
+  );
+  toTransfer(db, leg, now, MANUAL_TRANSFER_NOTE);
+  toTransfer(db, other, now, MANUAL_TRANSFER_NOTE);
+  return getEntrySummary(db, entryId);
+}
+
+/** Las notas de los traspasos que se deshacen desde la hoja: a mano o un par confirmado a mano. */
+const UNDOABLE_NOTES: readonly string[] = [MANUAL_TRANSFER_NOTE, CONFIRMED_PAIR_NOTE];
+
+/** El par confirmado en el que está el asiento, si lo hay. */
+export function confirmedPairOf(
+  db: Db,
+  entryId: string,
+): { id: string; otherEntryId: string } | undefined {
+  const row = db
+    .prepare(
+      `SELECT id, CASE WHEN outgoing_entry_id = ? THEN incoming_entry_id ELSE outgoing_entry_id END AS other
+       FROM transfer_candidates
+       WHERE status = 'CONFIRMED' AND (outgoing_entry_id = ? OR incoming_entry_id = ?)`,
+    )
+    .get(entryId, entryId, entryId) as { id: string; other: string } | undefined;
+  return row ? { id: row.id, otherEntryId: row.other } : undefined;
+}
+
+/** Una pata que vuelve a ser gasto o ingreso sin categoría (sin pasar aún por las reglas). */
+function backFromTransfer(db: Db, entryId: string): void {
   const entry = loadEntry(db, entryId);
   const [own, counterpart, ...rest] = entry?.splits ?? [];
   if (!entry || !own || !counterpart || rest.length > 0) {
     throw conflict("El movimiento tiene más de una contrapartida: no se puede desmarcar así.");
   }
-  // Solo lo que se marcó a mano desde la hoja: los traspasos de las reglas (aportaciones al fondo,
-  // pagos de préstamos, pares deducidos o confirmados) tienen otra pata que seguiría contando, y
-  // desmarcarlos descuadraría saldos sin vuelta atrás.
+  // Solo lo que se marcó a mano desde la hoja o un par confirmado a mano: los traspasos de las
+  // reglas (aportaciones al fondo, pagos de préstamos, pares deducidos) tienen otra pata que
+  // seguiría contando, y desmarcarlos descuadraría saldos sin vuelta atrás.
   if (
-    entry.explanation !== MANUAL_TRANSFER_NOTE ||
+    !UNDOABLE_NOTES.includes(entry.explanation ?? "") ||
     counterpart.accountId !== TRANSFER_BRIDGE_ACCOUNT_ID
   ) {
     throw conflict(
@@ -235,11 +339,12 @@ export function unmarkTransfer(db: Db, entryId: string, now: string): EntrySumma
     );
   }
   const outflow = own.amountCents < 0;
+  // Sin revisar (020): si ninguna regla lo categoriza, vuelve a la cola como uno nuevo.
   updateEntry(
     db,
     withChanges(entry, {
       type: outflow ? "WITHDRAWAL" : "DEPOSIT",
-      reviewedAt: now,
+      reviewedAt: undefined,
       explanation: "Ya no es un traspaso: desmarcado a mano.",
       splits: [
         own,
@@ -250,6 +355,25 @@ export function unmarkTransfer(db: Db, entryId: string, now: string): EntrySumma
       ],
     }),
   );
-  applyRules(db, listRules(db), new Set([entryId]));
+}
+
+/**
+ * `DELETE /api/entries/:id/transfer`: deja de ser un traspaso. Vuelve a ser un gasto o un ingreso
+ * sin categoría y pasa por las reglas como cualquier otro. Si estaba en un par confirmado (marcado
+ * a mano con su pareja, o una propuesta confirmada), se deshacen las dos patas y el par queda
+ * rechazado para que no se vuelva a proponer.
+ */
+export function unmarkTransfer(db: Db, entryId: string, now: string): EntrySummary {
+  const row = getEntryRow(db, entryId);
+  if (row.type !== "TRANSFER") throw conflict("No es un traspaso.");
+  const pair = confirmedPairOf(db, entryId);
+  const legs = pair ? [entryId, pair.otherEntryId] : [entryId];
+  for (const id of legs) backFromTransfer(db, id);
+  if (pair) {
+    db.prepare(
+      "UPDATE transfer_candidates SET status = 'REJECTED', decided_at = ? WHERE id = ?",
+    ).run(now, pair.id);
+  }
+  applyRules(db, listRules(db), new Set(legs));
   return getEntrySummary(db, entryId);
 }

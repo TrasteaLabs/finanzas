@@ -291,7 +291,7 @@ function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => 
                   })
                 }
               >
-                Quitar
+                {ENTRY_TEXTS.unlink}
               </Pildora>
             </li>
           ))}
@@ -327,7 +327,7 @@ function Devoluciones({ d, onDone }: { d: EntryDetail; onDone: (msg: string) => 
                     })
                   }
                 >
-                  Enganchar
+                  {ENTRY_TEXTS.link}
                 </Pildora>
               </li>
             ))}
@@ -439,7 +439,7 @@ export function EntrySheet({
               <CambiarCategoria d={d} categories={categories} onDone={done} key={`c-${version}`} />
             </Bloque>
           )}
-          {offers.refunds && (
+          {(offers.refunds || offers.link) && (
             <Bloque titulo={ENTRY_TEXTS.sections.refunds}>
               <Devoluciones d={d} onDone={done} key={`d-${version}`} />
             </Bloque>

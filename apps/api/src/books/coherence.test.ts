@@ -9,12 +9,25 @@ import { MIGRATIONS } from "../db/migrations";
 import { computeBalances, loadAccounts, saveAccount, saveAccountOrder } from "../import/ledger";
 import { addBank, addMovement, BANK } from "../loans/test-support";
 import { dailySpending, dashboard } from "./dashboard";
-import { getEntrySummary, listEntries, selectEntryRows, UNCATEGORIZED_SQL } from "./entries";
-import { recategorizeRule, setExcluded } from "./entry-edit";
+import {
+  getEntryDetail,
+  getEntrySummary,
+  listEntries,
+  selectEntryRows,
+  UNCATEGORIZED_SQL,
+} from "./entries";
+import {
+  markTransfer,
+  recategorizeRule,
+  setExcluded,
+  transferCandidates,
+  unmarkTransfer,
+} from "./entry-edit";
 import { proposeCategory } from "./proposals";
 import { createReimbursement, deleteReimbursement } from "./reimbursements";
 import { acceptBatch, correctEntry } from "./review";
 import { applyRules, createRule } from "./rules";
+import { confirmTransfer } from "./transfers";
 
 let db: Db;
 let n = 0;
@@ -315,3 +328,91 @@ describe("orden de las cuentas", () => {
     expect(own()).toEqual([BANK, "b-ahorro", "a-comun"]);
   });
 });
+
+describe("atar como traspaso, con su pareja (bloque 2)", () => {
+  beforeEach(() => {
+    saveAccount(db, {
+      id: "ahorro",
+      name: "Ahorro",
+      type: "ASSET",
+      currency: "EUR",
+      openingBalanceCents: 0,
+      openingDate: "2025-01-01",
+      archived: false,
+    });
+    addMovement(db, {
+      id: "entra",
+      date: "2026-12-05",
+      cents: 25_000,
+      description: "TRASPASO RECIBIDO",
+      account: "ahorro",
+    });
+    addMovement(db, {
+      id: "lejos",
+      date: "2026-12-20",
+      cents: 25_000,
+      description: "OTRO",
+      account: "ahorro",
+    });
+  });
+
+  it("ofrece la otra pata (otra cuenta, mismo importe al revés, una semana) y marca las dos", () => {
+    expect(transferCandidates(db, "recarga").map((e) => e.id)).toEqual(["entra"]);
+    const before = dashboard(db, "2026-12").totals;
+    markTransfer(db, "recarga", NOW, "entra");
+    expect(getEntrySummary(db, "recarga").type).toBe("TRANSFER");
+    expect(getEntrySummary(db, "entra").type).toBe("TRANSFER");
+    expect(dashboard(db, "2026-12").totals).toEqual({
+      expenseCents: before.expenseCents - 25_000,
+      incomeCents: before.incomeCents - 25_000,
+    });
+    expect(getEntryDetail(db, "recarga").transferPair?.other.id).toBe("entra");
+    // Ya emparejada, no se ofrece a otro.
+    expect(transferCandidates(db, "lejos")).toEqual([]);
+  });
+
+  it("desmarcar una pata deshace las dos, vuelven a la cola y el par no se vuelve a proponer", () => {
+    markTransfer(db, "recarga", NOW, "entra");
+    unmarkTransfer(db, "entra", NOW);
+    expect(getEntrySummary(db, "recarga").type).toBe("WITHDRAWAL");
+    expect(getEntrySummary(db, "entra").type).toBe("DEPOSIT");
+    expect(queue()).toEqual(expect.arrayContaining(["recarga", "entra"]));
+    expect(
+      db
+        .prepare("SELECT status FROM transfer_candidates WHERE outgoing_entry_id = 'recarga'")
+        .get(),
+    ).toEqual({ status: "REJECTED" });
+    // Y se puede volver a marcar (el par rechazado no estorba).
+    expect(markTransfer(db, "recarga", NOW, "entra").type).toBe("TRANSFER");
+  });
+
+  it("la otra pata tiene que cuadrar", () => {
+    expect(() => markTransfer(db, "recarga", NOW, "devolucion")).toThrow(/mismo importe/);
+    expect(() => markTransfer(db, "recarga", NOW, "recarga")).toThrow(/otro movimiento/);
+  });
+
+  it("solo una pata sigue valiendo cuando la otra cuenta no está en el libro", () => {
+    expect(markTransfer(db, "recarga", NOW).type).toBe("TRANSFER");
+    expect(getEntryDetail(db, "recarga").transferPair).toBeUndefined();
+    expect(unmarkTransfer(db, "recarga", NOW).type).toBe("WITHDRAWAL");
+  });
+
+  it("en una propuesta pendiente: la hoja la trae para decidirla; confirmada, se deshace igual", () => {
+    db.prepare(
+      `INSERT INTO transfer_candidates (id, outgoing_entry_id, incoming_entry_id, from_account_id,
+         to_account_id, amount_cents, business_days_apart, status, created_at)
+       VALUES ('tc_recarga', 'recarga', 'entra', ?, 'ahorro', 25000, 2, 'PROPOSED', ?)`,
+    ).run(BANK, NOW);
+    expect(getEntryDetail(db, "entra").pendingTransfer).toMatchObject({
+      id: "tc_recarga",
+      other: { id: "recarga", accountId: BANK },
+    });
+    expect(() => exclude2("entra")).toThrow(/traspaso propuesto/);
+    confirmTransfer(db, "tc_recarga", NOW);
+    expect(getEntryDetail(db, "entra").pendingTransfer).toBeUndefined();
+    unmarkTransfer(db, "recarga", NOW);
+    expect(getEntrySummary(db, "entra").type).toBe("DEPOSIT");
+  });
+});
+
+const exclude2 = (entryId: string) => setExcluded(db, entryId, true, NOW);

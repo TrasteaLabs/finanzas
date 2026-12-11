@@ -283,7 +283,7 @@ function Contenido({
           />
         </Bloque>
       )}
-      {offers.refunds && (
+      {(offers.refunds || offers.link) && (
         <Bloque titulo={ENTRY_TEXTS.sections.refunds}>
           <Devoluciones key={`d-${version}`} api={api} d={d} hecho={hecho} />
         </Bloque>

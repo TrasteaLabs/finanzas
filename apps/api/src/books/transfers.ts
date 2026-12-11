@@ -29,6 +29,9 @@ interface CandidateRow {
   kind: "PAIR";
 }
 
+/** La nota de cada pata de un par propuesto que se confirma. */
+export const CONFIRMED_PAIR_NOTE = "Transferencia entre cuentas propias, confirmada a mano.";
+
 /** ¿Tiene una devolución enganchada (como ingreso o como gasto)? Entonces no es un traspaso. */
 export function hasReimbursement(db: Db, entryId: string): boolean {
   const table = db
@@ -176,7 +179,7 @@ export function confirmTransfer(db: Db, id: string, now: string): TransferPropos
         categorySource: undefined,
         ruleId: undefined,
         reviewedAt: now,
-        explanation: "Transferencia entre cuentas propias, confirmada a mano.",
+        explanation: CONFIRMED_PAIR_NOTE,
         splits: [own, { ...counterpart, accountId: TRANSFER_BRIDGE_ACCOUNT_ID }],
       }),
     );

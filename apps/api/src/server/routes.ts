@@ -98,6 +98,7 @@ import {
   IngestRequest,
   IngestResponse,
   IngestStatusResponse,
+  MarkTransferRequest,
   MerchantImpact,
   MergeCategoryRequest,
   MergeCategoryResponse,
@@ -133,6 +134,7 @@ import {
   SetupResponse,
   SpendingQuery,
   SpendingResponse,
+  TransferCandidatesResponse,
   TransferResponse,
   UpdateCategoryRequest,
   UpdateRuleRequest,
@@ -175,6 +177,7 @@ import {
   recategorizeRule,
   ruleImpact,
   setExcluded,
+  transferCandidates,
   unmarkTransfer,
 } from "../books/entry-edit";
 import { conflict, invalid, notFound } from "../books/errors";
@@ -375,12 +378,29 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   app.get("/api/entries/:id/merchant", (c) =>
     reply(c, MerchantImpact, merchantImpact(db, c.req.param("id"))),
   );
-  app.post("/api/entries/:id/transfer", (c) =>
-    reply(
+  // Sin cuerpo, solo esta pata; con `otherEntryId` (020), las dos como un par.
+  app.post("/api/entries/:id/transfer", async (c) => {
+    const text = await c.req.text();
+    let value: unknown = {};
+    if (text.trim() !== "") {
+      try {
+        value = JSON.parse(text);
+      } catch {
+        throw invalid("El cuerpo de la petición no es JSON válido.");
+      }
+    }
+    const { otherEntryId } = validate(MarkTransferRequest, value);
+    const id = c.req.param("id");
+    return reply(
       c,
       EntrySummary,
-      tx(() => markTransfer(db, c.req.param("id"), now())),
-    ),
+      tx(() => markTransfer(db, id, now(), otherEntryId)),
+    );
+  });
+  app.get("/api/entries/:id/transfer-candidates", (c) =>
+    reply(c, TransferCandidatesResponse, {
+      candidates: transferCandidates(db, c.req.param("id")),
+    }),
   );
   app.delete("/api/entries/:id/transfer", (c) =>
     reply(

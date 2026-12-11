@@ -232,11 +232,11 @@ describe("la hoja de un movimiento", () => {
       "DELETE /api/reimbursements/re1": { ok: true },
     });
     expect(await screen.findByText(/Parte de «COMIDA INVENTADA»/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Es la parte de un gasto mío" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Enganchar" }));
-    expect(await screen.findByText(/Enganchado a «CENA INVENTADA»/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
-    expect(await screen.findByText(/Devolución quitada/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Es la devolución de un gasto" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Atar" }));
+    expect(await screen.findByText(/Atado a «CENA INVENTADA»/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desatar" }));
+    expect(await screen.findByText(/Desatado/)).toBeTruthy();
     expect(calls.some((c) => c.key === "DELETE /api/reimbursements/re1")).toBe(true);
   });
 });

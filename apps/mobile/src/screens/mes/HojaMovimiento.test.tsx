@@ -183,9 +183,9 @@ describe("la hoja de un movimiento (015)", () => {
       ),
     });
     const onChanged = abrir(a);
-    fireEvent.click(await screen.findByText("Es la parte de un gasto mío"));
+    fireEvent.click(await screen.findByText("Es la devolución de un gasto"));
     expect(await screen.findByText("8 nov · −40,00 € · es la mitad")).toBeTruthy();
-    fireEvent.click(screen.getByText("Enganchar"));
+    fireEvent.click(screen.getByText("Atar"));
     expect(
       await screen.findByText("La devolución pasa de lo que le queda al gasto (40,00 €)."),
     ).toBeTruthy();
@@ -223,7 +223,7 @@ describe("la hoja de un movimiento (015)", () => {
     fireEvent.click(screen.getByLabelText("Quitar la devolución de 20,00 €"));
     await waitFor(() => expect(a.deleteRefund).toHaveBeenCalledWith("rb1"));
     expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(
-      "Devolución quitada: las cifras vuelven a contarlo entero.",
+      "Desatado: las cifras vuelven a contarlo entero y recupera su categoría.",
     );
   });
 

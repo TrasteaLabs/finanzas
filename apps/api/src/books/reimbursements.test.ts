@@ -105,6 +105,7 @@ describe("enganchar una devolución", () => {
           description: "RESTAURANTE INVENTADO",
           effectiveDate: "2026-10-10",
           amountCents: -4000,
+          accountId: "banco",
         },
       },
     ]);

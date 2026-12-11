@@ -293,21 +293,32 @@ export function getEntryDetail(db: Db, id: string): EntryDetail {
        FROM reimbursements r WHERE r.income_entry_id = ? OR r.expense_entry_id = ? ORDER BY r.created_at, r.id`,
     )
     .all(id, id, id) as unknown as Array<{ id: string; cents: number; other: string }>;
+  const linked = (otherId: string) => {
+    const other = getEntrySummary(db, otherId);
+    return {
+      id: other.id,
+      description: other.description,
+      effectiveDate: other.effectiveDate,
+      amountCents: other.amountCents,
+      accountId: other.accountId,
+    };
+  };
+  // Encargo 020: el par de traspaso en el que está (propuesto o confirmado), si lo hay.
+  const pair = db
+    .prepare(
+      `SELECT id, status,
+              CASE WHEN outgoing_entry_id = ? THEN incoming_entry_id ELSE outgoing_entry_id END AS other
+       FROM transfer_candidates
+       WHERE status IN ('PROPOSED', 'CONFIRMED') AND (outgoing_entry_id = ? OR incoming_entry_id = ?)`,
+    )
+    .get(id, id, id) as { id: string; status: string; other: string } | undefined;
   return EntryDetail.parse({
     ...summary,
-    reimbursements: links.map((l) => {
-      const other = getEntrySummary(db, l.other);
-      return {
-        id: l.id,
-        cents: l.cents,
-        other: {
-          id: other.id,
-          description: other.description,
-          effectiveDate: other.effectiveDate,
-          amountCents: other.amountCents,
-        },
-      };
-    }),
+    reimbursements: links.map((l) => ({ id: l.id, cents: l.cents, other: linked(l.other) })),
+    ...(pair?.status === "PROPOSED"
+      ? { pendingTransfer: { id: pair.id, other: linked(pair.other) } }
+      : {}),
+    ...(pair?.status === "CONFIRMED" ? { transferPair: { other: linked(pair.other) } } : {}),
     splits: splits.map((s) => ({
       accountId: s.account_id,
       amountCents: s.amount_cents,
