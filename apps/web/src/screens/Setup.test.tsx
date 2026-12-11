@@ -3,7 +3,7 @@ import type { AccountSummary, SetupResponse } from "@finanzas/schema/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fakeApi, renderWithApi } from "../testUtils";
-import { lastDayOfPreviousMonth, parseBalance, Setup } from "./Setup";
+import { huecoBanco, lastDayOfPreviousMonth, parseBalance, Setup } from "./Setup";
 
 const NOW = () => new Date("2026-11-20T10:00:00Z");
 
@@ -251,6 +251,7 @@ describe("paso 2: tus cuentas", () => {
       expect(calls.find((c) => c.key === "PATCH /api/accounts/bbva-nomina")?.body).toEqual({
         name: "Nómina",
         iban: null,
+        digits: null,
       }),
     );
   });
@@ -354,5 +355,62 @@ describe("paso 3: tus movimientos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ir al panel" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(calls.some((c) => c.key === "POST /api/setup/finish")).toBe(true);
+  });
+});
+
+describe("cambiar la fecha de corte y el hueco del banco (019)", () => {
+  it("una cuenta con el saldo de otra fecha pide confirmarlo y no deja seguir", async () => {
+    const vieja = cuenta({
+      openingDate: "2026-11-01",
+      setup: {
+        template: "bbva",
+        openingKind: "CUTOFF",
+        pending: false,
+        editable: true,
+        staleCutoff: true,
+      },
+    });
+    const start = { mode: "FROM_ZERO" as const, cutoffDate: "2026-09-30", finishedAt: null };
+    const { api, calls } = fakeApi({
+      "GET /api/setup": { state: "IN_PROGRESS", start, accounts: [vieja] },
+      "PATCH /api/accounts/bbva-nomina": {},
+    });
+    renderWithApi(<Setup onDone={() => {}} now={NOW} />, api);
+    expect((await screen.findByTestId("saldo-viejo")).textContent).toContain(
+      "al terminar el 30 de septiembre",
+    );
+    expect(screen.getByRole("button", { name: "Seguir" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Es el mismo saldo en BBVA nómina" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "PATCH /api/accounts/bbva-nomina")?.body).toEqual({
+        opening: { kind: "CUTOFF", balanceAsOf: "2026-09-30", balanceCents: 123456 },
+      }),
+    );
+  });
+
+  it("con una fecha de corte de hace más de 90 días, avisa del hueco de las cuentas del banco", () => {
+    const data = (cutoffDate: string, lastMovementDate: string | null = null): SetupResponse => ({
+      state: "IN_PROGRESS",
+      start: { mode: "FROM_ZERO", cutoffDate, finishedAt: null },
+      accounts: [
+        cuenta({ lastMovementDate }),
+        cuenta({
+          id: "efectivo",
+          name: "Efectivo",
+          setup: { template: "cash", openingKind: "CUTOFF", pending: false, editable: true },
+        }),
+      ],
+    });
+    expect(huecoBanco(data("2026-06-30"), "2026-11-20")).toEqual({
+      desde: "2026-07-01",
+      hasta: "2026-08-21",
+      cuentas: ["BBVA nómina"],
+    });
+    // Justo dentro de los 90 días: sin hueco.
+    expect(huecoBanco(data("2026-08-21"), "2026-11-20")).toBeNull();
+    // Un extracto que ya llega hasta lo que da el banco lo cubre.
+    expect(huecoBanco(data("2026-06-30", "2026-08-22"), "2026-11-20")).toBeNull();
+    expect(huecoBanco(data("2026-06-30", "2026-08-21"), "2026-11-20")).not.toBeNull();
+    expect(huecoBanco(conHistorial([cuenta()]), "2026-11-20")).toBeNull();
   });
 });

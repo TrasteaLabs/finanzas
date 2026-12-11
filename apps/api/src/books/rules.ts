@@ -9,7 +9,7 @@ import { categorize } from "@finanzas/categorizer";
 import { Rule } from "@finanzas/schema";
 import type { CreateRuleRequest, UpdateRuleRequest } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
-import { loadEntry, updateEntry } from "../import/ledger";
+import { getAccount, loadEntry, updateEntry } from "../import/ledger";
 import { assignableCategory, findCategory } from "./categories";
 import { RULE_APPLICABLE_SQL, selectEntryRows, toCategorizeInput, withChanges } from "./entries";
 import { conflict, notFound } from "./errors";
@@ -102,6 +102,54 @@ export function updateRule(db: Db, id: string, update: UpdateRuleRequest): Rule 
 export function deleteRule(db: Db, id: string): void {
   getRule(db, id);
   db.prepare("DELETE FROM rules WHERE id = ?").run(id);
+}
+
+/**
+ * Las reglas limitadas a una cuenta que ya no existe (019), contadas por esa cuenta. Pasa al
+ * empezar un libro nuevo: las reglas se copian con los ids de las cuentas de antes.
+ */
+export function orphanRules(db: Db): Array<{ accountId: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const rule of listRules(db)) {
+    const id = rule.match.accountId;
+    if (id === undefined || getAccount(db, id) !== undefined) continue;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts].map(([accountId, count]) => ({ accountId, count }));
+}
+
+/**
+ * Pasa las reglas de una cuenta que ya no existe a otra cuenta propia, o a todas (`to: null`), y
+ * las aplica a los movimientos sin categoría. Devuelve cuántas se pasaron y cuántos movimientos
+ * categorizaron.
+ */
+export function moveOrphanRules(
+  db: Db,
+  from: string,
+  to: string | null,
+): { moved: number; applied: number } {
+  if (getAccount(db, from) !== undefined) {
+    throw conflict("Esa cuenta existe: sus reglas se cambian una a una en Categorías y reglas.");
+  }
+  if (to !== null) {
+    const target = getAccount(db, to);
+    if (target === undefined || target.archived || !["ASSET", "LIABILITY"].includes(target.type)) {
+      throw notFound("No existe la cuenta a la que quieres pasar las reglas.");
+    }
+  }
+  const moved: Rule[] = [];
+  for (const rule of listRules(db)) {
+    if (rule.match.accountId !== from) continue;
+    const { accountId: _old, ...rest } = rule.match;
+    const match = to === null ? rest : { ...rest, accountId: to };
+    db.prepare("UPDATE rules SET match_json = ? WHERE id = ?").run(JSON.stringify(match), rule.id);
+    moved.push({ ...rule, match });
+  }
+  const applied = applyRules(
+    db,
+    moved.filter((r) => r.enabled),
+  );
+  return { moved: moved.length, applied };
 }
 
 /**

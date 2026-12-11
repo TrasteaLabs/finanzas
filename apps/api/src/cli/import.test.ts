@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openDb } from "../db/db";
+import { createAccount } from "../setup/accounts";
 import { type Io, main } from "./import";
 
 let dir: string;
@@ -131,6 +133,26 @@ describe("CLI de importación", () => {
     expect(out).toContain("asientos: 1");
     expect(main([join(dir, "no-existe.csv")], io(env))).toBe(1);
     expect(err.join("\n")).toMatch(/^Error: /m);
+  });
+
+  it("con FINANZAS_MANIFEST apuntando a un fichero que no existe, importa a las cuentas de la web (019)", () => {
+    const dbPath = join(dir, "web.sqlite");
+    const db = openDb(dbPath);
+    createAccount(
+      db,
+      {
+        template: "myinvestor",
+        name: "MyInvestor",
+        type: "ASSET",
+        opening: { kind: "CUTOFF", balanceAsOf: "2025-12-31", balanceCents: 0 },
+      },
+      { now: "2026-11-01T10:00:00.000Z", today: "2026-11-01" },
+    );
+    db.close();
+    const env = { FINANZAS_DB_PATH: dbPath, FINANZAS_MANIFEST: join(dir, "apartado.json") };
+    expect(main([join(dir, "inv.csv"), "--account", "myinvestor-cuenta"], io(env))).toBe(0);
+    expect(out).toContain("  myinvestor-cuenta: 1 nuevos, 0 repetidos, 0 ignorados");
+    expect(err.join("\n")).toContain("se sigue sin manifiesto");
   });
 
   it("--db y --manifest mandan sobre las variables de entorno", () => {

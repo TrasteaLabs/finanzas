@@ -28,6 +28,14 @@ export const ManifestAccount = z.strictObject({
     .string()
     .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/)
     .optional(),
+  /**
+   * Los últimos dígitos del número de cuenta (019): reconocen sus extractos por el nombre del fichero
+   * o por la referencia de un Norma 43 cuando no se conoce el IBAN.
+   */
+  digits: z
+    .string()
+    .regex(/^\d{4,10}$/)
+    .optional(),
   /** Referencia de cuenta en un Norma 43 multicuenta (`banco-oficina-cuenta`). */
   accountRef: z.string().min(1).optional(),
   /** El saldo de apertura es el de la cuenta al empezar este día. */
@@ -124,16 +132,28 @@ export function loadManifest(path: string): Manifest {
 export const NO_MANIFEST = "none";
 
 /**
- * El manifiesto de las órdenes de consola: el que se pida, o el de desarrollo si existe; ninguno con
- * `none` o si no hay ninguno (las cuentas salen entonces de la base de datos).
+ * El manifiesto de las órdenes de consola: el de `--manifest` (tiene que existir), el de
+ * `FINANZAS_MANIFEST` o el de desarrollo si existe; ninguno con `none` o si no hay ninguno (las
+ * cuentas salen entonces de la base de datos). Si `FINANZAS_MANIFEST` apunta a un fichero que no
+ * existe, se sigue sin él y se avisa, igual que el arranque del servidor en Docker (019).
  */
 export function loadManifestOption(
-  requested: string | undefined,
+  flag: string | undefined,
+  env: string | undefined,
   devPath: string,
-  fileExists: (path: string) => boolean = existsSync,
+  options: { fileExists?: (path: string) => boolean; warn?: (line: string) => void } = {},
 ): Manifest | undefined {
-  if (requested === NO_MANIFEST) return undefined;
-  if (requested !== undefined && requested !== "") return loadManifest(requested);
+  const fileExists = options.fileExists ?? existsSync;
+  if (flag === NO_MANIFEST) return undefined;
+  if (flag !== undefined && flag !== "") return loadManifest(flag);
+  if (env === NO_MANIFEST) return undefined;
+  if (env !== undefined && env !== "") {
+    if (fileExists(env)) return loadManifest(env);
+    options.warn?.(
+      `Aviso: no existe ${env}; se sigue sin manifiesto, con las cuentas dadas de alta en la web.`,
+    );
+    return undefined;
+  }
   return fileExists(devPath) ? loadManifest(devPath) : undefined;
 }
 

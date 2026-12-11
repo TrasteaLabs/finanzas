@@ -8,6 +8,7 @@ import {
   freeSummary,
   inBillTab,
   monthTitle,
+  noBillsMonthText,
   spoken,
 } from "@finanzas/panel";
 import type { BillRow, BillsMonth } from "@finanzas/schema";
@@ -208,7 +209,7 @@ export function Listo({
                 <Cristal>
                   <EstadoCentro icono="inbox">
                     <Text style={[tx.sub, styles.centrado]}>
-                      Todavía no tienes recibos este mes. Mira los posibles recibos de arriba.
+                      {noBillsMonthText(m.loans.length)}
                     </Text>
                   </EstadoCentro>
                 </Cristal>

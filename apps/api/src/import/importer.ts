@@ -2,7 +2,8 @@
  * Importación de un extracto a la base de datos (fase 1, requisitos 4 y 5).
  *
  *  1. `parsers` lee el fichero (`parseStatementDetailed`; descarta los de importe 0 con aviso).
- *  2. Se reparte por `accountRef` (Norma 43 multicuenta) entre las cuentas del manifiesto.
+ *  2. Se reparte por `accountRef` (Norma 43 multicuenta) entre las cuentas, o se busca la cuenta
+ *     del fichero por su nombre (`match.ts`).
  *  3. Los anteriores a `openingDate` de su cuenta se ignoran con aviso.
  *  4. El resto entra por la tubería común con Enable Banking (`bank-movements.ts`, fase 4d): los
  *     que ya existen se saltan, los que ya llegaron por Enable Banking se emparejan con su asiento
@@ -30,6 +31,7 @@ import {
 } from "./bank-movements";
 import { getAccount, saveAccount, saveImportBatch } from "./ledger";
 import { accountForFile, type Manifest, type ManifestAccount } from "./manifest";
+import { accountForRef, accountForStatement } from "./match";
 
 export { UNCATEGORIZED_EXPENSE_ID, UNCATEGORIZED_REVENUE_ID };
 
@@ -138,12 +140,15 @@ function manifestAccountById(manifest: Manifest, id: string): ManifestAccount {
 }
 
 /**
- * Decide a qué cuenta va cada grupo de movimientos. Un fichero de una sola cuenta va a
- * `--account` (o a la del manifiesto); uno multicuenta se reparte por `accountRef`.
+ * Decide a qué cuenta va cada grupo de movimientos. Un fichero de una sola cuenta va a `--account`
+ * o, sin ella, a la que lo reconozca (`accountForStatement`: lista del manifiesto, IBAN o dígitos
+ * del nombre, o el único que admite su formato). Uno multicuenta se reparte por su referencia
+ * (`accountForRef`: la del manifiesto, la del IBAN o los últimos dígitos).
  */
 function route(
   groups: Map<string | undefined, ParsedMovement[]>,
   options: ImportOptions,
+  parserId: string,
 ): Array<{ def: ManifestAccount; movements: ParsedMovement[] }> {
   const { manifest, accountId } = options;
   const fileName = basename(options.fileName);
@@ -155,14 +160,17 @@ function route(
   }
 
   if (groups.size <= 1) {
-    const target = accountId ?? byFile?.id;
+    const [ref, movements] = [...groups.entries()][0] ?? [undefined, []];
+    const target =
+      accountId ??
+      (ref === undefined ? undefined : accountForRef(manifest, ref)?.id) ??
+      accountForStatement(manifest, fileName, parserId)?.id;
     if (target === undefined) {
       throw new ImportError(
-        `No sé a qué cuenta va ${fileName}: indica --account o añádelo al manifiesto`,
+        `No sé a qué cuenta va ${fileName}: elige la cuenta. Si escribes su IBAN o sus últimos dígitos en la cuenta, la próxima vez se reconoce sola.`,
       );
     }
     const def = manifestAccountById(manifest, target);
-    const [ref, movements] = [...groups.entries()][0] ?? [undefined, []];
     if (ref !== undefined && def.accountRef !== undefined && def.accountRef !== ref) {
       throw new ImportError(
         `${fileName} trae la cuenta ${ref}, pero ${def.id} es la ${def.accountRef}`,
@@ -173,20 +181,23 @@ function route(
 
   if (accountId !== undefined) {
     throw new ImportError(
-      `${fileName} trae ${groups.size} cuentas: no se usa --account, se reparten por accountRef del manifiesto`,
+      `${fileName} trae ${groups.size} cuentas: no se elige una, se reparten solas por su número`,
     );
   }
   const routed: Array<{ def: ManifestAccount; movements: ParsedMovement[] }> = [];
   const unknown: string[] = [];
   for (const [ref, movements] of groups) {
-    const def = manifest.accounts.find((a) => a.accountRef === ref);
+    const def = ref === undefined ? undefined : accountForRef(manifest, ref);
     if (def) routed.push({ def, movements });
     else unknown.push(ref ?? "(sin referencia)");
   }
   if (unknown.length > 0) {
     throw new ImportError(
-      `${fileName}: cuentas sin entrada en el manifiesto (accountRef): ${unknown.join(", ")}`,
+      `${fileName}: no sé de qué cuenta son ${unknown.join(", ")}. Escribe el IBAN o los últimos dígitos de cada una en sus cuentas y vuelve a subirlo.`,
     );
+  }
+  if (new Set(routed.map((r) => r.def.id)).size < routed.length) {
+    throw new ImportError(`${fileName}: dos de sus cuentas encajan con la misma cuenta de la app.`);
   }
   return routed;
 }
@@ -214,7 +225,7 @@ export function importStatement(db: Db, options: ImportOptions): ImportReport {
     list.push(m);
     groups.set(m.accountRef, list);
   }
-  const routed = route(groups, options);
+  const routed = route(groups, options, result.parserId);
   for (const { def } of routed) {
     if (def.parsers !== undefined && !def.parsers.includes(result.parserId)) {
       throw new ImportError(

@@ -12,6 +12,7 @@ import { computeBalances, loadAccounts } from "../import/ledger";
 import type { Manifest } from "../import/manifest";
 import { loanAccountIds } from "../loans/store";
 import { hasMovements, isPending, setupFinished, setupRows } from "../setup/accounts";
+import { staleCutoffIds } from "../setup/defs";
 import { latestValuation, PIAS_ACCOUNT_ID, piasValue } from "../worth/valuations";
 
 /** Último día con un movimiento asentado por cuenta (fecha efectiva, regla 9). */
@@ -58,6 +59,7 @@ export function accountSummaries(
   const seen = new Set<string>();
   const setup = new Map(setupRows(db).map((r) => [r.accountId, r]));
   const finished = setupFinished(db);
+  const stale = staleCutoffIds(db);
 
   for (const a of loadAccounts(db)) {
     if (
@@ -101,13 +103,17 @@ export function accountSummaries(
               openingKind: row.openingKind,
               pending: isPending(row),
               editable: !finished || !hasMovements(db, a.id),
+              ...(row.digits === null ? {} : { digits: row.digits }),
+              ...(stale.has(a.id) ? { staleCutoff: true } : {}),
             },
           }),
     });
   }
 
+  // Una del manifiesto ya en la base (aunque esté archivada) no vuelve a salir como sin importar.
+  const inDb = new Set(loadAccounts(db).map((a) => a.id));
   for (const def of manifest?.accounts ?? []) {
-    if (seen.has(def.id)) continue;
+    if (seen.has(def.id) || inDb.has(def.id)) continue;
     result.push({
       id: def.id,
       name: def.name,

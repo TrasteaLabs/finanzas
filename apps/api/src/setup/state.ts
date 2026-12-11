@@ -2,7 +2,7 @@
  * El asistente de primera vez (encargo 018): en qué punto está, cómo se empieza y terminarlo. La
  * forma de empezar y la fecha de corte se guardan en los ajustes de la app (`start`).
  */
-import { nextDay, type SetupPut, type SetupState, type StartSettings } from "@finanzas/schema";
+import type { SetupPut, SetupState, StartSettings } from "@finanzas/schema";
 import type { SetupResponse } from "@finanzas/schema/api";
 import type { z } from "zod";
 import { conflict, invalid } from "../books/errors";
@@ -10,7 +10,7 @@ import type { Db } from "../db/db";
 import type { Manifest } from "../import/manifest";
 import { getAppSettings, saveStart } from "../plan/settings";
 import { accountSummaries } from "../server/accounts";
-import { followFund, hasMovements, setupRows } from "./accounts";
+import { archivedAccounts, setupRows } from "./accounts";
 
 type SetupPutInput = z.output<typeof SetupPut>;
 
@@ -30,12 +30,18 @@ export function setupResponse(
 ): z.input<typeof SetupResponse> {
   const { start } = getAppSettings(db);
   const accounts = accountSummaries(db, manifest, today);
-  return { state: setupState(start, accounts.length), start, accounts };
+  return {
+    state: setupState(start, accounts.length),
+    start,
+    accounts,
+    archived: archivedAccounts(db),
+  };
 }
 
 /**
  * `PUT /api/setup`: elegir (o cambiar, mientras se empieza) cómo se empieza. Si cambia la fecha de
- * corte, las cuentas que se abrían con la anterior y aún no tienen movimientos pasan a la nueva.
+ * corte, las cuentas no se mueven solas (019): cada una queda marcada (`staleCutoff`) hasta que se
+ * confirma o se corrige su saldo para la fecha nueva, y el arranque no se termina antes.
  */
 export function putSetup(db: Db, put: SetupPutInput, ctx: { now: string; today: string }): void {
   const { start } = getAppSettings(db);
@@ -46,18 +52,6 @@ export function putSetup(db: Db, put: SetupPutInput, ctx: { now: string; today: 
     throw invalid("La fecha de los saldos no puede ser de un día que aún no ha terminado.");
   }
   const cutoffDate = put.mode === "FROM_ZERO" ? put.cutoffDate : null;
-  const old = start?.cutoffDate ?? null;
-  if (old !== null && cutoffDate !== null && old !== cutoffDate) {
-    for (const row of setupRows(db)) {
-      if (row.openingKind !== "CUTOFF" || hasMovements(db, row.accountId)) continue;
-      db.prepare("UPDATE accounts SET opening_date = ? WHERE id = ? AND opening_date = ?").run(
-        nextDay(cutoffDate),
-        row.accountId,
-        nextDay(old),
-      );
-      followFund(db, row.accountId);
-    }
-  }
   saveStart(db, { mode: put.mode, cutoffDate, finishedAt: null }, ctx.now);
 }
 
@@ -68,6 +62,12 @@ export function finishSetup(db: Db, manifest: Manifest | undefined, now: string)
   if (start.finishedAt !== null) return;
   if (accountSummaries(db, manifest).length === 0) {
     throw conflict("Añade al menos una cuenta antes de terminar.");
+  }
+  const stale = accountSummaries(db, manifest).filter((a) => a.setup?.staleCutoff === true);
+  if (stale.length > 0) {
+    throw conflict(
+      `Confirma o corrige el saldo de ${stale.map((a) => a.name).join(", ")} para la fecha de corte nueva.`,
+    );
   }
   saveStart(db, { ...start, finishedAt: now }, now);
 }

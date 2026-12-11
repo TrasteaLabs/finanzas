@@ -54,6 +54,8 @@ const PLAN = {
 
 /** «El mes empieza» (010) también carga sus ajustes y el periodo: aquí no es lo que se prueba. */
 const PERIODO = {
+  // «Cuentas» (019) carga las cuentas: aquí no es lo que se prueba.
+  "GET /api/setup": { state: "DONE", start: null, accounts: [], archived: [] },
   "GET /api/plan": PLAN,
   "GET /api/settings/app": {
     monthStart: "DAY_1",
@@ -295,6 +297,7 @@ describe("Ajustes: «El mes empieza» y «Privacidad» (010, H22)", () => {
     const zonas = [...document.querySelectorAll(".ajustes-zona")];
     expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual([
       "Plan",
+      "Cuentas",
       "Avisos",
       "Privacidad",
       "Datos",

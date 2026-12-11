@@ -30,6 +30,7 @@ export {
   type FreeText,
   freeBreakdown,
   freeSummary,
+  noBillsMonthText,
   statusLine,
 } from "./bills";
 export {

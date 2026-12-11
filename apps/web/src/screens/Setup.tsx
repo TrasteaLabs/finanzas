@@ -119,6 +119,7 @@ export function Setup({
           ) : (
             <Movimientos
               data={d}
+              today={today}
               reload={s.reload}
               open={open}
               onBack={() => setPaso(2)}
@@ -224,6 +225,16 @@ function Forma({
           </span>
         </label>
       )}
+      {mode === "FROM_ZERO" &&
+        data.accounts.length > 0 &&
+        data.start?.cutoffDate != null &&
+        cutoffOk &&
+        cutoff !== data.start.cutoffDate && (
+          <p className="aviso-arranque" data-testid="aviso-corte">
+            Tus cuentas tienen el saldo del {formatLongDate(data.start.cutoffDate)}. Después te
+            pediré confirmarlo o corregirlo para la fecha nueva.
+          </p>
+        )}
       {error && <Fallo>{error}</Fallo>}
       <div className="acciones">
         <Pildora
@@ -284,6 +295,8 @@ function Cuentas({
   const taken = new Set(data.accounts.map((a) => a.id));
   const disponibles = ACCOUNT_TEMPLATES.filter((t) => t.fixedId === null || !taken.has(t.fixedId));
   const mode = data.start?.mode ?? "FROM_ZERO";
+  const viejas = data.accounts.filter((a) => a.setup?.staleCutoff);
+  const corte = data.start?.cutoffDate ?? null;
 
   return (
     <Cristal as="section" className="paso" aria-labelledby="paso-2">
@@ -319,9 +332,37 @@ function Cuentas({
                   <div className="s">
                     {templateOf(a)?.label ?? a.institution ?? "Cuenta"} · {saldoDe(a)}
                   </div>
+                  {a.setup?.staleCutoff && corte !== null && (
+                    <div className="aviso-arranque" data-testid="saldo-viejo">
+                      Cambiaste la fecha de corte. ¿Tenía este mismo saldo al terminar el{" "}
+                      {formatLongDate(corte)}?
+                    </div>
+                  )}
                 </div>
                 {a.setup?.editable && (
                   <div className="acc">
+                    {a.setup.staleCutoff && corte !== null && (
+                      <Pildora
+                        mini
+                        variante="prim"
+                        disabled={busy}
+                        aria-label={`Es el mismo saldo en ${a.name}`}
+                        onClick={() =>
+                          void act(async () => {
+                            await api.send("PATCH", `/api/accounts/${a.id}`, Empty, {
+                              opening: {
+                                kind: "CUTOFF",
+                                balanceAsOf: corte,
+                                balanceCents: a.openingBalanceCents,
+                              },
+                            });
+                            reload();
+                          })
+                        }
+                      >
+                        Es el mismo
+                      </Pildora>
+                    )}
                     <Pildora
                       mini
                       onClick={() => setEditando(a.id)}
@@ -381,7 +422,7 @@ function Cuentas({
         <Pildora onClick={onBack}>Atrás</Pildora>
         <Pildora
           variante="prim"
-          disabled={data.accounts.length === 0 || editando !== null}
+          disabled={data.accounts.length === 0 || editando !== null || viejas.length > 0}
           onClick={onNext}
         >
           Seguir
@@ -391,13 +432,26 @@ function Cuentas({
   );
 }
 
-function CuentaForm({
+/** «ES00 1234…» → IBAN; «1234» → últimos dígitos; vacío → ninguno de los dos (019). */
+export function readAccountId(text: string): { iban: string | null; digits: string | null } {
+  const t = text.replace(/\s+/g, "").toUpperCase();
+  if (t === "") return { iban: null, digits: null };
+  if (/^\d{4,10}$/.test(t)) return { iban: null, digits: t };
+  return { iban: t, digits: null };
+}
+
+/**
+ * Alta o cambio de una cuenta: el asistente y Ajustes, «Cuentas» (019). `despues`: con el arranque
+ * ya terminado, la cuenta nueva pide siempre su saldo y la fecha de ese saldo.
+ */
+export function CuentaForm({
   data,
   today,
   cuenta,
   plantillas,
   onCancel,
   onSaved,
+  despues = false,
 }: {
   data: SetupResponse;
   today: string;
@@ -405,32 +459,39 @@ function CuentaForm({
   plantillas: readonly AccountTemplate[];
   onCancel: (() => void) | undefined;
   onSaved: () => void;
+  despues?: boolean;
 }) {
   const api = useApi();
   const editing = cuenta !== undefined;
+  // Una cuenta del manifiesto solo cambia de nombre: su IBAN y su inicio están en el servidor.
+  const deLaApp = !editing || cuenta.setup !== undefined;
   const [templateId, setTemplateId] = useState<AccountTemplateId>(
     cuenta?.setup?.template ?? (plantillas[0]?.id as AccountTemplateId),
   );
   const template = accountTemplate(templateId);
   const [name, setName] = useState(cuenta?.name ?? template?.defaultName ?? "");
   const [nameTouched, setNameTouched] = useState(editing);
-  const [iban, setIban] = useState(cuenta?.iban ?? "");
+  const [iban, setIban] = useState(cuenta?.iban ?? cuenta?.setup?.digits ?? "");
   const [saldo, setSaldo] = useState(
     cuenta && !cuenta.setup?.pending
       ? formatCents(cuenta.openingBalanceCents).replace(/\s*€$/, "")
       : "",
   );
   const { busy, error, setError, act } = useAccion();
-  const mode = data.start?.mode ?? "FROM_ZERO";
-  const cutoff = data.start?.cutoffDate ?? null;
+  const mode = despues ? "WITH_HISTORY" : (data.start?.mode ?? "FROM_ZERO");
+  const cutoff = despues ? null : (data.start?.cutoffDate ?? null);
   const yesterday = dayBefore(today);
   // Empezando de cero, o si sus extractos no traen el saldo, el saldo va a una fecha.
   // Una cuenta que ya sacó su inicio del extracto también deja corregirlo (un Norma 43 no trae saldo
   // por movimiento y la deja en 0).
   const conSaldo =
-    mode === "FROM_ZERO" ||
-    template?.fromExtract !== true ||
-    (cuenta?.setup?.openingKind === "FROM_EXTRACT" && cuenta.setup.pending === false);
+    deLaApp &&
+    cuenta?.setup?.editable !== false &&
+    (despues ||
+      mode === "FROM_ZERO" ||
+      template?.fromExtract !== true ||
+      (cuenta?.setup?.openingKind === "FROM_EXTRACT" && cuenta.setup.pending === false));
+  const conNumero = deLaApp && template !== undefined && template.parsers !== null;
   const [fecha, setFecha] = useState(
     cuenta && !cuenta.setup?.pending ? dayBefore(cuenta.openingDate) : (cutoff ?? yesterday),
   );
@@ -445,26 +506,27 @@ function CuentaForm({
     const opening = conSaldo
       ? { kind: "CUTOFF", balanceAsOf, balanceCents: cents }
       : { kind: "FROM_EXTRACT" };
-    const ibanValue = iban.trim();
+    const numero = readAccountId(iban);
     // Al cambiar una cuenta, el inicio solo se manda si cambia y aún se puede cambiar: así renombrar
     // una cuenta que ya tiene movimientos no choca con su inicio.
     const sameOpening =
       opening.kind === "FROM_EXTRACT"
         ? cuenta?.setup?.openingKind === "FROM_EXTRACT"
         : cuenta?.openingBalanceCents === cents && cuenta?.openingDate === nextDay(balanceAsOf);
-    const sendOpening = !sameOpening && cuenta?.setup?.editable !== false;
+    const sendOpening = deLaApp && !sameOpening && cuenta?.setup?.editable !== false;
     void act(async () => {
       if (editing) {
         await api.send("PATCH", `/api/accounts/${cuenta.id}`, z.unknown(), {
           name: name.trim(),
-          ...(template?.bank ? { iban: ibanValue === "" ? null : ibanValue } : {}),
+          ...(conNumero ? numero : {}),
           ...(sendOpening ? { opening } : {}),
         });
       } else {
         await api.send("POST", "/api/accounts", z.unknown(), {
           template: templateId,
           name: name.trim(),
-          ...(template?.bank && ibanValue !== "" ? { iban: ibanValue } : {}),
+          ...(conNumero && numero.iban !== null ? { iban: numero.iban } : {}),
+          ...(conNumero && numero.digits !== null ? { digits: numero.digits } : {}),
           opening,
         });
       }
@@ -511,9 +573,9 @@ function CuentaForm({
           }}
         />
       </label>
-      {template?.bank && (
+      {conNumero && (
         <label>
-          IBAN (si vas a conectar el banco)
+          IBAN o últimos dígitos
           <input
             value={iban}
             autoComplete="off"
@@ -521,6 +583,11 @@ function CuentaForm({
             placeholder="ES00 0000 0000 0000 0000 0000"
             onChange={(e) => setIban(e.target.value)}
           />
+          <span className="muted small">
+            {template?.bank
+              ? "Con ellos sus extractos se reconocen solos. Para conectar el banco, el IBAN entero."
+              : "Con ellos sus extractos se reconocen solos al subirlos."}
+          </span>
         </label>
       )}
       {conSaldo && (
@@ -566,14 +633,41 @@ function CuentaForm({
 
 // --- Paso 3 -----------------------------------------------------------------------------------
 
+/** Días que el banco da hacia atrás la primera vez que se conecta (`DEFAULT_LOOKBACK_DAYS`). */
+export const BANK_LOOKBACK_DAYS = 90;
+
+/**
+ * El hueco que deja el banco empezando de cero con una fecha de corte de hace más de 90 días
+ * (019): del día siguiente al corte hasta el anterior a lo que el banco da, en las cuentas del
+ * banco que aún no tienen un extracto que llegue hasta ahí. `null` si no hay hueco.
+ */
+export function huecoBanco(
+  data: SetupResponse,
+  today: string,
+): { desde: string; hasta: string; cuentas: string[] } | null {
+  const cutoff = data.start?.mode === "FROM_ZERO" ? data.start.cutoffDate : null;
+  if (cutoff === null || cutoff === undefined) return null;
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - BANK_LOOKBACK_DAYS);
+  const ventana = d.toISOString().slice(0, 10);
+  const desde = nextDayOf(cutoff);
+  if (desde >= ventana) return null;
+  const cuentas = data.accounts
+    .filter((a) => templateOf(a)?.bank && (a.lastMovementDate ?? "") < ventana)
+    .map((a) => a.name);
+  return cuentas.length === 0 ? null : { desde, hasta: dayBefore(ventana), cuentas };
+}
+
 function Movimientos({
   data,
+  today,
   reload,
   open,
   onBack,
   onDone,
 }: {
   data: SetupResponse;
+  today: string;
   reload: () => void;
   open: (url: string) => void;
   onBack: () => void;
@@ -584,6 +678,7 @@ function Movimientos({
   const conBanco = data.accounts.filter((a) => templateOf(a)?.bank);
   const conExtracto = data.accounts.filter((a) => templateOf(a)?.parsers !== null);
   const pendientes = data.accounts.filter((a) => a.setup?.pending);
+  const hueco = huecoBanco(data, today);
   const { busy, error, act } = useAccion();
 
   return (
@@ -599,6 +694,13 @@ function Movimientos({
       {pendientes.length > 0 && (
         <p className="muted" data-testid="pendientes">
           Falta el primer extracto de {pendientes.map((a) => a.name).join(", ")}.
+        </p>
+      )}
+      {hueco && (
+        <p className="aviso-arranque" data-testid="hueco-banco">
+          El banco solo da los últimos {BANK_LOOKBACK_DAYS} días. Del {formatLongDate(hueco.desde)}{" "}
+          al {formatLongDate(hueco.hasta)} no llegaría nada de {hueco.cuentas.join(", ")}: sube un
+          extracto que cubra esos días.
         </p>
       )}
       {conBanco.length > 0 && <Banco open={open} />}

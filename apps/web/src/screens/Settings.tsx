@@ -3,6 +3,7 @@
  * cifras que fijó la coordinadora como valores por defecto. Se validan aquí con las mismas reglas
  * que el servidor (`AlertSettings`) y, si el servidor aún rechaza algo, su frase sale en el campo.
  */
+
 import { ALERT_TEXTS, capText, type IconName, SELLO, versionTexto } from "@finanzas/panel";
 import { AlertSettings, DEFAULT_ALERT_SETTINGS } from "@finanzas/schema";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -13,6 +14,7 @@ import { usePrivacy } from "../privacy";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
 import { SeccionAsistente } from "./AssistantSettings";
+import { CuentasAjustes } from "./CuentasAjustes";
 import { MesEmpieza } from "./home/Periodo";
 import { CuentaComunAjustes } from "./home/Plan";
 import { TechoAjuste } from "./home/Techo";
@@ -486,7 +488,7 @@ function Datos() {
 }
 
 /**
- * `#/ajustes` (013), por zonas: «Plan» (el mes, el techo y la cuenta común), «Avisos»,
+ * `#/ajustes` (013), por zonas: «Plan» (el mes, el techo y la cuenta común), «Cuentas» (019), «Avisos»,
  * «Privacidad», «Datos» (importar, banco, categorías y movimientos) y «Asistente».
  */
 export function Settings() {
@@ -515,6 +517,9 @@ export function Settings() {
         </section>
         <TechoGrupo />
         <CuentaComunAjustes />
+      </Zona>
+      <Zona id="aj-cuentas" titulo="Cuentas">
+        <CuentasAjustes />
       </Zona>
       <Zona id="aj-avisos" titulo="Avisos">
         <Status s={s} filas={5}>

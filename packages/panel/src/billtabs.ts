@@ -82,7 +82,9 @@ export function billTabs<T extends BillTabInput>(
     return {
       tab,
       label: BILL_TAB_TEXTS[tab],
-      count: mine.length,
+      // Suscripciones cuenta como la ficha de Inicio: sin los recibos parados.
+      count:
+        tab === "SUBSCRIPTIONS" ? mine.filter((r) => r.status !== "STOPPED").length : mine.length,
       monthlyCents,
       monthly: `${formatEuros(monthlyCents)} al mes`,
     };

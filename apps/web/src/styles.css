@@ -657,6 +657,23 @@ button:disabled {
   display: flex;
   gap: 8px;
 }
+.ajuste-grupo .sub-t {
+  margin: 8px 0 0;
+  font-size: var(--t-titleSmall);
+  line-height: var(--l-titleSmall);
+  color: var(--ink-2);
+}
+/* Un aviso dentro del asistente o de Ajustes (019): hay algo que confirmar. */
+.aviso-arranque {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background-color: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--t-bodyMedium);
+  line-height: var(--l-bodyMedium);
+  color: var(--ink);
+}
 .cuenta-form {
   display: grid;
   gap: 14px;

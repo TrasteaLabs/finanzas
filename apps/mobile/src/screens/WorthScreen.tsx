@@ -263,6 +263,7 @@ const signed = (cents: number) => (cents < 0 ? minus(-cents) : plus(cents));
 export function accountSub(a: AccountSummary): string {
   return [
     a.institution,
+    a.setup?.pending ? TEXTS.pendingAccount : null,
     a.lastMovementDate
       ? `último movimiento ${shortDate(a.lastMovementDate)}`
       : a.imported
@@ -308,7 +309,7 @@ function ZonaCuentas({
               nombre={a.name}
               sub={accountSub(a)}
               lineasSub={2}
-              importe={signed(a.projection?.cents ?? a.balanceCents)}
+              importe={a.setup?.pending ? "" : signed(a.projection?.cents ?? a.balanceCents)}
               {...(onCuenta ? { onPress: () => onCuenta(a.id) } : {})}
             />
           ))}

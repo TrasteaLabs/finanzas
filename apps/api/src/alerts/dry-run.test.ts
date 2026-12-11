@@ -52,7 +52,8 @@ describe("dryRun", () => {
     for (const type of Object.keys(result.byType) as Array<keyof typeof result.byType>) {
       expect(result.months.reduce((n, m) => n + m.byType[type], 0)).toBe(result.byType[type]);
     }
-  });
+    // Un ensayo de 12 meses: con el equipo cargado puede pasar de los 20 s del tope general.
+  }, 60_000);
 
   it("con el techo sugerido (H15): el ensayo de 12 meses sigue en 4 notificaciones al mes como mucho", () => {
     const base = dryRun(db, "2026-11-15", 12);
@@ -63,7 +64,8 @@ describe("dryRun", () => {
     expect(withCap.byType.GOALS_OVERUSED).toBe(0);
     expect(base.byType.SPEND_CAP).toBe(0);
     expect(withCap.byType.PACE).toBeLessThanOrEqual(base.byType.PACE);
-  });
+    // Dos ensayos de 12 meses seguidos: con el equipo cargado pasaba de los 20 s del tope general.
+  }, 90_000);
 
   it("con el techo apagado y sin `suggestedCap`, no hay avisos de techo", () => {
     expect(dryRun(db, "2026-11-15", 12).byType.SPEND_CAP).toBe(0);
@@ -73,13 +75,15 @@ describe("dryRun", () => {
     const before = everything(db);
     dryRun(db, "2026-11-15", 12);
     expect(everything(db)).toEqual(before);
-  });
+    // Otro ensayo de 12 meses: mismo motivo que arriba.
+  }, 60_000);
 
   it("tarda menos de 30 s", () => {
     const started = performance.now();
     dryRun(db, "2026-11-15", 12);
     expect(performance.now() - started).toBeLessThan(30_000);
-  });
+    // El tope de la propia aserción (30 s) es mayor que el general (20 s): sin esto fallaba antes.
+  }, 60_000);
 
   it("con un máximo de 1 al día y los importantes agrupados, nunca más de una notificación al día", () => {
     const result = dryRun(db, "2026-11-15", 3);

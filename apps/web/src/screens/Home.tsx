@@ -1,4 +1,11 @@
-import { alertText, type HomeInput, homeView, type ReadyView, spendingView } from "@finanzas/panel";
+import {
+  alertText,
+  type HomeInput,
+  homeView,
+  type ReadyView,
+  spendingView,
+  TEXTS,
+} from "@finanzas/panel";
 import { PanelResponse } from "@finanzas/schema/api";
 import type { ReactNode } from "react";
 import { useApi } from "../ApiContext";
@@ -142,6 +149,9 @@ export function Home({ now = () => new Date() }: { now?: () => Date } = {}) {
       ? { status: "loading" }
       : { status: "error", cause: s.error ?? "Error desconocido." };
   const view = homeView(input, now());
+  // Sin cuentas, `homeView` manda «Abrir la web», que desde la web no lleva a ningún sitio: aquí se
+  // vuelve a intentar el asistente de inicio recargando la página.
+  const sinCuentas = view.kind === "empty" && view.title === TEXTS.noAccountsTitle;
   return (
     <section className="pantalla inicio ancha">
       {view.kind === "loading" && <Cargando />}
@@ -152,18 +162,31 @@ export function Home({ now = () => new Date() }: { now?: () => Date } = {}) {
             <EstadoCentro
               icono="upload_file"
               titulo={view.title}
-              acciones={view.actions.map((a, i) => (
-                <Pildora
-                  key={a.href}
-                  variante={i === 0 ? "prim" : "sec"}
-                  {...(i === 0 ? { icono: "upload_file" as const } : {})}
-                  onClick={() => go(a.href)}
-                >
-                  {a.label}
-                </Pildora>
-              ))}
+              acciones={
+                sinCuentas
+                  ? [
+                      <Pildora
+                        key="recargar"
+                        variante="prim"
+                        icono="refresh"
+                        onClick={() => window.location.reload()}
+                      >
+                        {TEXTS.noAccountsWebAction}
+                      </Pildora>,
+                    ]
+                  : view.actions.map((a, i) => (
+                      <Pildora
+                        key={a.href}
+                        variante={i === 0 ? "prim" : "sec"}
+                        {...(i === 0 ? { icono: "upload_file" as const } : {})}
+                        onClick={() => go(a.href)}
+                      >
+                        {a.label}
+                      </Pildora>
+                    ))
+              }
             >
-              {view.text}
+              {sinCuentas ? TEXTS.noAccountsWebText : view.text}
             </EstadoCentro>
           </Cristal>
         </>

@@ -128,6 +128,15 @@ const Iban = z
   .pipe(z.string().regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "El IBAN no es válido"));
 
 /**
+ * Los últimos dígitos del número de cuenta (de 4 a 10), para reconocer sus extractos cuando no se
+ * escribe el IBAN entero (encargo 019).
+ */
+export const AccountDigits = z
+  .string()
+  .transform((s) => s.replace(/\s+/g, ""))
+  .pipe(z.string().regex(/^\d{4,10}$/, "Escribe de 4 a 10 dígitos"));
+
+/**
  * El inicio de una cuenta. `CUTOFF`: su saldo al terminar `balanceAsOf`; la cuenta se abre el día
  * siguiente. `FROM_EXTRACT`: lo pone el primer extracto que se suba.
  */
@@ -141,20 +150,28 @@ export type AccountOpening = z.infer<typeof AccountOpening>;
 export const AccountCreate = z.object({
   template: AccountTemplateId,
   name: AccountName,
-  /** Para conectar con el banco (se empareja por IBAN). */
+  /** Para conectar con el banco (se empareja por IBAN) y reconocer sus extractos. */
   iban: Iban.optional(),
+  /** Sin IBAN, los últimos dígitos de la cuenta: también reconocen sus extractos (019). */
+  digits: AccountDigits.optional(),
   /** Una tarjeta de crédito es una deuda: `LIABILITY`. Por defecto, `ASSET`. */
   type: z.enum(["ASSET", "LIABILITY"]).default("ASSET"),
   opening: AccountOpening,
 });
 export type AccountCreate = z.input<typeof AccountCreate>;
 
-/** `PATCH /api/accounts/:id`: el nombre siempre; el inicio, solo mientras se está empezando. */
+/**
+ * `PATCH /api/accounts/:id`: el nombre y archivarla, siempre; el IBAN y los dígitos, en las de la
+ * app; el inicio, mientras se está empezando o la cuenta no tiene movimientos.
+ */
 export const AccountPatch = z
   .object({
     name: AccountName.optional(),
     iban: Iban.nullable().optional(),
+    digits: AccountDigits.nullable().optional(),
     opening: AccountOpening.optional(),
+    /** Archivada: deja de salir y de contar (019). Solo sin saldo o sin movimientos. */
+    archived: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "No hay nada que guardar" });
 export type AccountPatch = z.input<typeof AccountPatch>;

@@ -29,7 +29,7 @@ import { conflict, invalid, notFound } from "../books/errors";
 import { type Db, foldText } from "../db/db";
 import { FUND } from "../fund/config";
 import { ensureFundAccount } from "../fund/setup";
-import { getAccount, saveAccount } from "../import/ledger";
+import { computeBalances, getAccount, saveAccount } from "../import/ledger";
 import type { Manifest, ManifestAccount } from "../import/manifest";
 import {
   hasMovements,
@@ -71,9 +71,19 @@ function slug(text: string): string {
     .slice(0, 40);
 }
 
-function newAccountId(db: Db, template: AccountTemplate, name: string): string {
+/**
+ * El identificador de una cuenta nueva. No puede coincidir con una de la base ni con una del
+ * manifiesto aún sin importar (019): si no, al importar se mezclarían las dos.
+ */
+function newAccountId(
+  db: Db,
+  template: AccountTemplate,
+  name: string,
+  manifest: Manifest | undefined,
+): string {
+  const inManifest = new Set(manifest?.accounts.map((a) => a.id) ?? []);
   if (template.fixedId !== null) {
-    if (getAccount(db, template.fixedId) !== undefined) {
+    if (getAccount(db, template.fixedId) !== undefined || inManifest.has(template.fixedId)) {
       throw conflict(`Ya tienes una cuenta de ${template.label}: solo puede haber una.`);
     }
     return template.fixedId;
@@ -83,7 +93,11 @@ function newAccountId(db: Db, template: AccountTemplate, name: string): string {
     .filter((w) => w !== template.idPrefix && w !== "");
   const base = [template.idPrefix, ...words].join("-") || template.idPrefix;
   let id = base;
-  for (let n = 2; RESERVED_IDS.has(id) || getAccount(db, id) !== undefined; n++)
+  for (
+    let n = 2;
+    RESERVED_IDS.has(id) || inManifest.has(id) || getAccount(db, id) !== undefined;
+    n++
+  )
     id = `${base}-${n}`;
   return id;
 }
@@ -120,7 +134,11 @@ function followPias(db: Db, accountId: string, exists: boolean): void {
 }
 
 /** `POST /api/accounts`. Devuelve la cuenta creada. */
-export function createAccount(db: Db, input: CreateInput, ctx: { now: string; today: string }) {
+export function createAccount(
+  db: Db,
+  input: CreateInput,
+  ctx: { now: string; today: string; manifest?: Manifest | undefined },
+) {
   const template = accountTemplate(input.template);
   if (template === undefined) throw invalid("Esa entidad no existe.");
   if (input.opening.kind === "FROM_EXTRACT" && !template.fromExtract) {
@@ -128,7 +146,7 @@ export function createAccount(db: Db, input: CreateInput, ctx: { now: string; to
       `Los extractos de ${template.label} no traen el saldo. Pon el saldo de la cuenta a una fecha.`,
     );
   }
-  const id = newAccountId(db, template, input.name);
+  const id = newAccountId(db, template, input.name, ctx.manifest);
   const opening = openingOf(input.opening, ctx.today);
   const account = Account.parse({
     id,
@@ -141,8 +159,8 @@ export function createAccount(db: Db, input: CreateInput, ctx: { now: string; to
   saveAccount(db, account);
   db.prepare(
     `INSERT INTO account_setup (account_id, template, parsers_json, opening_kind,
-       opening_resolved_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+       opening_resolved_at, created_at, digits)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     template.id,
@@ -150,6 +168,7 @@ export function createAccount(db: Db, input: CreateInput, ctx: { now: string; to
     input.opening.kind,
     input.opening.kind === "CUTOFF" ? ctx.now : null,
     ctx.now,
+    input.digits ?? null,
   );
   followFund(db, id);
   followPias(db, id, true);
@@ -169,17 +188,24 @@ export function patchAccount(
     throw notFound("No existe esa cuenta.");
   }
   const row = setupRow(db, id);
-  if (row === undefined && (patch.iban !== undefined || patch.opening !== undefined)) {
+  if (
+    row === undefined &&
+    (patch.iban !== undefined || patch.digits !== undefined || patch.opening !== undefined)
+  ) {
     throw conflict(
       "Esta cuenta viene del manifiesto del servidor: su IBAN y su inicio se cambian allí.",
     );
   }
+  if (patch.archived !== undefined) setArchived(db, id, patch.archived);
   if (patch.name !== undefined) {
     db.prepare("UPDATE accounts SET name = ? WHERE id = ?").run(patch.name, id);
   }
   if (patch.iban !== undefined) {
     db.prepare("UPDATE accounts SET iban = ? WHERE id = ?").run(patch.iban, id);
     if (patch.iban !== null) linkBankAccountByIban(db, id, patch.iban);
+  }
+  if (patch.digits !== undefined) {
+    db.prepare("UPDATE account_setup SET digits = ? WHERE account_id = ?").run(patch.digits, id);
   }
   if (patch.opening !== undefined && row !== undefined) {
     if (!openingEditable(db, id)) {
@@ -209,6 +235,34 @@ export function patchAccount(
     ).run(patch.opening.kind, patch.opening.kind === "CUTOFF" ? ctx.now : null, id);
     followFund(db, id);
   }
+}
+
+/**
+ * Archivar (019): la cuenta deja de salir y de contar en el saldo, así que solo se archiva sin
+ * dinero dentro o sin movimientos (una dada de alta por error). Se recupera desde Ajustes.
+ */
+function setArchived(db: Db, id: string, archived: boolean): void {
+  if (archived && hasMovements(db, id)) {
+    const balance = computeBalances(db).get(id) ?? 0;
+    if (balance !== 0) {
+      throw conflict(
+        "Esta cuenta aún tiene dinero: archivada dejaría de contar. Pasa antes su saldo a otra cuenta.",
+      );
+    }
+  }
+  if (archived && id === FUND.cashAccountId && hasMovements(db, FUND.accountId)) {
+    throw conflict("El fondo de MyInvestor cuelga de esta cuenta: no se archiva.");
+  }
+  db.prepare("UPDATE accounts SET archived = ? WHERE id = ?").run(archived ? 1 : 0, id);
+}
+
+/** Las cuentas propias archivadas, para recuperarlas desde Ajustes. */
+export function archivedAccounts(db: Db): Array<{ id: string; name: string }> {
+  return db
+    .prepare(
+      "SELECT id, name FROM accounts WHERE archived = 1 AND type IN ('ASSET', 'LIABILITY') ORDER BY name",
+    )
+    .all() as unknown as Array<{ id: string; name: string }>;
 }
 
 /** `DELETE /api/accounts/:id`: solo una cuenta de la app, mientras se empieza y sin movimientos. */

@@ -102,7 +102,10 @@ import {
   MergeCategoryResponse,
   MonthDetailResponse,
   MonthQuery,
+  MoveOrphanRules,
+  MoveOrphanRulesResponse,
   OkResponse,
+  OrphanRulesResponse,
   PanelResponse,
   PatchEntryRequest,
   PaydayCandidatesResponse,
@@ -199,7 +202,16 @@ import {
   rejectFundItem,
   reviewQueue,
 } from "../books/review";
-import { applyRule, createRule, deleteRule, getRule, listRules, updateRule } from "../books/rules";
+import {
+  applyRule,
+  createRule,
+  deleteRule,
+  getRule,
+  listRules,
+  moveOrphanRules,
+  orphanRules,
+  updateRule,
+} from "../books/rules";
 import { spending } from "../books/spending";
 import { reviewRate } from "../books/stats";
 import { confirmTransfer, rejectTransfer } from "../books/transfers";
@@ -291,13 +303,17 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   // Alta y corrección desde la app (encargo 018).
   app.post("/api/accounts", async (c) => {
     const input = await jsonBody(c, AccountCreate);
-    const account = tx(() => createAccount(db, input, { now: now(), today: todayOf() }));
+    const account = tx(() =>
+      createAccount(db, input, { now: now(), today: todayOf(), manifest: deps.manifest }),
+    );
     return accountReply(c, account.id, 201);
   });
   app.patch("/api/accounts/:id", async (c) => {
     const patch = await jsonBody(c, AccountPatch);
     const id = c.req.param("id");
     tx(() => patchAccount(db, id, patch, { now: now(), today: todayOf() }));
+    // Archivada ya no sale en la lista de cuentas: no hay resumen que devolver (019).
+    if (patch.archived === true) return c.body(null, 204);
     return accountReply(c, id);
   });
   app.delete("/api/accounts/:id", (c) => {
@@ -402,6 +418,16 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
 
   // --- Reglas ----------------------------------------------------------------------------
   app.get("/api/rules", (c) => reply(c, RulesResponse, { rules: listRules(db) }));
+  // Reglas de una cuenta que ya no existe (019): se pasan a otra o a todas.
+  app.get("/api/rules/orphans", (c) => reply(c, OrphanRulesResponse, { orphans: orphanRules(db) }));
+  app.post("/api/rules/orphans/move", async (c) => {
+    const { from, to } = await jsonBody(c, MoveOrphanRules);
+    return reply(
+      c,
+      MoveOrphanRulesResponse,
+      tx(() => moveOrphanRules(db, from, to)),
+    );
+  });
   app.post("/api/rules", async (c) => {
     const request = await jsonBody(c, CreateRuleRequest);
     const rule = tx(() => createRule(db, request, { id: deps.newId(), now: now() }));
