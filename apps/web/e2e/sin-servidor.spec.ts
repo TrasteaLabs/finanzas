@@ -14,11 +14,19 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const TOKEN = "e2e-sin-servidor-0123456789abcdef0123456789";
 const root = resolve(import.meta.dirname, "..", "..", "..");
 const fixtures = join(root, "fixtures", "inventados");
-const MYINVESTOR = "Movimientos Mi Cuenta MyInvestor ES0099990002000000000003.csv";
+const EXTRACTOS = [
+  "Movimientos cuenta personal ES0099990001000000000001.xlsx",
+  "Movimientos Mi Cuenta MyInvestor ES0099990002000000000003.csv",
+];
 
 const dir = mkdtempSync(join(tmpdir(), "finanzas-e2e-sin-servidor-"));
 const manifestPath = join(dir, "manifest.json");
-writeFileSync(manifestPath, readFileSync(join(fixtures, "manifest.json")));
+// Solo las dos cuentas cuyos extractos se importan: el panel pide todas las del manifiesto.
+const base = JSON.parse(readFileSync(join(fixtures, "manifest.json"), "utf8"));
+base.accounts = base.accounts.filter((a: { id: string }) =>
+  ["bbva-personal", "myinvestor-cuenta"].includes(a.id),
+);
+writeFileSync(manifestPath, JSON.stringify(base));
 let server: ChildProcess | null = null;
 
 async function arrancar() {
@@ -59,14 +67,16 @@ async function parar() {
 
 test.beforeAll(async () => {
   await arrancar();
-  const form = new FormData();
-  form.append("file", new File([readFileSync(join(fixtures, MYINVESTOR))], MYINVESTOR));
-  const r = await fetch(`${BASE}/api/imports`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${TOKEN}` },
-    body: form,
-  });
-  expect(r.ok).toBe(true);
+  for (const name of EXTRACTOS) {
+    const form = new FormData();
+    form.append("file", new File([readFileSync(join(fixtures, name))], name));
+    const r = await fetch(`${BASE}/api/imports`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}` },
+      body: form,
+    });
+    expect(r.ok, name).toBe(true);
+  }
 });
 
 test.afterAll(async () => {
@@ -94,15 +104,16 @@ test("sin servidor la web abre con lo último, avisa y no deja escribir; al volv
     await page.goto(`${BASE}/#/${ruta}`);
     await page.waitForLoadState("networkidle");
   }
-  const saldo = await page.locator("main").innerText();
+  await expect(page.getByTestId("gasto-mes")).toBeVisible();
+  const saldo = await page.getByTestId("gasto-mes").innerText();
   await page.waitForTimeout(800); // la caja se escribe en IndexedDB cada medio segundo
 
   await parar();
   await page.reload();
   const banda = page.getByTestId("sin-conexion");
   await expect(banda).toHaveText(/^Sin conexión con el servidor\. Datos de hoy, \d\d:\d\d$/);
-  // Lo de antes, tal cual: los mismos textos de Inicio que con servidor.
-  await expect(page.locator("main")).toContainText(saldo.split("\n").slice(0, 3).join("\n"));
+  // Lo de antes, tal cual: el mismo gasto del mes que con servidor.
+  await expect.poll(() => page.getByTestId("gasto-mes").innerText()).toBe(saldo);
 
   // Ajustes, sin servidor: lo que escribe está apagado y dice por qué.
   await page.goto(`${BASE}/#/ajustes`);

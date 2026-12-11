@@ -24,6 +24,7 @@ function serviceWorker(): Plugin {
   return {
     name: "finanzas-service-worker",
     apply: "build",
+    enforce: "post",
     generateBundle(_options, bundle) {
       const sw = readFileSync(fuente, "utf8");
       const precache = [
