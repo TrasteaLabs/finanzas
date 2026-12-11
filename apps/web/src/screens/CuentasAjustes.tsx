@@ -1,0 +1,165 @@
+/**
+ * Ajustes, «Cuentas» (encargo 019): dar de alta una cuenta con el arranque ya terminado, cambiarle
+ * el nombre, el IBAN o los últimos dígitos, y archivarla o recuperarla. Usa la misma hoja que el
+ * asistente (`CuentaForm`).
+ */
+import { formatCents, TEXTS } from "@finanzas/panel";
+import { ACCOUNT_TEMPLATES, accountTemplate } from "@finanzas/schema";
+import { type AccountSummary, SetupResponse } from "@finanzas/schema/api";
+import { useState } from "react";
+import { z } from "zod";
+import { useApi } from "../ApiContext";
+import { Pildora } from "../cristal";
+import { Status } from "../ui";
+import { useLoad } from "../useLoad";
+import { CuentaForm, madridToday } from "./Setup";
+
+/** Lo pequeño de cada cuenta: su banco y su saldo de hoy, o que espera su primer extracto. */
+function subDe(a: AccountSummary): string {
+  const label = (a.setup && accountTemplate(a.setup.template)?.label) ?? a.institution ?? "Cuenta";
+  if (a.setup?.pending) return `${label} · ${TEXTS.pendingAccount}`;
+  return `${label} · ${formatCents(a.balanceCents)}`;
+}
+
+export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date }) {
+  const api = useApi();
+  const s = useLoad(() => api.get("/api/setup", SetupResponse), "ajustes-cuentas");
+  const [editando, setEditando] = useState<string | "nueva" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const today = madridToday(now());
+
+  async function archivar(id: string, archived: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.send("PATCH", `/api/accounts/${encodeURIComponent(id)}`, z.unknown(), {
+        archived,
+      });
+      s.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="cristal tarjeta ajuste-grupo" aria-label="Tus cuentas">
+      <div className="t-cab">
+        <h4>Tus cuentas</h4>
+      </div>
+      <Status s={s} filas={3}>
+        {(d) => {
+          const taken = new Set(d.accounts.map((a) => a.id));
+          const plantillas = ACCOUNT_TEMPLATES.filter(
+            (t) => t.fixedId === null || !taken.has(t.fixedId),
+          );
+          // Las del manifiesto aún sin importar no se cambian desde aquí: no están en la base.
+          const cuentas = d.accounts.filter((a) => a.imported);
+          return (
+            <>
+              <ul className="cuentas-arranque">
+                {cuentas.map((a) =>
+                  editando === a.id ? (
+                    <li key={a.id}>
+                      <CuentaForm
+                        data={d}
+                        today={today}
+                        cuenta={a}
+                        plantillas={plantillas}
+                        onCancel={() => setEditando(null)}
+                        onSaved={() => {
+                          setEditando(null);
+                          s.reload();
+                        }}
+                      />
+                    </li>
+                  ) : (
+                    <li key={a.id} className="fila-cuenta" data-testid="cuenta-ajustes">
+                      <div>
+                        <div className="n">{a.name}</div>
+                        <div className="s">{subDe(a)}</div>
+                      </div>
+                      <div className="acc">
+                        <Pildora
+                          mini
+                          onClick={() => setEditando(a.id)}
+                          aria-label={`Cambiar ${a.name}`}
+                        >
+                          Cambiar
+                        </Pildora>
+                        <Pildora
+                          mini
+                          disabled={busy}
+                          aria-label={`Archivar ${a.name}`}
+                          onClick={() => void archivar(a.id, true)}
+                        >
+                          Archivar
+                        </Pildora>
+                      </div>
+                    </li>
+                  ),
+                )}
+              </ul>
+              {error && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+              {editando === "nueva" ? (
+                <CuentaForm
+                  data={d}
+                  today={today}
+                  plantillas={plantillas}
+                  despues
+                  onCancel={() => setEditando(null)}
+                  onSaved={() => {
+                    setEditando(null);
+                    s.reload();
+                  }}
+                />
+              ) : (
+                editando === null && (
+                  <div>
+                    <Pildora icono="add" onClick={() => setEditando("nueva")}>
+                      Añadir una cuenta
+                    </Pildora>
+                  </div>
+                )
+              )}
+              <p className="pie">
+                Archivar una cuenta la quita de la app sin borrar nada. Solo se puede sin dinero
+                dentro, o si aún no tiene movimientos.
+              </p>
+              {(d.archived ?? []).length > 0 && (
+                <>
+                  <h5 className="sub-t">Archivadas</h5>
+                  <ul className="cuentas-arranque">
+                    {(d.archived ?? []).map((a) => (
+                      <li key={a.id} className="fila-cuenta">
+                        <div>
+                          <div className="n">{a.name}</div>
+                        </div>
+                        <div className="acc">
+                          <Pildora
+                            mini
+                            disabled={busy}
+                            aria-label={`Recuperar ${a.name}`}
+                            onClick={() => void archivar(a.id, false)}
+                          >
+                            Recuperar
+                          </Pildora>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          );
+        }}
+      </Status>
+    </section>
+  );
+}

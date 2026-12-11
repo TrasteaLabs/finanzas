@@ -97,10 +97,16 @@ export const AccountSummary = z.object({
       openingKind: z.enum(["CUTOFF", "FROM_EXTRACT"]),
       pending: z.boolean(),
       editable: z.boolean(),
+      /** Los últimos dígitos de la cuenta, si se escribieron en vez del IBAN (019). */
+      digits: z.string().optional(),
     })
     .optional(),
 });
 export type AccountSummary = z.infer<typeof AccountSummary>;
+
+/** Una cuenta archivada (019): ya no sale ni cuenta, pero se puede recuperar desde Ajustes. */
+export const ArchivedAccount = z.object({ id: Id, name: z.string().min(1) });
+export type ArchivedAccount = z.infer<typeof ArchivedAccount>;
 
 /**
  * Cuentas que Patrimonio cuenta en «Inversiones» y no en «Cuentas» (013): el fondo de MyInvestor y
@@ -116,6 +122,8 @@ export const SetupResponse = z.object({
   state: SetupState,
   start: StartSettings.nullable(),
   accounts: z.array(AccountSummary),
+  /** Las archivadas (019); ausente en un servidor anterior. */
+  archived: z.array(ArchivedAccount).optional(),
 });
 export type SetupResponse = z.infer<typeof SetupResponse>;
 
@@ -952,6 +960,8 @@ export const PanelAccount = z.object({
    * Ausente en un servidor anterior.
    */
   inTotalCents: Cents.optional(),
+  /** Espera su primer extracto para saber su saldo (019): sin cifra y fuera del total. */
+  pending: z.boolean().optional(),
 });
 export type PanelAccount = z.infer<typeof PanelAccount>;
 

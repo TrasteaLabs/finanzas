@@ -10,7 +10,7 @@ import type { Db } from "../db/db";
 import type { Manifest } from "../import/manifest";
 import { getAppSettings, saveStart } from "../plan/settings";
 import { accountSummaries } from "../server/accounts";
-import { followFund, hasMovements, setupRows } from "./accounts";
+import { archivedAccounts, followFund, hasMovements, setupRows } from "./accounts";
 
 type SetupPutInput = z.output<typeof SetupPut>;
 
@@ -30,7 +30,12 @@ export function setupResponse(
 ): z.input<typeof SetupResponse> {
   const { start } = getAppSettings(db);
   const accounts = accountSummaries(db, manifest, today);
-  return { state: setupState(start, accounts.length), start, accounts };
+  return {
+    state: setupState(start, accounts.length),
+    start,
+    accounts,
+    archived: archivedAccounts(db),
+  };
 }
 
 /**

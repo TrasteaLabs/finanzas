@@ -156,16 +156,28 @@ describe("tarjetas y apps de notificaciones (3b)", () => {
   });
 });
 
-describe("loadManifestOption (encargo 018)", () => {
+describe("loadManifestOption (encargos 018 y 019)", () => {
   const dev = `${FIXTURES}manifest.json`;
   it("none: ninguno, aunque exista el de desarrollo", () => {
-    expect(loadManifestOption("none", dev)).toBeUndefined();
+    expect(loadManifestOption("none", undefined, dev)).toBeUndefined();
+    expect(loadManifestOption(undefined, "none", dev)).toBeUndefined();
   });
   it("sin pedir ninguno: el de desarrollo si existe; si no, ninguno", () => {
-    expect(loadManifestOption(undefined, dev)?.accounts.length).toBeGreaterThan(0);
-    expect(loadManifestOption("", dev, () => false)).toBeUndefined();
+    expect(loadManifestOption(undefined, undefined, dev)?.accounts.length).toBeGreaterThan(0);
+    expect(loadManifestOption("", "", dev, { fileExists: () => false })).toBeUndefined();
   });
-  it("uno pedido que no existe falla, no se ignora", () => {
-    expect(() => loadManifestOption("no-existe.json", dev)).toThrow();
+  it("uno pedido con --manifest que no existe falla, no se ignora", () => {
+    expect(() => loadManifestOption("no-existe.json", undefined, dev)).toThrow();
+  });
+  it("el de FINANZAS_MANIFEST que no existe se salta con aviso, como al arrancar en Docker", () => {
+    const warnings: string[] = [];
+    const m = loadManifestOption(undefined, "/config/manifest.json", dev, {
+      warn: (l) => warnings.push(l),
+    });
+    expect(m).toBeUndefined();
+    expect(warnings).toEqual([
+      "Aviso: no existe /config/manifest.json; se sigue sin manifiesto, con las cuentas dadas de alta en la web.",
+    ]);
+    expect(loadManifestOption(undefined, dev, "otro.json")?.accounts.length).toBeGreaterThan(0);
   });
 });

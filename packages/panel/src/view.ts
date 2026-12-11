@@ -52,6 +52,8 @@ export interface PanelData {
     projection?: { cents: number; plannedCount: number } | null | undefined;
     /** Con lo que cuenta en el saldo total (013); ausente en un servidor anterior. */
     inTotalCents?: number | undefined;
+    /** Espera su primer extracto (019): sin cifra. */
+    pending?: boolean | undefined;
   }[];
   history: readonly { month: string; date: string; closeCents: number }[];
   incomeExpense: {
@@ -381,6 +383,7 @@ export const TEXTS = {
   noFundPrice: "Aún no hay precio del fondo",
   noGain: "Ni ganas ni pierdes",
   noStatement: "Aún no has importado el extracto de MyInvestor",
+  pendingAccount: "esperando el primer extracto",
   noAccountsTitle: "Aún no hay ninguna cuenta",
   noAccountsText:
     "Se empieza en la web, desde el PC. Allí eliges cómo empezar y das de alta tus cuentas.",
@@ -677,6 +680,7 @@ function accountChip(
   const base =
     a.updatedAt === null ? SOURCE[a.source] : `${SOURCE[a.source]} · ${when(a.updatedAt, today)}`;
   const head = { accountId: a.accountId, name: a.name };
+  if (a.pending === true) return { ...head, sub: TEXTS.pendingAccount, value: "" };
   if (a.marketValueCents != null) {
     return {
       ...head,
@@ -851,7 +855,14 @@ function ready(panel: PanelData): ReadyView {
     month: monthSummary(panel, month, expenseAverage),
     accounts: panel.accounts.map((a) => {
       const chip = accountChip(a, today);
-      return { ...chip, label: spoken(`${chip.name}: ${chip.value}, ${chip.sub}`) };
+      return {
+        ...chip,
+        label: spoken(
+          chip.value === ""
+            ? `${chip.name}: ${chip.sub}`
+            : `${chip.name}: ${chip.value}, ${chip.sub}`,
+        ),
+      };
     }),
     recent: panel.recent.map((e) => ({
       id: e.id,

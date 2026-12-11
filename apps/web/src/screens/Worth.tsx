@@ -232,6 +232,7 @@ function ZonaCuentas({
                 <span className="s">
                   {[
                     a.institution,
+                    a.setup?.pending ? TEXTS.pendingAccount : null,
                     a.lastMovementDate
                       ? `último movimiento ${shortDate(a.lastMovementDate)}`
                       : a.imported
@@ -250,7 +251,9 @@ function ZonaCuentas({
                 </span>
               </span>
               {/* Lo mismo que cuenta el patrimonio: con lo previsto, si lo hay (así la suma cuadra). */}
-              <span className="v">{signed(a.projection?.cents ?? a.balanceCents)}</span>
+              <span className="v">
+                {a.setup?.pending ? "" : signed(a.projection?.cents ?? a.balanceCents)}
+              </span>
             </a>
           ))}
         </div>

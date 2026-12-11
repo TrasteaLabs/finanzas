@@ -1038,6 +1038,11 @@ CREATE TABLE account_setup (
 );
 `;
 
+// Encargo 019: los últimos dígitos de una cuenta de la app, para reconocer sus extractos sin IBAN.
+const V22 = `
+ALTER TABLE account_setup ADD COLUMN digits TEXT;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: "Esquema v2: categorías, reglas, revisión y transferencias", sql: V2 },
   { version: 3, name: "Notificaciones del móvil y conciliación con el extracto", sql: V3 },
@@ -1071,6 +1076,7 @@ export const MIGRATIONS: readonly Migration[] = [
     sql: V20,
   },
   { version: 21, name: "Empezar de cero: cuentas dadas de alta desde la app", sql: V21 },
+  { version: 22, name: "Cuentas: últimos dígitos para reconocer sus extractos", sql: V22 },
 ];
 
 /** Versión de esquema que espera esta versión de la aplicación. */

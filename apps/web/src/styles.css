@@ -657,6 +657,12 @@ button:disabled {
   display: flex;
   gap: 8px;
 }
+.ajuste-grupo .sub-t {
+  margin: 8px 0 0;
+  font-size: var(--t-titleSmall);
+  line-height: var(--l-titleSmall);
+  color: var(--ink-2);
+}
 .cuenta-form {
   display: grid;
   gap: 14px;

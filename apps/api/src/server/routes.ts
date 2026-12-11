@@ -291,13 +291,17 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   // Alta y corrección desde la app (encargo 018).
   app.post("/api/accounts", async (c) => {
     const input = await jsonBody(c, AccountCreate);
-    const account = tx(() => createAccount(db, input, { now: now(), today: todayOf() }));
+    const account = tx(() =>
+      createAccount(db, input, { now: now(), today: todayOf(), manifest: deps.manifest }),
+    );
     return accountReply(c, account.id, 201);
   });
   app.patch("/api/accounts/:id", async (c) => {
     const patch = await jsonBody(c, AccountPatch);
     const id = c.req.param("id");
     tx(() => patchAccount(db, id, patch, { now: now(), today: todayOf() }));
+    // Archivada ya no sale en la lista de cuentas: no hay resumen que devolver (019).
+    if (patch.archived === true) return c.body(null, 204);
     return accountReply(c, id);
   });
   app.delete("/api/accounts/:id", (c) => {

@@ -26,7 +26,7 @@ describe("primera vez: sin manifiesto ni cuentas", () => {
   it("el servidor arranca vacío y pide empezar", async () => {
     const r = await api.get<SetupResponse>("/api/setup");
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ state: "NEEDED", start: null, accounts: [] });
+    expect(r.body).toEqual({ state: "NEEDED", start: null, accounts: [], archived: [] });
     expect((await api.get<{ accounts: unknown[] }>("/api/accounts")).body.accounts).toEqual([]);
   });
 

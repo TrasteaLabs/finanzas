@@ -115,8 +115,10 @@ export function main(argv: string[], io: Io): number {
     }
 
     const fileManifest = loadManifestOption(
-      values.manifest ?? io.env.FINANZAS_MANIFEST,
+      values.manifest,
+      io.env.FINANZAS_MANIFEST,
       DEFAULT_MANIFEST,
+      { warn: (line) => io.err(line) },
     );
 
     if (values.verify !== undefined) {

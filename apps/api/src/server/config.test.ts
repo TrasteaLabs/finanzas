@@ -147,7 +147,12 @@ describe("start", () => {
         const res = await fetch("http://127.0.0.1:18797/api/setup", {
           headers: { authorization: `Bearer ${TOKEN}` },
         });
-        expect(await res.json()).toEqual({ state: "NEEDED", start: null, accounts: [] });
+        expect(await res.json()).toEqual({
+          state: "NEEDED",
+          start: null,
+          accounts: [],
+          archived: [],
+        });
       } finally {
         await running.close();
       }

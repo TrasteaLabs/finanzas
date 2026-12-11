@@ -77,8 +77,10 @@ export async function main(argv: string[], io: BankSyncIo): Promise<number> {
     db = openDb(values.db ?? io.env.FINANZAS_DB_PATH ?? DEFAULT_DB);
     // Sin manifiesto, las cuentas salen de la base (encargo 018).
     const manifest = loadManifestOption(
-      values.manifest ?? io.env.FINANZAS_MANIFEST,
+      values.manifest,
+      io.env.FINANZAS_MANIFEST,
       DEFAULT_MANIFEST,
+      { warn: (line) => io.err(line) },
     );
     const bank = new BankService({
       db,

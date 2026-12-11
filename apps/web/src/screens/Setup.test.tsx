@@ -251,6 +251,7 @@ describe("paso 2: tus cuentas", () => {
       expect(calls.find((c) => c.key === "PATCH /api/accounts/bbva-nomina")?.body).toEqual({
         name: "Nómina",
         iban: null,
+        digits: null,
       }),
     );
   });

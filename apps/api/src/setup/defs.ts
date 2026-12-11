@@ -16,6 +16,8 @@ export interface SetupRow {
   openingKind: AccountOpening["kind"];
   /** `null` mientras una cuenta `FROM_EXTRACT` espera a su primer extracto. */
   openingResolvedAt: string | null;
+  /** Los últimos dígitos de la cuenta, si se escribieron (019). */
+  digits: string | null;
 }
 
 interface RawSetupRow {
@@ -24,6 +26,8 @@ interface RawSetupRow {
   parsers_json: string | null;
   opening_kind: AccountOpening["kind"];
   opening_resolved_at: string | null;
+  /** Desde V22; ausente en una base anterior. */
+  digits?: string | null;
 }
 
 const toSetupRow = (r: RawSetupRow): SetupRow => ({
@@ -32,6 +36,7 @@ const toSetupRow = (r: RawSetupRow): SetupRow => ({
   parsers: r.parsers_json === null ? null : (JSON.parse(r.parsers_json) as string[]),
   openingKind: r.opening_kind,
   openingResolvedAt: r.opening_resolved_at,
+  digits: r.digits ?? null,
 });
 
 /** Versión de la base desde la que existe `account_setup` (V21). Antes no hay cuentas de la app. */
@@ -85,6 +90,7 @@ function asManifestAccount(account: Account, row: SetupRow): ManifestAccount {
     type: account.type === "LIABILITY" ? "LIABILITY" : "ASSET",
     ...(account.institution === undefined ? {} : { institution: account.institution }),
     ...(account.iban === undefined ? {} : { iban: account.iban }),
+    ...(row.digits === null ? {} : { digits: row.digits }),
     openingDate: account.openingDate,
     openingBalanceCents: account.openingBalanceCents,
     openingSource:

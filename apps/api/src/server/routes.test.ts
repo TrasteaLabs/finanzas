@@ -384,7 +384,7 @@ describe("importaciones", () => {
 
     const unknown = await api.upload("nuevo.csv", A);
     expect(unknown.status).toBe(400);
-    expect((unknown.body as { error: string }).error).toContain("añádelo al manifiesto");
+    expect((unknown.body as { error: string }).error).toContain("elige la cuenta");
     const noAccount = await api.upload("nuevo.csv", A, "zzz");
     expect(noAccount.body).toEqual({ error: 'La cuenta "zzz" no está en el manifiesto' });
 

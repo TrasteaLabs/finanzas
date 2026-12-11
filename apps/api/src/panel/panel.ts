@@ -233,7 +233,9 @@ function gather(db: Db, now: string, manifest?: Manifest) {
       updatedAt: last?.at ?? null,
       ...(a.marketValueCents == null ? {} : { marketValueCents: a.marketValueCents }),
       ...(a.projection == null ? {} : { projection: a.projection }),
-      inTotalCents: moneyValueOf(a, fundInTotal),
+      // Una cuenta que espera su primer extracto aún no tiene saldo: ni cifra ni total (019).
+      inTotalCents: a.setup?.pending === true ? 0 : moneyValueOf(a, fundInTotal),
+      ...(a.setup?.pending === true ? { pending: true } : {}),
     };
   });
   const totalCents = accounts.reduce((n, a) => n + (a.inTotalCents ?? 0), 0);

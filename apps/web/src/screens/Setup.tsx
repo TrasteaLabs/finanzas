@@ -391,13 +391,26 @@ function Cuentas({
   );
 }
 
-function CuentaForm({
+/** «ES00 1234…» → IBAN; «1234» → últimos dígitos; vacío → ninguno de los dos (019). */
+export function readAccountId(text: string): { iban: string | null; digits: string | null } {
+  const t = text.replace(/\s+/g, "").toUpperCase();
+  if (t === "") return { iban: null, digits: null };
+  if (/^\d{4,10}$/.test(t)) return { iban: null, digits: t };
+  return { iban: t, digits: null };
+}
+
+/**
+ * Alta o cambio de una cuenta: el asistente y Ajustes, «Cuentas» (019). `despues`: con el arranque
+ * ya terminado, la cuenta nueva pide siempre su saldo y la fecha de ese saldo.
+ */
+export function CuentaForm({
   data,
   today,
   cuenta,
   plantillas,
   onCancel,
   onSaved,
+  despues = false,
 }: {
   data: SetupResponse;
   today: string;
@@ -405,32 +418,39 @@ function CuentaForm({
   plantillas: readonly AccountTemplate[];
   onCancel: (() => void) | undefined;
   onSaved: () => void;
+  despues?: boolean;
 }) {
   const api = useApi();
   const editing = cuenta !== undefined;
+  // Una cuenta del manifiesto solo cambia de nombre: su IBAN y su inicio están en el servidor.
+  const deLaApp = !editing || cuenta.setup !== undefined;
   const [templateId, setTemplateId] = useState<AccountTemplateId>(
     cuenta?.setup?.template ?? (plantillas[0]?.id as AccountTemplateId),
   );
   const template = accountTemplate(templateId);
   const [name, setName] = useState(cuenta?.name ?? template?.defaultName ?? "");
   const [nameTouched, setNameTouched] = useState(editing);
-  const [iban, setIban] = useState(cuenta?.iban ?? "");
+  const [iban, setIban] = useState(cuenta?.iban ?? cuenta?.setup?.digits ?? "");
   const [saldo, setSaldo] = useState(
     cuenta && !cuenta.setup?.pending
       ? formatCents(cuenta.openingBalanceCents).replace(/\s*€$/, "")
       : "",
   );
   const { busy, error, setError, act } = useAccion();
-  const mode = data.start?.mode ?? "FROM_ZERO";
-  const cutoff = data.start?.cutoffDate ?? null;
+  const mode = despues ? "WITH_HISTORY" : (data.start?.mode ?? "FROM_ZERO");
+  const cutoff = despues ? null : (data.start?.cutoffDate ?? null);
   const yesterday = dayBefore(today);
   // Empezando de cero, o si sus extractos no traen el saldo, el saldo va a una fecha.
   // Una cuenta que ya sacó su inicio del extracto también deja corregirlo (un Norma 43 no trae saldo
   // por movimiento y la deja en 0).
   const conSaldo =
-    mode === "FROM_ZERO" ||
-    template?.fromExtract !== true ||
-    (cuenta?.setup?.openingKind === "FROM_EXTRACT" && cuenta.setup.pending === false);
+    deLaApp &&
+    cuenta?.setup?.editable !== false &&
+    (despues ||
+      mode === "FROM_ZERO" ||
+      template?.fromExtract !== true ||
+      (cuenta?.setup?.openingKind === "FROM_EXTRACT" && cuenta.setup.pending === false));
+  const conNumero = deLaApp && template !== undefined && template.parsers !== null;
   const [fecha, setFecha] = useState(
     cuenta && !cuenta.setup?.pending ? dayBefore(cuenta.openingDate) : (cutoff ?? yesterday),
   );
@@ -445,26 +465,27 @@ function CuentaForm({
     const opening = conSaldo
       ? { kind: "CUTOFF", balanceAsOf, balanceCents: cents }
       : { kind: "FROM_EXTRACT" };
-    const ibanValue = iban.trim();
+    const numero = readAccountId(iban);
     // Al cambiar una cuenta, el inicio solo se manda si cambia y aún se puede cambiar: así renombrar
     // una cuenta que ya tiene movimientos no choca con su inicio.
     const sameOpening =
       opening.kind === "FROM_EXTRACT"
         ? cuenta?.setup?.openingKind === "FROM_EXTRACT"
         : cuenta?.openingBalanceCents === cents && cuenta?.openingDate === nextDay(balanceAsOf);
-    const sendOpening = !sameOpening && cuenta?.setup?.editable !== false;
+    const sendOpening = deLaApp && !sameOpening && cuenta?.setup?.editable !== false;
     void act(async () => {
       if (editing) {
         await api.send("PATCH", `/api/accounts/${cuenta.id}`, z.unknown(), {
           name: name.trim(),
-          ...(template?.bank ? { iban: ibanValue === "" ? null : ibanValue } : {}),
+          ...(conNumero ? numero : {}),
           ...(sendOpening ? { opening } : {}),
         });
       } else {
         await api.send("POST", "/api/accounts", z.unknown(), {
           template: templateId,
           name: name.trim(),
-          ...(template?.bank && ibanValue !== "" ? { iban: ibanValue } : {}),
+          ...(conNumero && numero.iban !== null ? { iban: numero.iban } : {}),
+          ...(conNumero && numero.digits !== null ? { digits: numero.digits } : {}),
           opening,
         });
       }
@@ -511,9 +532,9 @@ function CuentaForm({
           }}
         />
       </label>
-      {template?.bank && (
+      {conNumero && (
         <label>
-          IBAN (si vas a conectar el banco)
+          IBAN o últimos dígitos
           <input
             value={iban}
             autoComplete="off"
@@ -521,6 +542,11 @@ function CuentaForm({
             placeholder="ES00 0000 0000 0000 0000 0000"
             onChange={(e) => setIban(e.target.value)}
           />
+          <span className="muted small">
+            {template?.bank
+              ? "Con ellos sus extractos se reconocen solos. Para conectar el banco, el IBAN entero."
+              : "Con ellos sus extractos se reconocen solos al subirlos."}
+          </span>
         </label>
       )}
       {conSaldo && (

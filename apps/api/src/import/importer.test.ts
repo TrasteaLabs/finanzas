@@ -269,7 +269,9 @@ describe("importStatement", () => {
   it("falla sin escribir nada si no sabe a qué cuenta va", () => {
     const db = openDb(":memory:");
     const file = csv("02/01/2026;02/01/2026;X;-1;EUR");
-    expect(() => run(db, "desconocido.csv", file)).toThrow(/indica --account/);
+    expect(() => run(db, "desconocido.csv", file)).toThrow(
+      /No sé a qué cuenta va desconocido.csv: elige la cuenta/,
+    );
     expect(() => run(db, "desconocido.csv", file, "no-existe")).toThrow(ImportError);
     expect(() => run(db, "inv.csv", file, "cta-a")).toThrow(/manda inv.csv a la cuenta inv/);
     const multi = Uint8Array.from(
@@ -287,7 +289,7 @@ describe("importStatement", () => {
       n43Account(ACC_A, 0, [["260105", -1, "A"]]),
     );
     expect(() => run(db, "otro.n43", Uint8Array.from(Buffer.from(other, "latin1")))).toThrow(
-      /sin entrada en el manifiesto/,
+      /no sé de qué cuenta son 9999-0003-3333333333/,
     );
     expect(stats(db)).toMatchObject({
       accounts: 2 /* la cuenta puente y `loan-equity` (migración 11) */,

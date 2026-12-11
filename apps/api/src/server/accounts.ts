@@ -101,13 +101,16 @@ export function accountSummaries(
               openingKind: row.openingKind,
               pending: isPending(row),
               editable: !finished || !hasMovements(db, a.id),
+              ...(row.digits === null ? {} : { digits: row.digits }),
             },
           }),
     });
   }
 
+  // Una del manifiesto ya en la base (aunque esté archivada) no vuelve a salir como sin importar.
+  const inDb = new Set(loadAccounts(db).map((a) => a.id));
   for (const def of manifest?.accounts ?? []) {
-    if (seen.has(def.id)) continue;
+    if (seen.has(def.id) || inDb.has(def.id)) continue;
     result.push({
       id: def.id,
       name: def.name,
