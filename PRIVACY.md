@@ -1,6 +1,6 @@
 # Privacidad de Finanzas
 
-Última actualización: 10 de diciembre de 2026.
+Última actualización: 11 de diciembre de 2026.
 
 Finanzas la instala cada persona en su propio servidor (su PC, un mini PC, una Raspberry). La hace Trastea Labs, sin anuncios ni nada que pagar.
 
@@ -8,7 +8,20 @@ Finanzas la instala cada persona en su propio servidor (su PC, un mini PC, una R
 
 ## Qué se guarda y dónde
 
-Tus cuentas, movimientos, categorías, reglas, préstamos, recibos y ajustes se guardan en tu servidor, en un fichero de SQLite dentro de un volumen de Docker. La web y la app de Android no guardan copia, leen del servidor cada vez. En el móvil solo se guardan la dirección del servidor y el token, en el almacenamiento seguro de Android.
+Tus cuentas, movimientos, categorías, reglas, préstamos, recibos y ajustes se guardan en tu servidor, en un fichero de SQLite dentro de un volumen de Docker. La web y la app de Android no guardan una copia del libro, leen del servidor cada vez. En el móvil se guardan la dirección del servidor y el token, en el almacenamiento seguro de Android.
+
+## Qué queda guardado en tu aparato
+
+Para poder mirar lo último que viste cuando el servidor no contesta, la web y la app guardan la **última respuesta de cada pantalla**, tal cual llegó y con su hora. Son cifras de tu dinero, así que se tratan con cuidado.
+
+- **Qué no es.** No es una copia del libro ni se sincroniza. No se edita ni se calcula nada con ello, y sin servidor no se puede cambiar nada.
+- **El token no se guarda ahí.** Solo una huella del servidor y el token juntos, que no permite recuperar el token, para saber de quién es lo guardado.
+- **Dónde.** En el móvil, en un fichero dentro de la carpeta privada de la app, que no entra en las copias de seguridad de Android. En la web, en el almacenamiento del navegador (IndexedDB). Además, la web guarda la propia web (la página, el código, las fuentes y los iconos), nunca tus datos, para poder abrir sin servidor.
+- **Cuánto.** Unos 2 MB por aparato. Si no cabe, se borra lo más viejo.
+- **Cómo se borra.**
+  - En la web, al pulsar «Salir».
+  - En la web y en el móvil, al cambiar de servidor o de token (en el móvil, al guardar otra dirección u otro token en Ajustes).
+  - Borrando los datos del sitio en el navegador, o desinstalando la app.
 
 ## Qué sale del servidor, cuándo y a dónde
 

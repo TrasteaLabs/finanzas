@@ -60,13 +60,17 @@ Cuando `docker compose -f infra/docker-compose.yml ps` diga `healthy`, abre http
 
 Lo que la app no sabe clasificar va a Revisión: cuando corriges uno, se crea una regla y los siguientes ya entran solos.
 
+Una vez terminado el asistente, las cuentas se llevan desde la zona «Cuentas» de Ajustes en la web. Se puede dar de alta una cuenta (pide su saldo y su fecha), cambiar su nombre, su IBAN o sus últimos dígitos, archivarla (solo si no tiene dinero dentro o no tiene movimientos) y recuperarla. Las reglas de una cuenta que ya no existe se pueden pasar a otra cuenta.
+
+Al importar un extracto con «Detectar por el fichero», la cuenta se reconoce por el IBAN o los últimos dígitos que aparecen en el nombre del fichero, si los escribiste al darla de alta. Si no hay una coincidencia segura, te pregunta la cuenta.
+
 El puerto solo escucha en `127.0.0.1`: desde otro aparato no se entra por la red de casa. Para eso está Tailscale.
 
 Todo lo del servidor (parar, ver los logs, importar por consola, copias de seguridad cifradas en Google Drive, restaurar, pasar a otra máquina) está en [`infra/README.md`](../infra/README.md).
 
 ### Si ya tienes un manifiesto (opcional)
 
-Antes, las cuentas se escribían en un `manifest.json` dentro de la carpeta de configuración (ejemplo en [`fixtures/inventados/manifest.json`](../fixtures/inventados/manifest.json)). Ya no hace falta, pero quien lo tiene sigue igual, y sus cuentas se suman a las que des de alta en la web. Para arrancar sin él, renómbralo (por ejemplo, a `manifest.antes.json`), porque sin el fichero el servidor arranca sin manifiesto. En desarrollo, `FINANZAS_MANIFEST=none` hace lo mismo aunque exista el de pruebas. En Docker no sirve, porque el compose fija la ruta.
+Antes, las cuentas se escribían en un `manifest.json` dentro de la carpeta de configuración (ejemplo en [`fixtures/inventados/manifest.json`](../fixtures/inventados/manifest.json)). Ya no hace falta, pero quien lo tiene sigue igual, y sus cuentas se suman a las que des de alta en la web. Para arrancar sin él, renómbralo (por ejemplo, a `manifest.antes.json`), porque sin el fichero el servidor arranca sin manifiesto. En desarrollo, `FINANZAS_MANIFEST=none` hace lo mismo aunque exista el de pruebas. En Docker no sirve, porque el compose fija la ruta. La importación por consola, si el manifiesto configurado no existe, avisa y sigue con las cuentas dadas de alta en la web.
 
 ### Empezar de cero con un libro nuevo
 
@@ -103,6 +107,16 @@ Después abre la web y saldrá el asistente de arriba.
 3. En el servidor, una vez: `tailscale serve --bg 8787`. Te da la dirección, del tipo `https://<equipo>.<tu-red>.ts.net`.
 
 Desde el móvil, con Tailscale encendido, esa dirección abre la web.
+
+### Ver lo último sin servidor
+
+Si el servidor está apagado o no contesta, la web y la app enseñan lo último que vieron, con una banda arriba («Sin conexión con el servidor. Datos de hoy, 08:30») y un botón «Reintentar». Se pregunta al servidor cada 15 segundos y, cuando contesta, la banda se va sola. Es solo para mirar: los botones que escriben se apagan. Una pantalla que nunca se abrió con servidor enseña su error de siempre. Qué queda guardado en el aparato y cómo se borra, en [`PRIVACY.md`](../PRIVACY.md); el porqué, en la [decisión 0006](decisiones/0006-ver-sin-servidor.md).
+
+Para que la web abra aunque el servidor no conteste, un service worker guarda la propia web (la página, el código, las fuentes y los iconos), nunca los datos de la API. Lo que tienes que saber al instalarla:
+
+- **Hace falta HTTPS o `localhost`.** El service worker solo funciona en HTTPS o en `localhost`/`127.0.0.1`. La dirección HTTPS de Tailscale (`https://pc.example.ts.net`) vale. Una IP por HTTP que no sea la propia máquina no: la web funciona igual, pero sin abrir sin servidor.
+- **Se puede instalar como aplicación** desde el navegador, porque la web tiene un manifiesto de aplicación.
+- **Después de desplegar,** cada versión trae un service worker nuevo que el navegador instala solo, y la web nueva sale al volver a abrirla o recargar. El servidor manda `Cache-Control: no-cache` para la página, el service worker, el manifiesto y los iconos, y guarda un año los ficheros de `/assets/`, que llevan una huella en el nombre.
 
 ## 4. La app de Android
 
