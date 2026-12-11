@@ -1,4 +1,5 @@
 import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
+import { useSinServidor } from "../sinServidor/conexion";
 import { Icono, type IconoName } from "./Icono";
 import { Texto as Text } from "./Texto";
 import { Tocable } from "./Tocable";
@@ -7,6 +8,7 @@ import { RADIO, texto, useTema } from "./theme";
 /**
  * Botón con verbo (diseno.md): principal (blanco sobre oscuro, tinta sobre claro) o secundario.
  * Con `elegida`, una píldora de selección (meses, «Hoy», categorías) que se pinta como principal.
+ * Con `escribe`, cambia algo en el servidor: sin conexión se apaga (019).
  */
 export function Pildora({
   label,
@@ -16,6 +18,7 @@ export function Pildora({
   mini = false,
   icono,
   disabled = false,
+  escribe = false,
   style,
   accessibilityLabel,
 }: {
@@ -26,17 +29,21 @@ export function Pildora({
   mini?: boolean;
   icono?: IconoName;
   disabled?: boolean;
+  /** Cambia algo en el servidor: sin conexión, apagada. */
+  escribe?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Lo que lee el lector si la etiqueta es un símbolo («‹» → «Mes anterior»). */
   accessibilityLabel?: string;
 }) {
   const t = useTema();
+  const sinServidor = useSinServidor();
+  const apagada = disabled || (escribe && sinServidor);
   const prim = variante === "prim" || elegida === true;
   const color = prim ? t.c.primaryInk : t.c.ink;
   return (
     <Tocable
       onPress={onPress}
-      disabled={disabled}
+      disabled={apagada}
       fondo
       {...(mini ? { alto: PILDORA_ALTO.mini, ancho: PILDORA_ALTO.mini } : {})}
       {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })}

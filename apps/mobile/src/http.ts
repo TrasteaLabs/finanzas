@@ -1,4 +1,12 @@
+import {
+  type Caja,
+  claveDe,
+  falloDeEstado,
+  SIN_CONEXION_ESCRIBIR,
+  sirveLoGuardado,
+} from "@finanzas/panel";
 import { ApiError } from "@finanzas/schema/api";
+import { conexion } from "./sinServidor/conexion";
 import { normalizeBaseUrl } from "./sync/connection";
 
 /** Lo único que se necesita de un esquema de zod (así el móvil no depende de `zod` directamente). */
@@ -24,7 +32,15 @@ export type ClientConfig = {
   token: string;
   fetch: typeof fetch;
   timeoutMs?: number;
+  /**
+   * Sin servidor (019): la caja de últimas respuestas. Con ella, cada lectura que sale bien se
+   * guarda, y si la siguiente falla por falta de conexión se devuelve la guardada y la app pasa a
+   * «sin conexión» (la banda). Sin ella (la tarea en segundo plano, los avisos) no se guarda nada.
+   */
+  caja?: () => Promise<Caja | null>;
 };
+
+const OFFLINE_MESSAGE = "No llego al servidor. ¿Está Tailscale conectado y el PC encendido?";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -59,6 +75,30 @@ export function createCaller(config: ClientConfig): Caller {
       if (value !== undefined && value !== "") qs.set(key, value);
     }
     const query = qs.toString();
+    const cajaDe = config.caja;
+    const key = method === "GET" && cajaDe ? claveDe(path, options.query) : undefined;
+
+    /** Sin conexión: lo guardado si lo hay (y cumple el esquema); si no, el fallo de siempre. */
+    async function sinConexion(status?: number): Promise<Result<T>> {
+      if (cajaDe && key !== undefined) {
+        const entry = (await cajaDe().catch(() => null))?.leer(key);
+        const parsed = entry === undefined ? null : schema.safeParse(entry.body);
+        if (entry !== undefined && parsed?.success) {
+          conexion.sinConexion(entry.savedAt);
+          return { ok: true, data: parsed.data };
+        }
+      }
+      if (cajaDe) conexion.sinConexion(null);
+      return {
+        ok: false,
+        error: {
+          kind: "OFFLINE",
+          message: cajaDe && method !== "GET" ? SIN_CONEXION_ESCRIBIR : OFFLINE_MESSAGE,
+          ...(status === undefined ? {} : { status }),
+        },
+      };
+    }
+
     const headers: Record<string, string> = { authorization: `Bearer ${config.token}` };
     if (options.body !== undefined) headers["content-type"] = "application/json";
 
@@ -73,16 +113,14 @@ export function createCaller(config: ClientConfig): Caller {
         signal: controller.signal,
       });
     } catch {
-      return {
-        ok: false,
-        error: {
-          kind: "OFFLINE",
-          message: "No llego al servidor. ¿Está Tailscale conectado y el PC encendido?",
-        },
-      };
+      return sinConexion();
     } finally {
       clearTimeout(timer);
     }
+    if (cajaDe && !response.ok && sirveLoGuardado(falloDeEstado(response.status))) {
+      return sinConexion(response.status);
+    }
+    if (cajaDe) conexion.enLinea();
 
     const data: unknown = await response.json().catch(() => null);
     if (response.status === 401) {
@@ -116,6 +154,12 @@ export function createCaller(config: ClientConfig): Caller {
           status: response.status,
         },
       };
+    }
+    if (cajaDe && key !== undefined) {
+      const savedAt = new Date().toISOString();
+      void cajaDe()
+        .then((caja) => caja?.guardar(key, data, savedAt))
+        .catch(() => undefined);
     }
     return { ok: true, data: parsed.data };
   };
