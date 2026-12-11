@@ -1,9 +1,10 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-10 (018 entregado).
+Actualizado: 2026-12-11 (019 en construcción).
 
 ## Encargo en curso
-018-empezar-de-cero · fase: entregado · [entrega](docs/encargos/018-empezar-de-cero/entrega.md).
+019-rematar-y-sin-servidor · fase: construcción · [plan](docs/encargos/019-rematar-y-sin-servidor/plan.md).
+Último entregado: 018-empezar-de-cero · [entrega](docs/encargos/018-empezar-de-cero/entrega.md).
 Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
