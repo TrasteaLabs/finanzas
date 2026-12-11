@@ -1,6 +1,8 @@
+import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { AccountsResponse, ImportResponse } from "@finanzas/schema/api";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
+import { useSinServidor } from "../conexion";
 import { Cristal } from "../cristal";
 import { formatLongDate } from "../format";
 import { Cabecera } from "../ui";
@@ -8,6 +10,7 @@ import { useLoad } from "../useLoad";
 
 export function Import() {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const accounts = useLoad(() => api.get("/api/accounts", AccountsResponse), "accounts");
   const [accountId, setAccountId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,6 +19,7 @@ export function Import() {
   const [report, setReport] = useState<ImportResponse | null>(null);
 
   async function upload(file: File) {
+    if (sinServidor) return;
     setBusy(true);
     setError(null);
     setReport(null);
@@ -67,7 +71,8 @@ export function Import() {
           <input
             type="file"
             aria-label="Fichero del extracto"
-            disabled={busy}
+            disabled={busy || sinServidor}
+            title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) upload(f);

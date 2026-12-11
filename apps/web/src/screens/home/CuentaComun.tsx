@@ -103,7 +103,7 @@ function NuevoObjetivo({ onClose, onDone }: { onClose: () => void; onDone: () =>
         </div>
       </div>
       <Error_ text={error} />
-      <Pildora variante="prim" onClick={submit}>
+      <Pildora variante="prim" escribe onClick={submit}>
         Crear objetivo
       </Pildora>
     </Hoja>
@@ -186,10 +186,10 @@ function ObjetivoHoja({
         ))}
       </fieldset>
       <div className="techo-acciones">
-        <Pildora mini variante="prim" onClick={() => moveAmount("save")}>
+        <Pildora mini variante="prim" escribe onClick={() => moveAmount("save")}>
           Apartar
         </Pildora>
-        <Pildora mini onClick={() => moveAmount("release")}>
+        <Pildora mini escribe onClick={() => moveAmount("release")}>
           Quitar
         </Pildora>
       </div>
@@ -227,11 +227,12 @@ function ObjetivoHoja({
       </div>
       <Error_ text={error} />
       <div className="techo-acciones">
-        <Pildora mini variante="prim" onClick={edit}>
+        <Pildora mini variante="prim" escribe onClick={edit}>
           Guardar cambios
         </Pildora>
         <Pildora
           mini
+          escribe
           onClick={() =>
             void run(async () => {
               await deleteGoal(api, goal.id);
@@ -280,6 +281,7 @@ function ElegirCuenta({
       {candidates.length > 0 && (
         <Pildora
           variante="prim"
+          escribe
           onClick={async () => {
             try {
               await putAppSettings(api, { sharedAccountId: chosen });
@@ -362,6 +364,7 @@ export function CuentaComunCard({
           Objetivo «{undo.name}» borrado.{" "}
           <Pildora
             mini
+            escribe
             onClick={async () => {
               try {
                 await restoreGoal(api, undo.id);

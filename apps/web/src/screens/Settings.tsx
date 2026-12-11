@@ -369,7 +369,7 @@ function Editor({ initial }: { initial: AlertSettings }) {
       </Grupo>
 
       <div className="ajustes-guardar">
-        <Pildora variante="prim" disabled={state === "saving"} onClick={save}>
+        <Pildora variante="prim" escribe disabled={state === "saving"} onClick={save}>
           Guardar
         </Pildora>
         {state === "saved" && <span role="status">Guardado</span>}

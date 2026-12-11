@@ -78,7 +78,7 @@ function ValueForm({
             onChange={(e) => setAsOf(e.target.value)}
           />
         </label>
-        <Pildora type="submit" variante="prim" icono="check" disabled={busy}>
+        <Pildora type="submit" variante="prim" icono="check" escribe disabled={busy}>
           Guardar el valor
         </Pildora>
       </div>
@@ -239,6 +239,7 @@ export function Pias({ today = new Date() }: { today?: Date } = {}) {
                 <Pildora
                   type="button"
                   variante="prim"
+                  escribe
                   disabled={busy || text.trim() === "" || text.trim() === rule.pattern}
                   onClick={() =>
                     void run(async () => {

@@ -8,6 +8,7 @@ import FinanceWidgets from "../modules/finance-widgets";
 import { checkAlertNotifications } from "./alerts/notify";
 import { refreshBank } from "./bank/refresh";
 import { privacyStore } from "./privacyStore";
+import { cambiarConexionCaja } from "./sinServidor/caja";
 import { syncWidgets } from "./widgets";
 
 /** Lo que guarda la app entre arranques (en `expo-secure-store`, el token también). */
@@ -25,10 +26,14 @@ export const settingsStore = {
       token: (await SecureStore.getItemAsync(KEYS.token)) ?? "",
     };
   },
-  /** Guarda y deja los widgets con la conexión nueva. */
+  /**
+   * Guarda y deja los widgets con la conexión nueva. Con otro servidor u otro token (o sin ellos),
+   * lo guardado para verlo sin servidor se borra en el acto (019).
+   */
   async save(values: Settings): Promise<void> {
     await SecureStore.setItemAsync(KEYS.serverUrl, values.serverUrl);
     await SecureStore.setItemAsync(KEYS.token, values.token);
+    await cambiarConexionCaja(values.serverUrl, values.token).catch(() => null);
     syncWidgets(
       Platform.OS === "android" ? FinanceWidgets : null,
       values,

@@ -58,11 +58,19 @@ function dateLabel(date: string): string {
   return `${Number(day)}/${Number(month)}/${year}`;
 }
 
-function Btn(props: { label: string; onPress: () => void; disabled: boolean; primary?: boolean }) {
+/** Casi todo lo de la cola escribe (019): sin servidor se apaga, salvo lo que se marca `lee`. */
+function Btn(props: {
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+  primary?: boolean;
+  lee?: boolean;
+}) {
   return (
     <Pildora
       variante={props.primary ? "prim" : "sec"}
       disabled={props.disabled}
+      escribe={!props.lee}
       onPress={props.onPress}
       label={props.label}
     />
@@ -135,7 +143,7 @@ function CategoryPicker(props: {
           </Tocable>
         ))}
       </ScrollView>
-      <Btn label="Cancelar" onPress={props.onClose} disabled={false} />
+      <Btn label="Cancelar" lee onPress={props.onClose} disabled={false} />
     </>
   );
 }
@@ -209,7 +217,7 @@ export function ReviewScreen() {
         {...(help ? { frase: help } : {})}
         alerta
       >
-        <Btn label="Reintentar" onPress={() => void controller.load()} disabled={state.busy} />
+        <Btn label="Reintentar" lee onPress={() => void controller.load()} disabled={state.busy} />
       </EstadoCentro>
     );
   }

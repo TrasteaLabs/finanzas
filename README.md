@@ -6,13 +6,14 @@ Empezó porque quería saber de un vistazo dónde está mi dinero y en qué se v
 
 ## Qué hace
 
-- **Cuentas y movimientos:** las cuentas se dan de alta desde la web, con un asistente la primera vez. Importa los extractos que bajas del banco (de momento, BBVA y MyInvestor, y Norma 43) o los trae solo cada mañana por Enable Banking. Lleva una contabilidad de partida doble, así que los saldos cuadran al céntimo con los del banco, y las transferencias entre tus cuentas no cuentan como gasto.
+- **Cuentas y movimientos:** las cuentas se dan de alta desde la web, con un asistente la primera vez y después desde Ajustes. Importa los extractos que bajas del banco (de momento, BBVA y MyInvestor, y Norma 43) o los trae solo cada mañana por Enable Banking. Lleva una contabilidad de partida doble, así que los saldos cuadran al céntimo con los del banco, y las transferencias entre tus cuentas no cuentan como gasto.
 - **Revisión:** lo que no sabe clasificar con seguridad va a una cola. Al corregir uno se crea una regla y los parecidos se clasifican solos. Si quieres, una inteligencia artificial (Claude, con tu clave) propone la categoría de lo que ninguna regla reconoce, pero lo dudoso sigue pasando por ti.
 - **El mes:** lo que entra, lo que sale, por categorías, y cuánto te queda libre hasta la nómina.
 - **Recibos:** detecta los que se repiten (la luz, el teléfono, el seguro) y avisa si uno no llega o sube.
 - **Préstamos e hipoteca:** cuadro de amortización, cuánto llevas pagado y un simulador de amortizar antes.
 - **Patrimonio:** cuentas, inversión, vivienda y deudas, con su evolución.
 - **App de Android:** el resumen, la revisión desde el móvil y dos widgets.
+- **Sin servidor, para mirar:** si el servidor no contesta, la web y la app enseñan lo último que vieron, con una banda que dice de cuándo es, y no dejan cambiar nada hasta que vuelva. La web se puede instalar como aplicación.
 - **Asistente (opcional):** un servidor MCP para preguntarle a Claude por tus cuentas desde su app de escritorio. Solo lee y propone; no puede cambiar nada.
 
 ## Qué no hace

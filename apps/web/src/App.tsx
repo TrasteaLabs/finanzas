@@ -4,7 +4,8 @@ import { AccountsResponse, ReviewResponse, SetupResponse } from "@finanzas/schem
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ApiProvider } from "./ApiContext";
 import { ALERTS_CHANGED, type Api, createApi, tokenStore } from "./api";
-import { Escena, Rail, type RailItem } from "./cristal";
+import { conexion, vaciarCajaWeb } from "./conexion";
+import { BandaSinConexion, Escena, Rail, type RailItem } from "./cristal";
 import { usePrivacy } from "./privacy";
 import { Bank, BankBanner } from "./screens/Bank";
 import { Bills } from "./screens/Bills";
@@ -277,9 +278,13 @@ export function App({ apiFactory = createApi }: { apiFactory?: typeof createApi 
           onSalir={() => {
             tokenStore.clear();
             setToken(null);
+            // Lo guardado para verlo sin servidor se va con la sesión (019).
+            void vaciarCajaWeb();
+            conexion.enLinea();
           }}
         />
         <main className={modo === "pestana" ? "vista" : `vista eje-x ${modo}`} key={clave}>
+          <BandaSinConexion />
           <BankBanner refreshKey={page?.path ?? route} />
           {loanId ? <Loan id={loanId} /> : <View />}
         </main>

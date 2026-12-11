@@ -1,6 +1,7 @@
 import { AVISO_M3, CURVAS } from "@finanzas/panel";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet } from "react-native";
+import { useSinServidor } from "../sinServidor/conexion";
 import { CristalOscuro } from "./CristalOscuro";
 import { useSinAnimaciones } from "./Escena";
 import { Texto as Text } from "./Texto";
@@ -104,6 +105,8 @@ function Contenido({
 }) {
   const t = useTema();
   const tx = texto(t);
+  // La acción de un aviso deshace algo en el servidor: sin él, apagada (019).
+  const sinServidor = useSinServidor();
   return (
     <>
       <Text
@@ -114,7 +117,7 @@ function Contenido({
         {frase}
       </Text>
       {accion && (
-        <Tocable onPress={accion.onPress} style={styles.accion}>
+        <Tocable onPress={accion.onPress} style={styles.accion} disabled={sinServidor}>
           <Text style={[tx.boton, { color: t.c.jade }]}>{accion.label}</Text>
         </Tocable>
       )}

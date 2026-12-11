@@ -53,10 +53,10 @@ function Tarjeta({
       </p>
       <p>Basado en: {p.charges.map((c) => shortDate(c.date)).join(" · ")}</p>
       <div className="acciones-h">
-        <Pildora variante="prim" mini disabled={busy} onClick={onAdd}>
+        <Pildora variante="prim" mini escribe disabled={busy} onClick={onAdd}>
           Añadir
         </Pildora>
-        <Pildora mini disabled={busy} onClick={onDismiss}>
+        <Pildora mini escribe disabled={busy} onClick={onDismiss}>
           No es un recibo
         </Pildora>
         {candidates.length > 0 && !joining && (
@@ -81,6 +81,7 @@ function Tarjeta({
           <Pildora
             mini
             variante="prim"
+            escribe
             disabled={target === "" || busy}
             onClick={() => onJoin(target)}
           >

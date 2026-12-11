@@ -1,8 +1,9 @@
-import { formatCents } from "@finanzas/panel";
+import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { SpendCapView } from "@finanzas/schema";
 import { useId, useState } from "react";
 import { useApi } from "../../ApiContext";
 import { putAppSettings } from "../../api";
+import { useSinServidor } from "../../conexion";
 import { Pildora } from "../../cristal";
 
 /** «450» o «450,50» → céntimos; `null` si no es un importe mayor que 0. */
@@ -24,6 +25,7 @@ const problem = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export function TechoAjuste({ cap, onChanged }: { cap: SpendCapView; onChanged: () => void }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const id = useId();
   const [text, setText] = useState(cap.cents === null ? "" : euros(cap.cents));
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,8 @@ export function TechoAjuste({ cap, onChanged }: { cap: SpendCapView; onChanged: 
         type="button"
         role="switch"
         aria-checked={cap.on}
+        disabled={sinServidor}
+        title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
         className={cap.on ? "interruptor t on" : "interruptor t"}
         onClick={() => {
           if (cap.on) void save(false, cap.cents);
@@ -81,12 +85,13 @@ export function TechoAjuste({ cap, onChanged }: { cap: SpendCapView; onChanged: 
         />
       </div>
       <div className="techo-acciones">
-        <Pildora mini variante="prim" onClick={saveAmount}>
+        <Pildora mini variante="prim" escribe onClick={saveAmount}>
           Guardar techo
         </Pildora>
         {cap.suggestedCents !== null && (
           <Pildora
             mini
+            escribe
             onClick={() => {
               setText(euros(cap.suggestedCents as number));
               void save(true, cap.suggestedCents);

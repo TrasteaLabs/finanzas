@@ -95,7 +95,13 @@ export function AjustarSaldo({
             <p className="muted">Diferencia: {formatCents(preview.diffCents)}.</p>
           )}
           <div className="filters">
-            <Pildora variante="prim" icono="check" disabled={busy} onClick={() => void run(true)}>
+            <Pildora
+              variante="prim"
+              icono="check"
+              escribe
+              disabled={busy}
+              onClick={() => void run(true)}
+            >
               Usar el tuyo
             </Pildora>
             <Pildora onClick={onClose}>Usar el de la app</Pildora>

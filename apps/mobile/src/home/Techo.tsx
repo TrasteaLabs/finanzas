@@ -64,6 +64,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
       </Text>
       <View style={styles.fila}>
         <Pildora
+          escribe
           label="Techo activado"
           elegida={cap.on}
           onPress={() => {
@@ -88,6 +89,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
         <Pildora
           mini
           variante="prim"
+          escribe
           label="Guardar techo"
           onPress={() => {
             const cents = eurosToCents(text);
@@ -98,6 +100,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
         {cap.suggestedCents !== null && (
           <Pildora
             mini
+            escribe
             label={`Usar la media de los 3 últimos meses (${formatCents(cap.suggestedCents)})`}
             onPress={() => {
               setText(euros(cap.suggestedCents as number));

@@ -11,7 +11,7 @@ import {
   OrphanRulesResponse,
   SetupResponse,
 } from "@finanzas/schema/api";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useApi } from "../ApiContext";
 import { Pildora } from "../cristal";
@@ -88,6 +88,7 @@ export function ReglasHuerfanas({ cuentas }: { cuentas: readonly AccountSummary[
           <div className="acc">
             <Pildora
               mini
+              escribe
               disabled={busy}
               aria-label={`Pasar las reglas de ${o.accountId}`}
               onClick={() => void pasar(o.accountId)}
@@ -109,6 +110,13 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const today = madridToday(now());
+  // Al abrir la hoja de una cuenta (o la de una nueva), el foco va a su primer campo: el botón que
+  // la abrió desaparece y el teclado se quedaría sin sitio.
+  const zona = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (editando === null) return;
+    zona.current?.querySelector<HTMLElement>("form input, form select")?.focus();
+  }, [editando]);
 
   async function archivar(id: string, archived: boolean) {
     setBusy(true);
@@ -126,7 +134,7 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
   }
 
   return (
-    <section className="cristal tarjeta ajuste-grupo" aria-label="Tus cuentas">
+    <section ref={zona} className="cristal tarjeta ajuste-grupo" aria-label="Tus cuentas">
       <div className="t-cab">
         <h4>Tus cuentas</h4>
       </div>
@@ -172,6 +180,7 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
                         </Pildora>
                         <Pildora
                           mini
+                          escribe
                           disabled={busy}
                           aria-label={`Archivar ${a.name}`}
                           onClick={() => void archivar(a.id, true)}
@@ -226,6 +235,7 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
                         <div className="acc">
                           <Pildora
                             mini
+                            escribe
                             disabled={busy}
                             aria-label={`Recuperar ${a.name}`}
                             onClick={() => void archivar(a.id, false)}

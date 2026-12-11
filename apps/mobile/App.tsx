@@ -1,10 +1,17 @@
-import { type BillTab, fadeThrough, homeLabel, PESTANA_MS } from "@finanzas/panel";
+import {
+  type BillTab,
+  fadeThrough,
+  homeLabel,
+  PESTANA_MS,
+  textoSinConexion,
+} from "@finanzas/panel";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
+  AppState,
   BackHandler,
   Easing,
   Linking,
@@ -22,6 +29,7 @@ import {
   EjeX,
   Escena,
   type IconoName,
+  Pildora,
   TemaContext,
   tema,
   useDesenfoque,
@@ -39,6 +47,9 @@ import { HomeScreen, type HomeScreenProps } from "./src/screens/HomeScreen";
 import { LoanScreen } from "./src/screens/LoanScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { WorthScreen } from "./src/screens/WorthScreen";
+import { cajaMovil, usarAlmacen } from "./src/sinServidor/caja";
+import { conexion, useConexion, vigilarCon } from "./src/sinServidor/conexion";
+import { almacenFichero } from "./src/sinServidor/fichero";
 import { normalizeBaseUrl } from "./src/sync/connection";
 import type { Notice } from "./src/sync/notices";
 import { useOverview } from "./src/useOverview";
@@ -51,11 +62,36 @@ const BANDAS: Record<Notice["level"], { tipo: "aviso" | "cristal"; icono: IconoN
   error: { tipo: "aviso", icono: "error" },
 };
 
-/** El cliente del servidor con la dirección y el token de Ajustes. */
+// Sin servidor (019): las últimas respuestas se guardan en un fichero privado de la app.
+usarAlmacen(almacenFichero);
+
+/** El cliente del servidor con la dirección y el token de Ajustes, y la caja de últimas respuestas. */
 async function cliente() {
   const settings = await settingsStore.load();
-  return createPanelClient({ baseUrl: settings.serverUrl, token: settings.token, fetch });
+  return createPanelClient({
+    baseUrl: settings.serverUrl,
+    token: settings.token,
+    fetch,
+    caja: () => cajaMovil(settings.serverUrl, settings.token),
+  });
 }
+
+/** Sin conexión, cada 15 s, al volver a la app y con «Reintentar»: ¿contesta ya el servidor? */
+async function comprobarServidor(): Promise<void> {
+  const base = normalizeBaseUrl((await settingsStore.load()).serverUrl);
+  if (!base) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`${base}/health`, { signal: controller.signal });
+    if (res.ok) conexion.enLinea();
+  } catch {
+    // Sigue sin contestar.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+vigilarCon(comprobarServidor);
 
 /** Pide el panel con la dirección y el token de Ajustes. */
 const cargarPanel: HomeScreenProps["cargar"] = async () =>
@@ -232,6 +268,24 @@ function Contenido() {
   // de Inicio (013): sin banda arriba.
   const bandas = overview.notices.filter((n) => n.id !== "REVIEW");
   const { hidden } = usePrivacy();
+  // Sin servidor (019): la banda con la hora de lo que se ve; al volver el servidor, cada pestaña
+  // vuelve a pedir lo suyo (se monta de nuevo) y la banda se va sola.
+  const estado = useConexion();
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(
+    () =>
+      conexion.alVolver(() => {
+        setVuelta((v) => v + 1);
+        void refresh();
+      }),
+    [refresh],
+  );
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active" && conexion.get().offline) void comprobarServidor();
+    });
+    return () => sub.remove();
+  }, []);
   // Los avisos del banco llevan importes: al cambiar el modo se vuelven a componer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: solo reacciona al modo.
   useEffect(() => {
@@ -246,14 +300,29 @@ function Contenido() {
           <View style={styles.ojo}>
             <BotonOjo />
           </View>
-          {bandas.length > 0 && (
+          {(bandas.length > 0 || estado.offline) && (
             <View style={styles.notices}>
+              {estado.offline && (
+                <Banda
+                  tipo="aviso"
+                  icono="cloud_off"
+                  texto={textoSinConexion(estado.desde, new Date())}
+                >
+                  <Pildora
+                    mini
+                    variante="prim"
+                    label="Reintentar"
+                    style={styles.reintentar}
+                    onPress={() => void comprobarServidor()}
+                  />
+                </Banda>
+              )}
               {bandas.map((notice) => (
                 <Banda key={notice.id} texto={notice.text} {...BANDAS[notice.level]} />
               ))}
             </View>
           )}
-          <Fragment key={hidden ? "oculto" : "visible"}>
+          <Fragment key={`${hidden ? "oculto" : "visible"}-${vuelta}`}>
             {ficha !== null ? (
               <EjeX clave={ficha}>
                 <LoanScreen
@@ -449,4 +518,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   /** El ojo, en la esquina de cada pantalla (con la ficha de un préstamo también). */
   ojo: { position: "absolute", top: 48, right: 8, zIndex: 10 },
+  /** Debajo de la frase, alineada con ella (el icono mide 24 y deja 10 de hueco). */
+  reintentar: { alignSelf: "flex-start", marginLeft: 34 },
 });

@@ -1,5 +1,6 @@
 export { AVISO_MS, Aviso } from "./Aviso";
 export { Banda } from "./Banda";
+export { BandaSinConexion } from "./BandaSinConexion";
 export { Cifra } from "./Cifra";
 export { Cristal } from "./Cristal";
 export { Escena } from "./Escena";

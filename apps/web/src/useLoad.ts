@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { conexion } from "./conexion";
 
 export interface Loaded<T> {
   data: T | null;
@@ -30,5 +31,8 @@ export function useLoad<T>(fn: () => Promise<T>, key: string): Loaded<T> {
     };
   }, [key, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
+  // Cuando vuelve el servidor (019), cada pantalla vuelve a pedir lo suyo: la banda se va sola y lo
+  // que se veía guardado pasa a ser de ahora.
+  useEffect(() => conexion.alVolver(reload), [reload]);
   return { ...state, reload };
 }

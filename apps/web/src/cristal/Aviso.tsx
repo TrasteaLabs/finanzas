@@ -1,5 +1,6 @@
-import { AVISO_M3 } from "@finanzas/panel";
+import { AVISO_M3, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { useEffect, useState } from "react";
+import { useSinServidor } from "../conexion";
 
 /** Lo que dura un aviso flotante (diseno.md). */
 export const AVISO_MS = 4200;
@@ -22,6 +23,7 @@ export function Aviso({
   accion?: { label: string; onClick: () => void };
   className?: string;
 }) {
+  const sinServidor = useSinServidor();
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const [sale, setSale] = useState(false);
@@ -51,7 +53,13 @@ export function Aviso({
     >
       <span>{texto}</span>
       {accion && (
-        <button type="button" onClick={accion.onClick}>
+        // La acción de un aviso deshace algo en el servidor: sin él, apagada (019).
+        <button
+          type="button"
+          onClick={accion.onClick}
+          disabled={sinServidor}
+          title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+        >
           {accion.label}
         </button>
       )}

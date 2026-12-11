@@ -1,3 +1,4 @@
+import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { Category } from "@finanzas/schema";
 import {
   AcceptProposalResponse,
@@ -11,6 +12,7 @@ import {
 import type { z } from "zod";
 import { useApi } from "../../ApiContext";
 import { categoryLabel } from "../../CategoryPicker";
+import { useSinServidor } from "../../conexion";
 import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
@@ -45,6 +47,7 @@ export function ClaudeProposals({
   act: Act;
 }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const proposals = useLoad(() => api.get("/api/proposals", ProposalsResponse), `mcp:${version}`);
   const data = proposals.data;
   if (!data || data.entries.length + data.rules.length === 0) return null;
@@ -80,7 +83,8 @@ export function ClaudeProposals({
             {p.kind === "CATEGORY" && (
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || sinServidor}
+                title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                 onClick={() =>
                   send(
                     `/api/proposals/category/${id(p.id)}/accept`,
@@ -94,7 +98,8 @@ export function ClaudeProposals({
             )}
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 send(
                   `/api/proposals/category/${id(p.id)}/reject`,
@@ -116,7 +121,8 @@ export function ClaudeProposals({
             <div className="muted small">{r.reason}</div>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 send(
                   `/api/proposals/rule/${id(r.id)}/accept`,
@@ -129,7 +135,8 @@ export function ClaudeProposals({
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 send(
                   `/api/proposals/rule/${id(r.id)}/reject`,

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { settingsStore } from "../device";
+import { cajaMovil } from "../sinServidor/caja";
 import { createReviewClient } from "./client";
 import {
   createReviewController,
@@ -22,7 +23,12 @@ export function useReview(): { controller: ReviewController | null; state: Revie
     void settingsStore.load().then((settings) => {
       if (cancelled) return;
       const created = createReviewController(
-        createReviewClient({ baseUrl: settings.serverUrl, token: settings.token, fetch }),
+        createReviewClient({
+          baseUrl: settings.serverUrl,
+          token: settings.token,
+          fetch,
+          caja: () => cajaMovil(settings.serverUrl, settings.token),
+        }),
       );
       setController(created);
       void created.load();

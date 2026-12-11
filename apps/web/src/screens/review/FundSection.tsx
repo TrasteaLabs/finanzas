@@ -1,7 +1,8 @@
-import { maskText } from "@finanzas/panel";
+import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { ReviewFundItem } from "@finanzas/schema/api";
 import { useApi } from "../../ApiContext";
 import { acceptFundItem, rejectFundItem } from "../../api";
+import { useSinServidor } from "../../conexion";
 import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
@@ -18,6 +19,7 @@ export function FundSection({
   act: Act;
 }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   return (
     <Cristal>
       <h3>Compras del fondo ({fund.length})</h3>
@@ -41,7 +43,8 @@ export function FundSection({
             {f.kind === "MISSED_BUY" && (
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || sinServidor}
+                title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                 onClick={() =>
                   act(async () => {
                     await acceptFundItem(api, f.id);
@@ -56,7 +59,8 @@ export function FundSection({
               <>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || sinServidor}
+                  title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                   onClick={() =>
                     act(async () => {
                       await acceptFundItem(api, f.id);
@@ -68,7 +72,8 @@ export function FundSection({
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || sinServidor}
+                  title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                   onClick={() =>
                     act(async () => {
                       await rejectFundItem(api, f.id);

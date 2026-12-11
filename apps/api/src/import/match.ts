@@ -32,6 +32,17 @@ function ibansIn(fileName: string): string[] {
 /** Los números del nombre de fichero, cada uno por separado (`12-2025` son dos). */
 const numbersIn = (fileName: string): string[] => fileName.match(/\d+/g) ?? [];
 
+/** Un número que parece de cuenta (10 o más cifras): no una fecha como `20261125`. */
+const CUENTA_MIN_CIFRAS = 10;
+
+/**
+ * ¿Es `digits` la cola de la cuenta en este número? Un número suelto tiene que ser exactamente esos
+ * dígitos («ahorro 0002»); uno largo, de cuenta, puede acabar en ellos. Así una fecha del nombre
+ * no se confunde con la cola de una cuenta.
+ */
+const cierra = (n: string, digits: string): boolean =>
+  n === digits || (n.length >= CUENTA_MIN_CIFRAS && n.endsWith(digits));
+
 /**
  * La cuenta de un extracto de una sola cuenta, sin elegirla:
  *  1. la que lo lista en `files` (manifiesto);
@@ -54,7 +65,7 @@ export function accountForStatement(
 
   const numbers = [...numbersIn(fileName), ...ibans.map((i) => i.replace(/\D/g, ""))];
   const byDigits = accounts.filter(
-    (a) => a.digits !== undefined && numbers.some((n) => n.endsWith(a.digits ?? "")),
+    (a) => a.digits !== undefined && numbers.some((n) => cierra(n, a.digits ?? "")),
   );
   if (byDigits.length > 0) return only(byDigits);
 

@@ -68,7 +68,7 @@ describe("accountForStatement: a qué cuenta va un extracto sin elegirla", () =>
       account({ id: "a", digits: "1234", parsers: BBVA }),
       account({ id: "b", digits: "991234", parsers: BBVA }),
     );
-    expect(accountForStatement(m, "extracto 00991234.xlsx", "bbva-cuenta")).toBeUndefined();
+    expect(accountForStatement(m, "extracto 0000991234.xlsx", "bbva-cuenta")).toBeUndefined();
   });
 
   it("sin nada en el nombre, por el formato si solo una cuenta lo admite", () => {
@@ -85,6 +85,14 @@ describe("accountForStatement: a qué cuenta va un extracto sin elegirla", () =>
     expect(accountForStatement(m, "extracto 2025.xlsx", "bbva-cuenta")?.id).toBe("a");
     expect(accountForStatement(m, "extracto 12-2025.xlsx", "bbva-cuenta")?.id).toBe("a");
     expect(accountForStatement(m, "extracto 20251.xlsx", "bbva-cuenta")).toBeUndefined();
+  });
+
+  it("una fecha del nombre no es la cola de una cuenta: solo un número suelto igual o uno de cuenta", () => {
+    const m = manifest(account({ id: "a", digits: "1125", parsers: BBVA }), personal);
+    expect(accountForStatement(m, "movimientos_20261125.xlsx", "bbva-cuenta")).toBeUndefined();
+    expect(accountForStatement(m, "movimientos 0099990001001125.xlsx", "bbva-cuenta")?.id).toBe(
+      "a",
+    );
   });
 
   it("un número que no es de nadie (una fecha) no impide reconocerlo por el formato", () => {

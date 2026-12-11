@@ -1,4 +1,11 @@
 import {
+  type Caja,
+  claveDe,
+  falloDeEstado,
+  SIN_CONEXION_ESCRIBIR,
+  sirveLoGuardado,
+} from "@finanzas/panel";
+import {
   AdjustmentPreview,
   type AdjustmentRequest,
   AlertSettings,
@@ -48,6 +55,7 @@ import {
   ReviewEntryResponse,
 } from "@finanzas/schema/api";
 import { z } from "zod";
+import { cajaWeb, conexion } from "./conexion";
 
 /** El cuerpo de un 400 con una frase por campo (ajustes de avisos). */
 const FieldErrors = z.object({ fields: z.record(z.string(), z.string()) });
@@ -87,22 +95,81 @@ export interface Api {
   upload<S extends z.ZodType>(path: string, schema: S, form: FormData): Promise<z.infer<S>>;
 }
 
-/** Cliente tipado: valida cada respuesta con su esquema (regla 14). Un 401 llama a `onUnauthorized`. */
-export function createApi(getToken: () => string | null, onUnauthorized: () => void): Api {
+export interface ApiOptions {
+  /**
+   * La caja de últimas respuestas para un token (019). Por defecto, la de IndexedDB; `null` en un
+   * navegador sin ella.
+   */
+  caja?: (token: string) => Promise<Caja | null>;
+}
+
+const SIN_CONEXION = "No se puede conectar con el servidor. ¿Está en marcha?";
+
+/** Lo que espera una lectura antes de darse por sin servidor y enseñar lo guardado. */
+export const LECTURA_MAX_MS = 15_000; // como el móvil
+
+/**
+ * Cliente tipado: valida cada respuesta con su esquema (regla 14). Un 401 llama a `onUnauthorized`.
+ *
+ * Sin servidor (019): cada lectura que sale bien se guarda en la caja; si la siguiente falla por
+ * falta de conexión (sin respuesta, o un 502/503/504 de lo que está delante), se devuelve la
+ * guardada y `conexion` pasa a «sin conexión» con su hora, que es lo que enseña la banda. Con un
+ * 401 o un error del servidor, nunca. Lo que escribe no se guarda ni se sirve de la caja.
+ */
+export function createApi(
+  getToken: () => string | null,
+  onUnauthorized: () => void,
+  options: ApiOptions = {},
+): Api {
+  const cajaDe = options.caja ?? cajaWeb;
+
+  /** Lo guardado para `key`, si cumple el esquema; si no hay, falla diciendo que no hay conexión. */
+  async function guardada<S extends z.ZodType>(key: string, schema: S): Promise<z.infer<S>> {
+    const caja = await cajaDe(getToken() ?? "").catch(() => null);
+    const entry = caja?.leer(key);
+    const parsed = entry === undefined ? null : schema.safeParse(entry.body);
+    if (entry !== undefined && parsed?.success) {
+      conexion.sinConexion(entry.savedAt);
+      return parsed.data;
+    }
+    conexion.sinConexion(null);
+    throw new ApiRequestError(0, SIN_CONEXION);
+  }
+
   async function call<S extends z.ZodType>(
     path: string,
     schema: S,
     init: RequestInit,
+    key?: string,
   ): Promise<z.infer<S>> {
+    const token = getToken();
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${getToken() ?? ""}`);
+    headers.set("Authorization", `Bearer ${token ?? ""}`);
+    // Una lectura tiene tiempo máximo: con el PC dormido o apagado detrás de Tailscale la conexión
+    // se queda colgada (20 s o más) en vez de fallar, y la pantalla esperaría todo ese rato antes
+    // de enseñar lo guardado. Lo que escribe no lo tiene: una importación puede tardar.
+    const corte = key === undefined ? null : new AbortController();
+    const timer = corte === null ? null : setTimeout(() => corte.abort(), LECTURA_MAX_MS);
     let res: Response;
+    let data: unknown;
     try {
-      res = await fetch(path, { ...init, headers });
+      res = await fetch(path, { ...init, headers, ...(corte ? { signal: corte.signal } : {}) });
+      data = await res.json().catch(() => null);
+      // El cuerpo cortado a medias (el PC se durmió respondiendo) es estar sin servidor, no un `null`.
+      if (corte?.signal.aborted) throw new Error("corte");
     } catch {
-      throw new ApiRequestError(0, "No se puede conectar con el servidor. ¿Está en marcha?");
+      if (key !== undefined) return guardada(key, schema);
+      conexion.sinConexion(null);
+      throw new ApiRequestError(0, SIN_CONEXION_ESCRIBIR);
+    } finally {
+      if (timer !== null) clearTimeout(timer);
     }
-    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok && sirveLoGuardado(falloDeEstado(res.status, data))) {
+      if (key !== undefined) return guardada(key, schema);
+      conexion.sinConexion(null);
+      throw new ApiRequestError(res.status, SIN_CONEXION_ESCRIBIR);
+    }
+    conexion.enLinea();
     if (res.status === 401) {
       onUnauthorized();
       throw new ApiRequestError(401, "El token no es válido.");
@@ -122,6 +189,13 @@ export function createApi(getToken: () => string | null, onUnauthorized: () => v
         res.status,
         "La respuesta del servidor no tiene el formato esperado.",
       );
+    // Solo con la sesión con la que se pidió: lo que llega tras «Salir» o con otro token no se guarda.
+    if (key !== undefined && token && getToken() === token) {
+      const savedAt = new Date().toISOString();
+      void cajaDe(token)
+        .then((caja) => caja?.guardar(key, data, savedAt))
+        .catch(() => {});
+    }
     return parsed.data;
   }
   return {
@@ -129,7 +203,7 @@ export function createApi(getToken: () => string | null, onUnauthorized: () => v
       const qs = new URLSearchParams();
       for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") qs.set(k, v);
       const s = qs.toString();
-      return call(s ? `${path}?${s}` : path, schema, {});
+      return call(s ? `${path}?${s}` : path, schema, {}, claveDe(path, query));
     },
     send(method, path, schema, body) {
       return call(

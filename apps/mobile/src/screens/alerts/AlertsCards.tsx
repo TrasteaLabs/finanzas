@@ -52,6 +52,7 @@ import {
 } from "../../cristal";
 import { type AlertDestination, alertDestination, type HomeTarget } from "../../home/sections";
 import type { Result } from "../../http";
+import { useSinServidor } from "../../sinServidor/conexion";
 
 /** Lo que el móvil le pide al servidor sobre avisos (`createPanelClient` lo cumple). */
 export interface AlertsApi {
@@ -375,6 +376,7 @@ export function FilaAviso({
   const t = useTema();
   const tx = texto(t);
   const txt = alertText(view);
+  const sinServidor = useSinServidor();
   return (
     <View style={styles.fila}>
       <Tocable
@@ -391,6 +393,7 @@ export function FilaAviso({
       {view.state === "OPEN" && (
         <Tocable
           fondo
+          disabled={sinServidor}
           onPress={() => onEntendido(view)}
           accessibilityLabel={spoken(`${ALERT_TEXTS.understood}: ${txt.title}`)}
           style={[styles.entendido, { backgroundColor: t.c.chip }]}

@@ -4,12 +4,14 @@ import {
   formatCents,
   freeBreakdown,
   freeSummary,
+  SIN_CONEXION_ESCRIBIR,
   spoken,
 } from "@finanzas/panel";
 import type { FreeUntilPayday, Payday } from "@finanzas/schema";
 import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { clearPayday, getPaydayCandidates, setPayday } from "../../api";
+import { useSinServidor } from "../../conexion";
 import { Hoja, Pildora } from "../../cristal";
 import { Status } from "../../ui";
 import { useLoad } from "../../useLoad";
@@ -18,6 +20,7 @@ const MINUS = "−";
 
 function Candidatos({ onPick }: { onPick: (key: string) => void }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const s = useLoad(() => getPaydayCandidates(api), "candidatos");
   return (
     <Status s={s} filas={3}>
@@ -33,6 +36,8 @@ function Candidatos({ onPick }: { onPick: (key: string) => void }) {
                 key={c.key}
                 type="button"
                 className="fila-recibo t"
+                disabled={sinServidor}
+                title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                 onClick={() => onPick(c.key)}
               >
                 <span />
@@ -126,7 +131,9 @@ export function FreeSheet({
         <div className="acciones-h">
           <Pildora onClick={() => setPicking(true)}>Esa no es mi nómina</Pildora>
           {payday?.chosen && (
-            <Pildora onClick={() => run(() => clearPayday(api))}>Volver a la automática</Pildora>
+            <Pildora escribe onClick={() => run(() => clearPayday(api))}>
+              Volver a la automática
+            </Pildora>
           )}
         </div>
       )}

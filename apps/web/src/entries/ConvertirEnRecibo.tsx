@@ -32,7 +32,7 @@ export function ConvertirEnRecibo({ entryId }: { entryId: string }) {
           ))}
         </select>
       </label>
-      <Pildora mini disabled={done} onClick={convert}>
+      <Pildora mini escribe disabled={done} onClick={convert}>
         Convertir en recibo
       </Pildora>
       {msg &&

@@ -501,6 +501,7 @@ export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
               <Pildora
                 type="button"
                 icono="check"
+                escribe
                 disabled={busy || !preview}
                 onClick={() => void save()}
               >

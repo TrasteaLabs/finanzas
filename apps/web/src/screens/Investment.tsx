@@ -1,8 +1,9 @@
-import { formatCents } from "@finanzas/panel";
+import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { AdjustmentPreview, FundResponse, PlannedBuy } from "@finanzas/schema";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { getFund, pauseFundRule, postFundAdjustment, putFundRule } from "../api";
+import { useSinServidor } from "../conexion";
 import { Aviso, Cristal, Pildora } from "../cristal";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Money, Status } from "../ui";
@@ -49,6 +50,7 @@ function summaryLine(d: FundResponse): string {
 
 export function Investment({ today = new Date() }: { today?: Date } = {}) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const s = useLoad(() => getFund(api), "fund");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -171,13 +173,18 @@ export function Investment({ today = new Date() }: { today?: Date } = {}) {
                       ))}
                     </select>
                   </label>
-                  <button type="submit" disabled={busy}>
+                  <button
+                    type="submit"
+                    disabled={busy || sinServidor}
+                    title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+                  >
                     {rule ? "Cambiar" : "Programar"}
                   </button>
                   {rule ? (
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || sinServidor}
+                      title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                       onClick={() =>
                         void act(async () => {
                           await pauseFundRule(api, !rule.paused);
@@ -322,6 +329,7 @@ export function Investment({ today = new Date() }: { today?: Date } = {}) {
                     ) : null}
                     <Pildora
                       variante="prim"
+                      escribe
                       disabled={busy}
                       onClick={() =>
                         void act(async () => {

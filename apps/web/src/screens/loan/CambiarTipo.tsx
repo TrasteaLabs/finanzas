@@ -95,7 +95,13 @@ export function CambiarTipo({
           {preview.rewritesPast && (
             <Banda icono="info">Esa cuota ya venció: se rehace el cuadro desde ahí.</Banda>
           )}
-          <Pildora variante="prim" icono="check" disabled={busy} onClick={() => void run(true)}>
+          <Pildora
+            variante="prim"
+            icono="check"
+            escribe
+            disabled={busy}
+            onClick={() => void run(true)}
+          >
             Aplicar el cambio
           </Pildora>
         </>

@@ -89,7 +89,11 @@ function CategoriaRecibo({
         onPick={(id) => run(() => patchBill(api, d.id, { categoryId: id }), false)}
       />
       {d.categoryManual && (
-        <Pildora mini onClick={() => run(() => patchBill(api, d.id, { categoryId: null }), false)}>
+        <Pildora
+          mini
+          escribe
+          onClick={() => run(() => patchBill(api, d.id, { categoryId: null }), false)}
+        >
           Volver a la de sus cargos
         </Pildora>
       )}
@@ -179,11 +183,14 @@ function Contenido({
       <div className="acciones-h">
         <Pildora
           icono={stopped ? "refresh" : "schedule"}
+          escribe
           onClick={() => run(() => patchBill(api, d.id, { paused: !stopped }))}
         >
           {stopped ? "Reactivar" : "Parar recibo"}
         </Pildora>
-        <Pildora onClick={() => run(() => deleteBill(api, d.id, true))}>No es un recibo</Pildora>
+        <Pildora escribe onClick={() => run(() => deleteBill(api, d.id, true))}>
+          No es un recibo
+        </Pildora>
         {candidates.length > 0 && !joining && (
           <Pildora onClick={() => setJoining(true)}>Es el mismo que otro</Pildora>
         )}
@@ -203,6 +210,7 @@ function Contenido({
           </label>
           <Pildora
             variante="prim"
+            escribe
             disabled={target === ""}
             onClick={() => run(() => mergeBills(api, target, d.id))}
           >

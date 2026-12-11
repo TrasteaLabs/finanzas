@@ -64,6 +64,7 @@ export function MesEmpieza({ api, onChanged }: { api: MesApi; onChanged?: () => 
             {OPCIONES.map((o) => (
               <Pildora
                 key={o.value}
+                escribe
                 label={o.label}
                 disabled={saving || monthStart === null}
                 elegida={monthStart === o.value}

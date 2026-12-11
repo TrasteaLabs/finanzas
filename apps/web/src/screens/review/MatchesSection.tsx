@@ -1,5 +1,6 @@
-import { maskText } from "@finanzas/panel";
+import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { ReviewEntryResponse, type ReviewMatch } from "@finanzas/schema/api";
+import { useSinServidor } from "../../conexion";
 import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
@@ -15,6 +16,7 @@ export function MatchesSection({
   busy: boolean;
   post: Post;
 }) {
+  const sinServidor = useSinServidor();
   return (
     <Cristal>
       <h3>¿Es el mismo pago? ({matches.length})</h3>
@@ -32,7 +34,8 @@ export function MatchesSection({
             <div className="muted small">{maskText(m.explanation)}</div>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/matches/${encodeURIComponent(m.id)}/confirm`,
@@ -45,7 +48,8 @@ export function MatchesSection({
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sinServidor}
+              title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
               onClick={() =>
                 post(
                   `/api/review/matches/${encodeURIComponent(m.id)}/reject`,
