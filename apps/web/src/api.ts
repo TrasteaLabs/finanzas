@@ -106,7 +106,7 @@ export interface ApiOptions {
 const SIN_CONEXION = "No se puede conectar con el servidor. ¿Está en marcha?";
 
 /** Lo que espera una lectura antes de darse por sin servidor y enseñar lo guardado. */
-export const LECTURA_MAX_MS = 10_000;
+export const LECTURA_MAX_MS = 15_000; // como el móvil
 
 /**
  * Cliente tipado: valida cada respuesta con su esquema (regla 14). Un 401 llama a `onUnauthorized`.

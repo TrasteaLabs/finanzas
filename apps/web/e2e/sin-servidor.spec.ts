@@ -103,6 +103,9 @@ test("sin servidor la web abre con lo último, avisa y no deja escribir; al volv
   for (const ruta of ["patrimonio", "recibos", "cola", "ajustes", "inicio"]) {
     await page.goto(`${BASE}/#/${ruta}`);
     await page.waitForLoadState("networkidle");
+    // Ajustes carga sus apartados por separado: se espera al último antes de seguir.
+    if (ruta === "ajustes")
+      await expect(page.getByText("Esto es lo que verá Claude")).toBeVisible();
   }
   await expect(page.getByTestId("gasto-mes")).toBeVisible();
   const saldo = await page.getByTestId("gasto-mes").innerText();
@@ -122,7 +125,7 @@ test("sin servidor la web abre con lo último, avisa y no deja escribir; al volv
   await expect(escribe).toBeDisabled();
 
   await arrancar();
-  await page.getByRole("button", { name: "Reintentar" }).click();
+  await page.getByRole("status").getByRole("button", { name: "Reintentar" }).click();
   await expect(banda).toHaveCount(0);
   await expect(page.locator("button[title^='Sin conexión con el servidor']")).toHaveCount(0);
 });
