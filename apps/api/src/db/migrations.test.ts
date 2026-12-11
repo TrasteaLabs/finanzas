@@ -270,7 +270,11 @@ const snapshot = (db: DatabaseSync) =>
       t,
       (db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all() as Array<Record<string, unknown>>)
         .filter((row) => !V11_SEEDS.has(`${t}:${row.id}`))
-        .map(({ inferred_from_entry_id: _inferred, ...row }) => row),
+        // Columnas que añaden migraciones posteriores (020: fuera del análisis y orden de cuentas).
+        .map(({ inferred_from_entry_id: _inferred, excluded_at: _excluded, ...row }) => {
+          if (t === "accounts") delete row.position;
+          return row;
+        }),
     ]),
   );
 const indexes = (db: DatabaseSync, table: string) =>
@@ -1114,7 +1118,12 @@ describe("v18: un solo grupo «Préstamos»", () => {
       .all() as Array<{ position: number }>;
     const pos = (prestamo(db) as { position: number }).position;
     for (const s of siblings) expect(pos).toBeGreaterThan(s.position);
-    expect(db.prepare("SELECT * FROM journal_entries").all()).toEqual(entries);
+    // La migración 23 añade `excluded_at` (vacío): lo demás, igual.
+    expect(
+      (db.prepare("SELECT * FROM journal_entries").all() as Array<Record<string, unknown>>).map(
+        ({ excluded_at: _excluded, ...row }) => row,
+      ),
+    ).toEqual(entries);
     expect(db.prepare("SELECT * FROM rules").all()).toEqual(rules);
     expect(db.prepare("SELECT * FROM categories WHERE id = 'prestamos'").get()).toEqual(
       groupBefore,

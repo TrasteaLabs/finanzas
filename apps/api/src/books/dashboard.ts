@@ -7,7 +7,9 @@
  *   (regla 11): sin esto, mientras no se revisa, saldría como gasto en una cuenta e ingreso en la
  *   otra. Si se rechaza, vuelven a contar.
  * - En una categoría de gasto, total = −(suma de importes): positivo, y una devolución resta. En
- *   una de ingreso, la suma tal cual.
+ *   una de ingreso, la suma tal cual. Ingreso o gasto lo decide el tipo de la categoría, no el
+ *   signo (encargo 020): un ingreso con categoría de gasto es la devolución de un gasto y resta del
+ *   gasto en esa categoría (y en el total de gasto), no suma como ingreso.
  * - Lo que no tiene categoría sale como "Sin categoría" (`categoryId: null`): una fila de gasto y
  *   otra de ingreso, según su contrapartida.
  * - Una categoría hija suma también en su madre.
@@ -54,6 +56,12 @@ export interface LedgerRow {
  * arriba), con su importe NETO de devoluciones enganchadas (encargo 014): un gasto baja por lo que
  * le devolvieron (en su propio mes) y un ingreso enganchado deja de contar. Es el único sitio donde
  * se aplica: panel, resultados, flujo, gasto por categoría, serie anual y avisos salen de aquí.
+ *
+ * Encargo 020: sin los movimientos fuera del análisis (`excluded_at`), que así salen de todas esas
+ * cifras a la vez y siguen en los saldos. La categoría es la propia del asiento, no la heredada del
+ * gasto atado (`SHOWN_CATEGORY_SQL`): lo atado ya resta por el neto y un ingreso atado entero sale
+ * aquí con 0; lo que le sobre a uno atado en parte cuenta con su categoría de siempre. Así una
+ * devolución no se descuenta dos veces.
  */
 export function ledgerRows(db: Db, from: string, until: string): LedgerRow[] {
   const rows = db
@@ -65,6 +73,7 @@ export function ledgerRows(db: Db, from: string, until: string): LedgerRow[] {
        JOIN splits s0 ON s0.entry_id = e.id AND s0.position = 0
        JOIN splits s1 ON s1.entry_id = e.id AND s1.position = 1
        WHERE e.status IN ('POSTED', 'RECONCILED') AND e.type <> 'TRANSFER'
+         AND e.excluded_at IS NULL
          AND NOT EXISTS (
            SELECT 1 FROM transfer_candidates t
            WHERE t.status = 'PROPOSED' AND e.id IN (t.outgoing_entry_id, t.incoming_entry_id))

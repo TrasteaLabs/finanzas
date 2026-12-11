@@ -65,6 +65,9 @@ function usable(db: Db, id: string, role: "ingreso" | "gasto") {
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [id]).length > 0) {
     throw conflict("Está en una transferencia propuesta: confírmala o recházala primero.");
   }
+  if (row.excluded_at !== null) {
+    throw conflict(`El ${role} está fuera del análisis: vuelve a meterlo antes de atarlo.`);
+  }
   return row;
 }
 
@@ -142,7 +145,7 @@ export function candidatesFor(db: Db, incomeId: string): ReimbursementCandidates
   const rows = selectEntryRows(
     db,
     `e.status IN ('POSTED', 'RECONCILED') AND e.type <> 'TRANSFER' AND s0.amount_cents < 0
-       AND NOT ${IN_PROPOSED_PAIR_SQL}
+       AND e.excluded_at IS NULL AND NOT ${IN_PROPOSED_PAIR_SQL}
        AND ${EFFECTIVE_DATE_SQL} <= ? AND ${EFFECTIVE_DATE_SQL} >= date(?, '-45 days')`,
     [income.effective_date, income.effective_date],
   );

@@ -2,7 +2,7 @@
  * Categorías: `GET/POST/PATCH/DELETE /api/categories`. Árbol por `parentId`, con color. Una
  * categoría con movimientos, hijas o reglas no se borra: se archiva.
  */
-import { Category } from "@finanzas/schema";
+import { Category, categoryFits } from "@finanzas/schema";
 import type { CreateCategoryRequest, UpdateCategoryRequest } from "@finanzas/schema/api";
 import { type Db, foldText } from "../db/db";
 import { conflict, invalid, notFound } from "./errors";
@@ -51,6 +51,21 @@ export function assignableCategory(db: Db, id: string): Category {
   const category = findCategory(db, id);
   if (!category) throw invalid(`No existe la categoría ${id}.`);
   if (category.archived) throw invalid(`La categoría «${category.name}» está archivada.`);
+  return category;
+}
+
+/**
+ * Encargo 020: además de asignable, del tipo que admite el movimiento (`categoryFits`): un gasto
+ * solo lleva categorías de gasto; un ingreso, cualquiera. Lo usan todos los caminos que ponen una
+ * categoría a un movimiento concreto (corrección, aceptar, lote, propuestas del asistente).
+ */
+export function fittingCategory(db: Db, id: string, amountCents: number): Category {
+  const category = assignableCategory(db, id);
+  if (!categoryFits(amountCents, category.kind)) {
+    throw invalid(
+      `«${category.name}» es una categoría de ingreso: un gasto solo lleva categorías de gasto.`,
+    );
+  }
   return category;
 }
 

@@ -137,6 +137,15 @@ export const INVESTMENT_ACCOUNT_IDS: readonly string[] = ["myinvestor-fondo", "b
 export const AccountsResponse = z.object({ accounts: z.array(AccountSummary) });
 export type AccountsResponse = z.infer<typeof AccountsResponse>;
 
+/** `PUT /api/accounts/order` (encargo 020): el orden entero de las cuentas que se ven. */
+export const AccountOrderRequest = z.strictObject({
+  ids: z
+    .array(Id)
+    .min(1)
+    .refine((ids) => new Set(ids).size === ids.length, "Una cuenta repetida en el orden."),
+});
+export type AccountOrderRequest = z.infer<typeof AccountOrderRequest>;
+
 /** `GET /api/setup` (encargo 018): en qué punto está el arranque y las cuentas que hay. */
 export const SetupResponse = z.object({
   state: SetupState,
@@ -161,6 +170,8 @@ export const EntriesQuery = z.object({
   /** Texto a buscar en la descripción, sin distinguir mayúsculas ni acentos. */
   q: z.string().min(1).optional(),
   status: EntryStatus.optional(),
+  /** Encargo 020: `1` para ver solo los que están fuera del análisis. */
+  excluded: z.literal("1").optional(),
   /** Cursor opaco de la página anterior (`nextCursor`). */
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().pipe(z.int().min(1).max(500)).optional(),
@@ -212,6 +223,17 @@ export const EntrySummary = z.object({
    * como ingreso). Sin enganches, no viene.
    */
   reimbursedCents: z.int().positive().optional(),
+  /**
+   * Encargo 020: un ingreso atado como devolución lleva la categoría de su gasto (la del primero
+   * al que se ató) y la sigue si cambia; aquí viene el id de ese gasto. Al desatarlo vuelve a la
+   * suya. Sin atar, o si el gasto no tiene categoría, no viene.
+   */
+  categoryFromEntryId: Id.optional(),
+  /**
+   * Encargo 020: fuera del análisis. No cuenta en ingresos ni gastos (ni en la cola ni en los
+   * avisos), sí en los saldos. Solo viene si lo está.
+   */
+  excludedFromAnalysis: z.literal(true).optional(),
 });
 export type EntrySummary = z.infer<typeof EntrySummary>;
 
@@ -294,7 +316,7 @@ export const ReimbursementCandidatesResponse = z.object({
 export type ReimbursementCandidatesResponse = z.infer<typeof ReimbursementCandidatesResponse>;
 
 /** `PATCH /api/entries/:id`: cambiar la categoría es una corrección (regla 4). */
-export const PatchEntryRequest = z.strictObject({
+export const CorrectEntryRequest = z.strictObject({
   categoryId: Id,
   /** `false`: «solo este» (encargo 014), sin crear ni tocar la regla del comercio. */
   createRule: z.boolean().default(true),
@@ -304,6 +326,10 @@ export const PatchEntryRequest = z.strictObject({
    */
   allOfMerchant: z.boolean().default(false),
 });
+/** Encargo 020: sacar un movimiento del análisis (`true`) o volver a meterlo (`false`). */
+export const ExcludeEntryRequest = z.strictObject({ excludedFromAnalysis: z.boolean() });
+/** `PATCH /api/entries/:id`: o la categoría, o fuera del análisis. */
+export const PatchEntryRequest = z.union([CorrectEntryRequest, ExcludeEntryRequest]);
 export type PatchEntryRequest = z.infer<typeof PatchEntryRequest>;
 
 /** `GET /api/entries/:id/merchant` (014): qué tocaría «todos los de este comercio». */

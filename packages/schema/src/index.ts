@@ -212,6 +212,14 @@ export const AUTO_POST_CONFIDENCE = 0.9;
 export const CategoryKind = z.enum(["EXPENSE", "INCOME"]);
 export type CategoryKind = z.infer<typeof CategoryKind>;
 
+/**
+ * Qué categorías admite un movimiento (encargo 020), igual en la API y en las pantallas: un gasto,
+ * solo de gasto; un ingreso, cualquiera. Un ingreso con categoría de gasto es la devolución de un
+ * gasto: resta del gasto en esa categoría en vez de sumar como ingreso.
+ */
+export const categoryFits = (amountCents: number, kind: CategoryKind): boolean =>
+  amountCents >= 0 || kind === "EXPENSE";
+
 /** Color `#rrggbb` (minúsculas o mayúsculas). */
 export const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color en formato #rrggbb");
 

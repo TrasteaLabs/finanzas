@@ -23,6 +23,8 @@ interface AccountRow {
   institution: string | null;
   import_config_id: string | null;
   archived: number;
+  /** Desde la migración 23; `null` en una cuenta nueva (va al final). */
+  position?: number | null;
 }
 
 const orUndefined = <T>(value: T | null): T | undefined => (value === null ? undefined : value);
@@ -68,7 +70,32 @@ export function getAccount(db: Db, id: string): Account | undefined {
 
 export function loadAccounts(db: Db): Account[] {
   const rows = db.prepare("SELECT * FROM accounts ORDER BY id").all() as unknown as AccountRow[];
-  return rows.map(toAccount);
+  return rows.sort(byPosition).map(toAccount);
+}
+
+/**
+ * El orden de las cuentas (encargo 020): por su posición y, sin ella (una cuenta nueva, o una base
+ * anterior a la migración 23), al final por id. Todo lo que devuelve cuentas sale de aquí.
+ */
+function byPosition(a: AccountRow, b: AccountRow): number {
+  const pa = a.position ?? Number.POSITIVE_INFINITY;
+  const pb = b.position ?? Number.POSITIVE_INFINITY;
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * `PUT /api/accounts/order` (encargo 020): las cuentas de `ids` pasan a ese orden y las demás (las
+ * que no se ven: archivadas, de préstamos, la puente) van detrás conservando el suyo.
+ */
+export function saveAccountOrder(db: Db, ids: readonly string[]): void {
+  const rest = loadAccounts(db)
+    .map((a) => a.id)
+    .filter((id) => !ids.includes(id));
+  const update = db.prepare("UPDATE accounts SET position = ? WHERE id = ?");
+  [...ids, ...rest].forEach((id, i) => {
+    update.run(i, id);
+  });
 }
 
 export function fingerprintExists(db: Db, fingerprint: string): boolean {

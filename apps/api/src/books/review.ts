@@ -23,7 +23,7 @@ import { asFundContribution, isFundPurchase } from "../fund/movements";
 import { loadEntry, updateEntry } from "../import/ledger";
 import { waitingNotifications } from "../ingest/ingest";
 import { loanReviewItems } from "../loans/review";
-import { assignableCategory } from "./categories";
+import { fittingCategory } from "./categories";
 import {
   getEntryRow,
   getEntrySummary,
@@ -375,7 +375,12 @@ export function correctEntry(
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [entryId]).length > 0) {
     throw conflict("Está en una transferencia propuesta: confírmala o recházala primero.");
   }
-  assignableCategory(db, categoryId);
+  if (row.category_from !== null || (row.reimbursed_cents !== null && row.amount_cents > 0)) {
+    throw conflict(
+      "Está atado como devolución de un gasto y lleva su categoría: cambia la del gasto o desátalo.",
+    );
+  }
+  fittingCategory(db, categoryId, row.amount_cents);
 
   const entry = loadEntry(db, entryId);
   if (!entry) throw alreadyReviewed();

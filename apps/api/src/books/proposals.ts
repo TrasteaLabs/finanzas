@@ -23,7 +23,7 @@ import type {
   RuleProposal,
 } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
-import { assignableCategory } from "./categories";
+import { assignableCategory, fittingCategory } from "./categories";
 import { getEntryRow, getEntrySummary, IN_PROPOSED_PAIR_SQL, selectEntryRows } from "./entries";
 import { conflict, notFound } from "./errors";
 import { acceptProposal } from "./review";
@@ -131,7 +131,7 @@ export function proposeCategory(
   ctx: Ctx,
 ): McpEntryProposal {
   const row = proposableEntry(db, request.entryId);
-  assignableCategory(db, request.categoryId);
+  fittingCategory(db, request.categoryId, row.amount_cents);
   if (row.category_id === request.categoryId) {
     throw conflict("El movimiento ya tiene esa categoría: no hay nada que proponer.");
   }

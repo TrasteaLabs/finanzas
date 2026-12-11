@@ -26,11 +26,13 @@ import {
   ValuationInfo,
 } from "@finanzas/schema";
 import {
+  AccountsResponse,
   ApplyRuleResponse,
   CategoriesResponse,
   CategoryResponse,
   EntriesResponse,
   EntryDetail,
+  EntrySummary,
   FlowResponse,
   ImportResponse,
   ImportsResponse,
@@ -298,6 +300,29 @@ describe("movimientos", () => {
     expect(await list("?status=PENDING_REVIEW")).toEqual([]);
     expect((await api.get("/api/entries?status=RARO")).status).toBe(400);
     expect((await api.get("/api/entries?limit=0")).status).toBe(400);
+  });
+
+  it("fuera del análisis por PATCH y filtro `excluded=1`; orden de cuentas por PUT (020)", async () => {
+    const [cafe] = EntriesResponse.parse((await api.get("/api/entries?q=cafeteria")).body).entries;
+    const out = await api.patch(`/api/entries/${cafe?.id}`, { excludedFromAnalysis: true });
+    expect(out.status).toBe(200);
+    expect(EntrySummary.parse(out.body).excludedFromAnalysis).toBe(true);
+    const excluded = EntriesResponse.parse((await api.get("/api/entries?excluded=1")).body);
+    expect(excluded.entries.map((e) => e.id)).toEqual([cafe?.id]);
+    expect((await api.patch(`/api/entries/${cafe?.id}`, { excludedFromAnalysis: 1 })).status).toBe(
+      400,
+    );
+    expect(
+      (await api.patch(`/api/entries/${cafe?.id}`, { excludedFromAnalysis: false })).status,
+    ).toBe(200);
+
+    // «b» está en el manifiesto pero aún sin importar: no está en el libro y no se ordena.
+    expect((await api.put("/api/accounts/order", { ids: ["b", "a"] })).status).toBe(400);
+    const order = await api.put("/api/accounts/order", { ids: ["a"] });
+    expect(order.status).toBe(200);
+    expect(AccountsResponse.parse(order.body).accounts[0]?.id).toBe("a");
+    expect((await api.put("/api/accounts/order", { ids: ["a", "a"] })).status).toBe(400);
+    expect((await api.put("/api/accounts/order", { ids: ["nada"] })).status).toBe(400);
   });
 
   it("pagina con cursor sin repetir ni saltarse nada", async () => {

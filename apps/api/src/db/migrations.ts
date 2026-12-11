@@ -1043,6 +1043,20 @@ const V22 = `
 ALTER TABLE account_setup ADD COLUMN digits TEXT;
 `;
 
+/**
+ * Migración 23 (encargo 020). Solo añade dos columnas:
+ *
+ * - `journal_entries.excluded_at`: el movimiento está fuera del análisis (cuándo se sacó). No cuenta
+ *   en ingresos ni gastos (`ledgerRows`), pero sí en saldos, patrimonio y conciliación.
+ * - `accounts.position`: el orden en que se ven las cuentas. Las que ya hay conservan el de hoy (por
+ *   id); una cuenta nueva llega sin posición y se ve al final.
+ */
+const V23 = `
+ALTER TABLE journal_entries ADD COLUMN excluded_at TEXT;
+ALTER TABLE accounts ADD COLUMN position INTEGER;
+UPDATE accounts SET position = (SELECT COUNT(*) FROM accounts a WHERE a.id < accounts.id);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: "Esquema v2: categorías, reglas, revisión y transferencias", sql: V2 },
   { version: 3, name: "Notificaciones del móvil y conciliación con el extracto", sql: V3 },
@@ -1077,6 +1091,7 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   { version: 21, name: "Empezar de cero: cuentas dadas de alta desde la app", sql: V21 },
   { version: 22, name: "Cuentas: últimos dígitos para reconocer sus extractos", sql: V22 },
+  { version: 23, name: "Movimientos fuera del análisis y orden de las cuentas", sql: V23 },
 ];
 
 /** Versión de esquema que espera esta versión de la aplicación. */

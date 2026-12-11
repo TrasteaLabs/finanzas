@@ -44,6 +44,21 @@ export function hasReimbursement(db: Db, entryId: string): boolean {
   );
 }
 
+/** Los asientos fuera del análisis (020); vacío en una base anterior a la migración 23. */
+function excludedIds(db: Db): Set<string> {
+  const column = db
+    .prepare("SELECT 1 FROM pragma_table_info('journal_entries') WHERE name = 'excluded_at'")
+    .get();
+  if (column === undefined) return new Set();
+  return new Set(
+    (
+      db.prepare("SELECT id FROM journal_entries WHERE excluded_at IS NOT NULL").all() as Array<{
+        id: string;
+      }>
+    ).map((r) => r.id),
+  );
+}
+
 /** Id de una propuesta: una pata está como mucho en un par, así que basta con la salida. */
 const candidateId = (outgoingEntryId: string) => `tc_${outgoingEntryId}`;
 
@@ -56,9 +71,15 @@ export function proposeTransfers(db: Db, now: string): number {
         .all() as unknown as Array<{ a: string; b: string }>
     ).flatMap((r) => [r.a, r.b]),
   );
-  // Con una devolución enganchada no es un traspaso: confirmarlo dejaría el enganche huérfano.
+  // Con una devolución enganchada no es un traspaso: confirmarlo dejaría el enganche huérfano. Uno
+  // fuera del análisis (020) ya está decidido a mano: tampoco se propone.
+  const excluded = excludedIds(db);
   const eligible = loadEntries(db).filter(
-    (e) => e.categorySource !== "MANUAL" && !paired.has(e.id) && !hasReimbursement(db, e.id),
+    (e) =>
+      e.categorySource !== "MANUAL" &&
+      !paired.has(e.id) &&
+      !excluded.has(e.id) &&
+      !hasReimbursement(db, e.id),
   );
   const pairs = detectTransfers(eligible, { accounts: loadAccounts(db) });
   const insert = db.prepare(

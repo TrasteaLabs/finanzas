@@ -46,13 +46,28 @@ export const RULE_APPLICABLE_SQL = `e.category_id IS NULL AND e.type <> 'TRANSFE
 
 /**
  * Cola "sin categoría" (decisión 5): asentados, sin categoría, sin revisar, que no son
- * `TRANSFER` ni están en una propuesta de transferencia.
+ * `TRANSFER` ni están en una propuesta de transferencia, ni fuera del análisis (020).
  */
-export const UNCATEGORIZED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.reviewed_at IS NULL AND ${RULE_APPLICABLE_SQL}`;
+export const UNCATEGORIZED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.reviewed_at IS NULL AND e.excluded_at IS NULL AND ${RULE_APPLICABLE_SQL}`;
+
+/**
+ * Encargo 020: el gasto del que un ingreso atado como devolución toma la categoría: el primero al
+ * que se ató que tiene categoría. Se calcula al leer, así que sigue al gasto si cambia y, al
+ * desatar, el ingreso vuelve solo a la suya (que nunca se toca). Usa el alias `e`.
+ */
+export const CATEGORY_FROM_SQL = `(SELECT r.expense_entry_id FROM reimbursements r
+  JOIN journal_entries x ON x.id = r.expense_entry_id
+  WHERE r.income_entry_id = e.id AND x.category_id IS NOT NULL
+  ORDER BY r.created_at, r.id LIMIT 1)`;
+
+/** La categoría que se ve (y por la que se filtra): la heredada del gasto atado, o la suya. */
+export const SHOWN_CATEGORY_SQL = `COALESCE((SELECT x.category_id FROM journal_entries x
+  WHERE x.id = ${CATEGORY_FROM_SQL}), e.category_id)`;
 
 const SUMMARY_SELECT = `
-SELECT e.id, e.type, e.status, e.occurred_at, e.settled_date, e.description, e.category_id,
-       e.category_source, e.rule_id, e.reviewed_at, e.explanation,
+SELECT e.id, e.type, e.status, e.occurred_at, e.settled_date, e.description,
+       ${SHOWN_CATEGORY_SQL} AS category_id, ${CATEGORY_FROM_SQL} AS category_from,
+       e.excluded_at, e.category_source, e.rule_id, e.reviewed_at, e.explanation,
        ${EFFECTIVE_DATE_SQL} AS effective_date,
        s0.account_id AS account_id, s0.amount_cents AS amount_cents,
        s1.account_id AS counterpart_account_id,
@@ -89,6 +104,10 @@ export interface EntryRow {
   inferred: number;
   /** Céntimos enganchados como devolución (encargo 014), o `null`. */
   reimbursed_cents: number | null;
+  /** El gasto atado del que hereda la categoría (020), o `null`. */
+  category_from: string | null;
+  /** Cuándo se sacó del análisis (020), o `null`. */
+  excluded_at: string | null;
 }
 
 /** Filas de movimientos que cumplen `where` (SQL con el alias `e`), en el orden indicado. */
@@ -123,6 +142,8 @@ export function toSummary(row: EntryRow): EntrySummary {
     origin: row.origin,
     ...(row.inferred === 1 ? { inferred: true } : {}),
     ...(row.reimbursed_cents ? { reimbursedCents: row.reimbursed_cents } : {}),
+    ...(row.category_from === null ? {} : { categoryFromEntryId: row.category_from }),
+    ...(row.excluded_at === null ? {} : { excludedFromAnalysis: true }),
   });
 }
 
@@ -203,9 +224,9 @@ export function listEntries(
     params.push(query.accountId);
   }
   if (query.categoryId === "none") {
-    where.push("e.category_id IS NULL");
+    where.push(`${SHOWN_CATEGORY_SQL} IS NULL`);
   } else if (query.categoryId !== undefined) {
-    where.push("e.category_id = ?");
+    where.push(`${SHOWN_CATEGORY_SQL} = ?`);
     params.push(query.categoryId);
   }
   if (query.q !== undefined) {
@@ -216,6 +237,7 @@ export function listEntries(
     where.push("e.status = ?");
     params.push(query.status);
   }
+  if (query.excluded !== undefined) where.push("e.excluded_at IS NOT NULL");
   if (query.cursor !== undefined) {
     const cursor = decodeCursor(query.cursor);
     if (!cursor) throw invalid("El cursor no es válido.");

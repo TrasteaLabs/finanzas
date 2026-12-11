@@ -6,7 +6,7 @@
  * (requisito 4): una regla nunca pisa una categoría `MANUAL`.
  */
 import { categorize } from "@finanzas/categorizer";
-import { Rule } from "@finanzas/schema";
+import { categoryFits, Rule } from "@finanzas/schema";
 import type { CreateRuleRequest, UpdateRuleRequest } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
 import { getAccount, loadEntry, updateEntry } from "../import/ledger";
@@ -164,11 +164,13 @@ export function applyRules(db: Db, rules: readonly Rule[], entryIds?: ReadonlySe
       findCategory(db, r.action.categoryId)?.archived === false,
   );
   if (usable.length === 0 || entryIds?.size === 0) return 0;
+  // Encargo 020: a un gasto no le cae una regla con categoría de ingreso (`categoryFits`).
+  const forExpenses = usable.filter((r) => fitsExpense(db, r));
 
   let applied = 0;
   for (const row of selectEntryRows(db, RULE_APPLICABLE_SQL, [], "ORDER BY e.id")) {
     if (entryIds && !entryIds.has(row.id)) continue;
-    const match = categorize(toCategorizeInput(row), usable);
+    const match = categorize(toCategorizeInput(row), row.amount_cents < 0 ? forExpenses : usable);
     if (!match) continue;
     const entry = loadEntry(db, row.id);
     if (!entry) continue;
@@ -189,6 +191,12 @@ export function applyRules(db: Db, rules: readonly Rule[], entryIds?: ReadonlySe
     applied++;
   }
   return applied;
+}
+
+/** ¿La regla puede categorizar un gasto? Sin categoría (solo marca) o con una de gasto. */
+export function fitsExpense(db: Db, rule: Rule): boolean {
+  const id = rule.action.categoryId;
+  return id === undefined || categoryFits(-1, findCategory(db, id)?.kind ?? "EXPENSE");
 }
 
 /** `POST /api/rules/:id/apply`. */
