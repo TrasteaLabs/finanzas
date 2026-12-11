@@ -17,7 +17,7 @@ Los encargos anteriores al 018 no son públicos.
 
 ## Del usuario
 - [pc] En la web de casa, ordena tus cuentas en Ajustes > Cuentas, deja fuera del análisis lo que no es gasto de verdad y ata una devolución. ¿Sale como esperabas? · Sí / No · recomiendo Sí · 020 · 2026-12-11
-- [oppo] La app del 020 está compilada y lista en `dist/finanzas-020.apk` (fuera de git). ¿La instalo en el móvil con el cable? · Sí / Más tarde · recomiendo Sí · 020 · 2026-12-11
+- [oppo] La app del 020 ya está en el móvil. Abre un movimiento y mira la lista de categorías, «Atar con otro movimiento» y «Análisis». ¿Sale como en la web? · Sí / No · recomiendo Sí · 020 · 2026-12-11
 - [oppo] La app nueva ya está en el móvil. Enciende Tailscale y ábrela para que cargue cada pantalla. Después apaga el servidor y abre la web y la app: ¿sale lo último con la banda amarilla y su hora? · Sí / No · recomiendo Sí · 019 · 2026-12-11
 - [pc] El servidor ya está en el libro nuevo, vacío y con las reglas de antes. Abre la web y sigue el asistente, que pide elegir «de cero», la fecha de corte, el saldo de cada cuenta a ese día y conectar el banco. Después, da de alta otra vez préstamos, participaciones del fondo y recibos · 018 · 2026-12-10
 - [sofá] ¿Te vale el README público de Finanzas, escrito en primera persona como los de Trastea Labs? · Sí / Verlo · recomiendo Verlo · 017 · 2026-12-10
