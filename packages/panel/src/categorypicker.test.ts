@@ -66,11 +66,11 @@ describe("categorySections", () => {
   });
 
   it("la frase de un ingreso con categoría de gasto", () => {
-    expect(refundCategoryNote(125, { kind: "EXPENSE", name: "Transporte" })).toBe(
+    expect(refundCategoryNote(80, { kind: "EXPENSE", name: "Transporte" })).toBe(
       "Resta del gasto en «Transporte».",
     );
-    expect(refundCategoryNote(125, { kind: "INCOME", name: "Nómina" })).toBeNull();
-    expect(refundCategoryNote(-125, { kind: "EXPENSE", name: "Transporte" })).toBeNull();
-    expect(refundCategoryNote(125, undefined)).toBeNull();
+    expect(refundCategoryNote(80, { kind: "INCOME", name: "Nómina" })).toBeNull();
+    expect(refundCategoryNote(-80, { kind: "EXPENSE", name: "Transporte" })).toBeNull();
+    expect(refundCategoryNote(80, undefined)).toBeNull();
   });
 });

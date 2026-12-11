@@ -54,18 +54,18 @@ const queue = () => selectEntryRows(db, UNCATEGORIZED_SQL).map((r) => r.id);
 beforeEach(() => {
   db = openDb(":memory:");
   addBank(db);
-  // Un aparcamiento de 1,70 y, el mismo día, la devolución de 1,25 del mismo aparcamiento.
+  // Un aparcamiento de 2,30 y, el mismo día, la devolución de 0,80 del mismo aparcamiento (inventados).
   addMovement(db, {
     id: "parking",
-    date: "2026-12-01",
-    cents: -170,
+    date: "2026-12-04",
+    cents: -230,
     description: "APARCAMIENTO INVENTADO",
     manualCategory: "transporte",
   });
   addMovement(db, {
     id: "devolucion",
-    date: "2026-12-01",
-    cents: 125,
+    date: "2026-12-04",
+    cents: 80,
     description: "APARCAMIENTO INVENTADO DEVOL",
   });
   addMovement(db, {
@@ -75,7 +75,7 @@ beforeEach(() => {
     description: "NOMINA INVENTADA",
     manualCategory: "nomina",
   });
-  addMovement(db, { id: "recarga", date: "2026-12-03", cents: -25_000, description: "RECARGA" });
+  addMovement(db, { id: "recarga", date: "2026-12-07", cents: -18_000, description: "RECARGA" });
 });
 afterEach(() => db.close());
 
@@ -153,24 +153,24 @@ describe("un ingreso con categoría de gasto resta del gasto, y atado no cuenta 
   it("sin atar: resta en su categoría y en el total de gasto; no suma como ingreso", () => {
     const before = dashboard(db, "2026-12").totals;
     correct("devolucion", "transporte");
-    expect(cat("2026-12", "transporte")).toBe(45);
+    expect(cat("2026-12", "transporte")).toBe(150);
     const after = dashboard(db, "2026-12").totals;
-    expect(after.expenseCents).toBe(before.expenseCents - 125);
-    expect(after.incomeCents).toBe(before.incomeCents - 125);
+    expect(after.expenseCents).toBe(before.expenseCents - 80);
+    expect(after.incomeCents).toBe(before.incomeCents - 80);
   });
 
-  it("atado (el ejemplo del aparcamiento): misma categoría y gasto neto 0,45", () => {
+  it("atado (el ejemplo del aparcamiento): misma categoría y gasto neto 1,50", () => {
     link("devolucion", "parking");
     expect(getEntrySummary(db, "devolucion")).toMatchObject({
       categoryId: "transporte",
       categoryFromEntryId: "parking",
     });
-    expect(cat("2026-12", "transporte")).toBe(45);
+    expect(cat("2026-12", "transporte")).toBe(150);
     // Aunque el ingreso tenga además su propia categoría de gasto, no se descuenta dos veces.
     deleteReimbursement(db, linkId("devolucion"));
     correct("devolucion", "transporte");
     link("devolucion", "parking");
-    expect(cat("2026-12", "transporte")).toBe(45);
+    expect(cat("2026-12", "transporte")).toBe(150);
     expect(dashboard(db, "2026-12").totals.incomeCents).toBe(200_000);
   });
 });
@@ -285,7 +285,7 @@ describe("fuera del análisis", () => {
     expect(exclude("recarga").excludedFromAnalysis).toBe(true);
     expect(dashboard(db, "2026-12").totals).toEqual({
       ...totals,
-      expenseCents: totals.expenseCents - 25_000,
+      expenseCents: totals.expenseCents - 18_000,
     });
     expect(computeBalances(db).get(BANK)).toBe(balance);
     expect(dailySpending(db, "2026-12-01", "2026-12-31")).toHaveLength(1);
@@ -317,15 +317,15 @@ describe("fuera del análisis", () => {
     expect(before.excluded).toEqual([]);
     exclude("recarga");
     const after = monthDetail(db, "2026-12-10", "2026-12");
-    expect(after.totalCents).toBe(before.totalCents - 25_000);
+    expect(after.totalCents).toBe(before.totalCents - 18_000);
     expect(after.categories.flatMap((c) => c.entries).map((e) => e.id)).not.toContain("recarga");
     expect(after.excluded).toEqual([
       {
         id: "recarga",
-        date: "2026-12-03",
+        date: "2026-12-07",
         description: "RECARGA",
         accountId: BANK,
-        amountCents: -25_000,
+        amountCents: -18_000,
       },
     ]);
   });
@@ -424,14 +424,14 @@ describe("atar como traspaso, con su pareja (bloque 2)", () => {
     addMovement(db, {
       id: "entra",
       date: "2026-12-05",
-      cents: 25_000,
+      cents: 18_000,
       description: "TRASPASO RECIBIDO",
       account: "ahorro",
     });
     addMovement(db, {
       id: "lejos",
       date: "2026-12-20",
-      cents: 25_000,
+      cents: 18_000,
       description: "OTRO",
       account: "ahorro",
     });
@@ -444,8 +444,8 @@ describe("atar como traspaso, con su pareja (bloque 2)", () => {
     expect(getEntrySummary(db, "recarga").type).toBe("TRANSFER");
     expect(getEntrySummary(db, "entra").type).toBe("TRANSFER");
     expect(dashboard(db, "2026-12").totals).toEqual({
-      expenseCents: before.expenseCents - 25_000,
-      incomeCents: before.incomeCents - 25_000,
+      expenseCents: before.expenseCents - 18_000,
+      incomeCents: before.incomeCents - 18_000,
     });
     expect(getEntryDetail(db, "recarga").transferPair?.other.id).toBe("entra");
     // Ya emparejada, no se ofrece a otro.
@@ -482,7 +482,7 @@ describe("atar como traspaso, con su pareja (bloque 2)", () => {
     db.prepare(
       `INSERT INTO transfer_candidates (id, outgoing_entry_id, incoming_entry_id, from_account_id,
          to_account_id, amount_cents, business_days_apart, status, created_at)
-       VALUES ('tc_recarga', 'recarga', 'entra', ?, 'ahorro', 25000, 2, 'PROPOSED', ?)`,
+       VALUES ('tc_recarga', 'recarga', 'entra', ?, 'ahorro', 18000, 2, 'PROPOSED', ?)`,
     ).run(BANK, NOW);
     expect(getEntryDetail(db, "entra").pendingTransfer).toMatchObject({
       id: "tc_recarga",

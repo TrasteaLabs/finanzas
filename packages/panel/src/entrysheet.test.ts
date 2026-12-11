@@ -201,9 +201,9 @@ describe("textos de la hoja", () => {
     const line = pairLine({
       description: "A AHORRO",
       effectiveDate: "2026-12-03",
-      amountCents: -25000,
+      amountCents: -18000,
     });
-    expect(line).toMatch(/^«A AHORRO» · 03\/12\/2026 · 250,00/);
+    expect(line).toMatch(/^«A AHORRO» · 03\/12\/2026 · 180,00/);
     expect(ENTRY_TEXTS.pending(line)).toMatch(/^Parece un traspaso/);
     expect(ENTRY_TEXTS.pairWith(line)).toMatch(/^Traspaso con «A AHORRO»/);
   });
