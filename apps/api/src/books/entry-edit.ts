@@ -175,6 +175,10 @@ export function setExcluded(db: Db, entryId: string, excluded: boolean, now: str
   db.prepare(
     "UPDATE category_proposals SET status = 'REJECTED', resolved_at = ? WHERE entry_id = ? AND status = 'PENDING'",
   ).run(now, entryId);
+  // Las de la IA, además, caducan: si vuelve a contar, la IA puede clasificarlo otra vez.
+  db.prepare(
+    "UPDATE category_proposals SET superseded_at = ? WHERE entry_id = ? AND source = 'AI' AND superseded_at IS NULL",
+  ).run(now, entryId);
   return getEntrySummary(db, entryId);
 }
 

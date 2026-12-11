@@ -199,14 +199,14 @@ class SummariesTest {
   }
 
   @Test
-  fun `cuentas - total, orden y desempate estable`() {
+  fun `cuentas - total y el orden elegido, no por saldo`() {
     val view =
       Views.accounts(
         Snapshot(Summaries.accounts(listOf(account("A", 1000), account("B", 5000), account("C", 1000))), 0),
         ok, now, tz,
       )
     assertEquals("70,00 €", view.total)
-    assertEquals(listOf("B" to "50,00 €", "A" to "10,00 €", "C" to "10,00 €"), view.rows)
+    assertEquals(listOf("A" to "10,00 €", "B" to "50,00 €", "C" to "10,00 €"), view.rows)
     assertNull(view.more)
   }
 
@@ -215,7 +215,7 @@ class SummariesTest {
     val accounts = (1..7).map { account("C$it", 100L * it) }
     val view = Views.accounts(Snapshot(Summaries.accounts(accounts), 0), ok, now, tz)
     assertEquals(5, view.rows.size)
-    assertEquals("C7", view.rows.first().first)
+    assertEquals("C1", view.rows.first().first)
     assertEquals("y 2 más", view.more)
     assertEquals("28,00 €", view.total)
   }

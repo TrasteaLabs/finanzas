@@ -221,6 +221,54 @@ describe("la categoría heredada al atar", () => {
     correct("cena", "restaurantes");
     expect(getEntrySummary(db, "bizum").categoryId).toBe("restaurantes");
   });
+
+  it("atado solo en parte: lo que sobra es un ingreso de verdad, con su categoría y se le cambia", () => {
+    addMovement(db, { id: "cena", date: "2026-11-30", cents: -2000, description: "CENA" });
+    addMovement(db, { id: "bizum", date: "2026-12-02", cents: 5000, description: "BIZUM" });
+    correct("cena", "restaurantes");
+    link("bizum", "cena");
+    expect(getEntrySummary(db, "bizum").categoryFromEntryId).toBeUndefined();
+    correct("bizum", "otros-ingresos");
+    expect(getEntrySummary(db, "bizum").categoryId).toBe("otros-ingresos");
+  });
+
+  it("una regla no categoriza un ingreso atado: al desatarlo vuelve a la cola como estaba", () => {
+    link("devolucion", "parking");
+    const rule = createRule(
+      db,
+      {
+        match: { field: "description", operator: "CONTAINS", value: "APARCAMIENTO" },
+        action: { categoryId: "ocio-viajes" },
+      },
+      ctx(),
+    );
+    applyRules(db, [rule]);
+    deleteReimbursement(db, linkId("devolucion"));
+    expect(getEntrySummary(db, "devolucion").categoryId).toBeNull();
+    expect(queue()).toContain("devolucion");
+  });
+
+  it("el detalle del mes no enseña como fila de 0,00 un ingreso atado entero", () => {
+    correct("devolucion", "ocio-viajes");
+    link("devolucion", "parking");
+    const ids = monthDetail(db, "2026-12-10", "2026-12").categories.flatMap((c) =>
+      c.entries.map((e) => e.id),
+    );
+    expect(ids).toContain("parking");
+    expect(ids).not.toContain("devolucion");
+  });
+
+  it("el asistente no propone sobre un ingreso atado ni sobre uno fuera del análisis", () => {
+    const reason = "prueba";
+    link("devolucion", "parking");
+    expect(() =>
+      proposeCategory(db, { entryId: "devolucion", categoryId: "transporte", reason }, ctx()),
+    ).toThrow(/atado/);
+    setExcluded(db, "recarga", true, NOW);
+    expect(() =>
+      proposeCategory(db, { entryId: "recarga", categoryId: "compras", reason }, ctx()),
+    ).toThrow(/fuera del análisis/);
+  });
 });
 
 describe("fuera del análisis", () => {
@@ -280,6 +328,19 @@ describe("fuera del análisis", () => {
         amountCents: -25_000,
       },
     ]);
+  });
+
+  it("su propuesta de la IA caduca: si vuelve a contar, la IA puede clasificarlo otra vez", () => {
+    db.prepare(
+      `INSERT INTO category_proposals (id, entry_id, merchant_key, source, status, category_id,
+         confidence, explanation, searches_json, provider, model, created_at, resolved_at)
+       VALUES ('p1', 'recarga', 'RECARGA', 'AI', 'PENDING', 'compras', 0.5, 'x', '[]', 'p', 'm', ?, NULL)`,
+    ).run(NOW);
+    exclude("recarga");
+    exclude("recarga", false);
+    expect(
+      db.prepare("SELECT status, superseded_at FROM category_proposals WHERE id = 'p1'").get(),
+    ).toEqual({ status: "REJECTED", superseded_at: NOW });
   });
 
   it("dos veces seguidas, o volver a meter uno que ya cuenta: avisa", () => {

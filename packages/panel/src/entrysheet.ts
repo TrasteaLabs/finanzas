@@ -84,7 +84,7 @@ export function entrySheetOffers(d: EntrySheetData): EntrySheetOffers {
   const link = !transfer && !pending && !excluded;
   return {
     category,
-    changeCategory: category && !(income && linked),
+    changeCategory: category && !inherited,
     rule: category && !inherited && d.categorySource === "RULE" && d.ruleId !== null,
     link,
     refunds: !transfer && linked,

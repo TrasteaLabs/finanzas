@@ -134,7 +134,8 @@ object Views {
   ): AccountsView {
     val footer = Footer.of(status, snapshot?.fetchedAt, now, tz)
     val data = snapshot?.data ?: return AccountsView("Saldo de cuentas", "—", emptyList(), null, bankLine(bank, now), footer.text, footer.warning)
-    val sorted = data.accounts.sortedByDescending { it.balanceCents }
+    // En el orden que eligió quien la usa (Ajustes > Cuentas, encargo 020), como en la app.
+    val sorted = data.accounts
     val rows = sorted.take(MAX_ACCOUNT_ROWS).map { it.name to Money.format(it.balanceCents) }
     val hidden = sorted.size - rows.size
     return AccountsView(

@@ -375,7 +375,7 @@ export function correctEntry(
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [entryId]).length > 0) {
     throw conflict("Está en una transferencia propuesta: confírmala o recházala primero.");
   }
-  if (row.category_from !== null || (row.reimbursed_cents !== null && row.amount_cents > 0)) {
+  if (row.category_from !== null) {
     throw conflict(
       "Está atado como devolución de un gasto y lleva su categoría: cambia la del gasto o desátalo.",
     );

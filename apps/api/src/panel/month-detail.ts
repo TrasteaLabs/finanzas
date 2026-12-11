@@ -40,12 +40,17 @@ export function monthDetail(db: Db, today: string, month?: string): MonthDetailR
   const dash = dashboardRange(db, period.month, period, previous.slice(-3));
   const { topOf, isExpense } = topCategories(db);
 
-  // Los gastos del periodo, con su descripción y lo que les devolvieron.
-  const rows = ledgerRows(db, period.from, nextDay(period.to)).filter(isExpense);
+  // Los gastos del periodo, con su descripción y lo que les devolvieron. Un ingreso atado entero
+  // da 0 (ya resta en su gasto): no sale como fila de 0,00 (020).
   const refunded = new Map<string, number>();
+  const refunds = new Set<string>();
   for (const r of allReimbursements(db)) {
     refunded.set(r.expenseEntryId, (refunded.get(r.expenseEntryId) ?? 0) + r.cents);
+    refunds.add(r.incomeEntryId);
   }
+  const rows = ledgerRows(db, period.from, nextDay(period.to)).filter(
+    (r) => isExpense(r) && !(r.amount === 0 && refunds.has(r.entryId)),
+  );
   const descriptions = new Map<string, string>();
   const select = db.prepare("SELECT description FROM journal_entries WHERE id = ?");
   for (const r of rows) {

@@ -40,9 +40,12 @@ export const IN_PROPOSED_MATCH_SQL = `EXISTS (SELECT 1 FROM reconcile_candidates
 /**
  * Movimientos a los que una regla puede poner categoría (requisito 4): sin categoría, que no son
  * `TRANSFER` ni están en una propuesta de transferencia. Una categoría `MANUAL` nunca se pisa
- * porque ya tiene categoría. Los borradores de notificaciones tampoco (3b: fuera de alcance).
+ * porque ya tiene categoría. Los borradores de notificaciones tampoco (3b: fuera de alcance), ni
+ * un ingreso atado como devolución (020): ya está decidido qué es y, al desatarlo, tiene que volver
+ * a la cola tal como estaba.
  */
-export const RULE_APPLICABLE_SQL = `e.category_id IS NULL AND e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}`;
+export const RULE_APPLICABLE_SQL = `e.category_id IS NULL AND e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}
+  AND NOT EXISTS (SELECT 1 FROM reimbursements r WHERE r.income_entry_id = e.id)`;
 
 /**
  * Cola "sin categoría" (decisión 5): asentados, sin categoría, sin revisar, que no son
@@ -53,11 +56,15 @@ export const UNCATEGORIZED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.rev
 /**
  * Encargo 020: el gasto del que un ingreso atado como devolución toma la categoría: el primero al
  * que se ató que tiene categoría. Se calcula al leer, así que sigue al gasto si cambia y, al
- * desatar, el ingreso vuelve solo a la suya (que nunca se toca). Usa el alias `e`.
+ * desatar, el ingreso vuelve solo a la suya (que nunca se toca). Solo si está atado entero: uno
+ * atado en parte es, en lo que sobra, un ingreso de verdad, y lleva (y se le cambia) la suya.
+ * Usa el alias `e`.
  */
 export const CATEGORY_FROM_SQL = `(SELECT r.expense_entry_id FROM reimbursements r
   JOIN journal_entries x ON x.id = r.expense_entry_id
   WHERE r.income_entry_id = e.id AND x.category_id IS NOT NULL
+    AND (SELECT SUM(r2.amount_cents) FROM reimbursements r2 WHERE r2.income_entry_id = e.id)
+      >= (SELECT s.amount_cents FROM splits s WHERE s.entry_id = e.id AND s.position = 0)
   ORDER BY r.created_at, r.id LIMIT 1)`;
 
 /** La categoría que se ve (y por la que se filtra): la heredada del gasto atado, o la suya. */

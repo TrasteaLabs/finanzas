@@ -101,6 +101,12 @@ function proposableEntry(db: Db, entryId: string) {
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [entryId]).length > 0) {
     throw conflict("Está en una transferencia propuesta: hay que confirmarla o rechazarla antes.");
   }
+  if (row.excluded_at !== null) {
+    throw conflict("Está fuera del análisis: no hace falta categorizarlo.");
+  }
+  if (row.category_from !== null) {
+    throw conflict("Está atado como devolución de un gasto y lleva su categoría.");
+  }
   return row;
 }
 

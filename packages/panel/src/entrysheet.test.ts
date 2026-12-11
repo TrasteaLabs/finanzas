@@ -94,6 +94,11 @@ const CASES: Array<[string, Partial<EntrySheetData>, Partial<EntrySheetOffers>]>
     },
   ],
   [
+    "ingreso atado solo en parte (no hereda: lo que sobra lleva la suya)",
+    { type: "DEPOSIT", amountCents: 5000, reimbursements: [{}] },
+    { category: true, changeCategory: true, refunds: true, markTransfer: false, exclude: false },
+  ],
+  [
     "en un traspaso propuesto",
     { pendingTransfer: { id: "tc" } },
     {
