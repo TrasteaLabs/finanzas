@@ -164,10 +164,42 @@ describe("PATCH y DELETE /api/accounts/:id", () => {
     expect(getAccount(db, FUND.accountId)?.openingDate).toBe("2026-10-01");
   });
 
-  it("cambiar la fecha de corte del arranque mueve las cuentas que se abrían con la anterior", async () => {
-    await api.put("/api/setup", { mode: "FROM_ZERO", cutoffDate: "2026-09-30" });
-    expect(getAccount(db, "myinvestor-cuenta")?.openingDate).toBe("2026-10-01");
+  it("cambiar la fecha de corte no mueve las cuentas: avisa de su saldo y no deja terminar (019)", async () => {
+    const r = await api.put<SetupResponse>("/api/setup", {
+      mode: "FROM_ZERO",
+      cutoffDate: "2026-09-30",
+    });
+    expect(getAccount(db, "myinvestor-cuenta")?.openingDate).toBe("2026-11-01");
+    expect(r.body.accounts.find((a) => a.id === "myinvestor-cuenta")?.setup).toMatchObject({
+      staleCutoff: true,
+    });
+    const finish = await api.post<{ error: string }>("/api/setup/finish");
+    expect(finish.status).toBe(409);
+    expect(finish.body.error).toBe(
+      "Confirma o corrige el saldo de MyInvestor para la fecha de corte nueva.",
+    );
+    // Confirmar es volver a mandar su saldo para la fecha nueva: el fondo la sigue.
+    const ok = await api.patch<AccountSummary>("/api/accounts/myinvestor-cuenta", {
+      opening: cutoff(1250, "2026-09-30"),
+    });
+    expect(ok.body.openingDate).toBe("2026-10-01");
+    expect(ok.body.setup?.staleCutoff).toBeUndefined();
     expect(getAccount(db, FUND.accountId)?.openingDate).toBe("2026-10-01");
+    expect((await api.post("/api/setup/finish")).status).toBe(200);
+  });
+
+  it("volver a la fecha de corte de antes quita el aviso", async () => {
+    await api.put("/api/setup", { mode: "FROM_ZERO", cutoffDate: "2026-09-30" });
+    const back = await api.put<SetupResponse>("/api/setup", {
+      mode: "FROM_ZERO",
+      cutoffDate: "2026-10-31",
+    });
+    expect(back.body.accounts[0]?.setup?.staleCutoff).toBeUndefined();
+  });
+
+  it("con el historial no hay fecha de corte ni aviso", async () => {
+    const r = await api.put<SetupResponse>("/api/setup", { mode: "WITH_HISTORY" });
+    expect(r.body.accounts[0]?.setup?.staleCutoff).toBeUndefined();
   });
 
   it("al terminar con movimientos, el inicio ya no se cambia; el nombre sí", async () => {

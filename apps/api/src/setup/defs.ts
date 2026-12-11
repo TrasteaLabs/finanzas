@@ -3,7 +3,12 @@
  * `withDbAccounts`, que las junta con las del manifiesto para importar y sincronizar. Aparte de
  * `accounts.ts` para que el banco las lea sin depender del alta.
  */
-import type { Account, AccountOpening, AccountTemplateId } from "@finanzas/schema";
+import {
+  type Account,
+  type AccountOpening,
+  type AccountTemplateId,
+  nextDay,
+} from "@finanzas/schema";
 import type { Db } from "../db/db";
 import { getAccount } from "../import/ledger";
 import type { Manifest, ManifestAccount } from "../import/manifest";
@@ -117,4 +122,23 @@ export function withDbAccounts(db: Db, manifest: Manifest | undefined): Manifest
   }
   if (extra.length === 0) return manifest;
   return { version: 1, accounts: [...(manifest?.accounts ?? []), ...extra] };
+}
+
+/**
+ * Las cuentas de la app cuyo saldo se escribió para otra fecha de corte que la de ahora (019): solo
+ * empezando de cero y mientras no se termina.
+ */
+export function staleCutoffIds(db: Db): Set<string> {
+  const { start } = getAppSettings(db);
+  if (start === null || start.finishedAt !== null || start.cutoffDate === null) return new Set();
+  const opening = nextDay(start.cutoffDate);
+  const stale = new Set<string>();
+  for (const row of setupRows(db)) {
+    if (row.openingKind !== "CUTOFF") continue;
+    const account = getAccount(db, row.accountId);
+    if (account !== undefined && !account.archived && account.openingDate !== opening) {
+      stale.add(row.accountId);
+    }
+  }
+  return stale;
 }

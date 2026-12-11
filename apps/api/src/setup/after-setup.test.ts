@@ -249,3 +249,71 @@ describe("archivar una cuenta", () => {
     expect((await api.patch("/api/accounts/bbva-b", { digits: "12" })).status).toBe(400);
   });
 });
+
+describe("reglas limitadas a una cuenta que ya no existe", () => {
+  const rule = (id: string, accountId: string | undefined, value = "TIENDA RARA") =>
+    db
+      .prepare(
+        "INSERT INTO rules (id, priority, match_json, action_json, origin, created_at, enabled) VALUES (?, 0, ?, ?, 'MANUAL', ?, 1)",
+      )
+      .run(
+        id,
+        JSON.stringify({
+          field: "description",
+          operator: "CONTAINS",
+          value,
+          ...(accountId === undefined ? {} : { accountId }),
+        }),
+        JSON.stringify({ categoryId: "comida" }),
+        NOW,
+      );
+
+  beforeEach(finished);
+
+  it("se cuentan por su cuenta antigua y se pasan a otra, aplicándose a lo que no tiene categoría", async () => {
+    rule("r1", "bbva-personal");
+    rule("r2", "bbva-personal", "LIDL");
+    rule("r3", "bbva-vieja");
+    rule("r4", "efectivo", "OTRA COSA");
+    rule("r5", undefined, "OTRA COSA");
+    const orphans = await api.get<{ orphans: unknown[] }>("/api/rules/orphans");
+    expect(orphans.body.orphans).toEqual([
+      { accountId: "bbva-personal", count: 2 },
+      { accountId: "bbva-vieja", count: 1 },
+    ]);
+    await create({ template: "myinvestor", name: "MyInvestor", opening: cutoff(0) });
+    await api.upload(
+      "mi.csv",
+      myInvestorCsv([["05/11/2026", "TIENDA RARA 123", "-10,00"]]),
+      "myinvestor-cuenta",
+    );
+    const moved = await api.post<{ moved: number; applied: number }>("/api/rules/orphans/move", {
+      from: "bbva-personal",
+      to: "myinvestor-cuenta",
+    });
+    expect(moved.body).toEqual({ moved: 2, applied: 1 });
+    const toAll = await api.post<{ moved: number }>("/api/rules/orphans/move", {
+      from: "bbva-vieja",
+      to: null,
+    });
+    expect(toAll.body.moved).toBe(1);
+    expect((await api.get<{ orphans: unknown[] }>("/api/rules/orphans")).body.orphans).toEqual([]);
+    const match = (id: string) =>
+      JSON.parse(
+        (db.prepare("SELECT match_json FROM rules WHERE id = ?").get(id) as { match_json: string })
+          .match_json,
+      );
+    expect(match("r1").accountId).toBe("myinvestor-cuenta");
+    expect(match("r3").accountId).toBeUndefined();
+  });
+
+  it("no se pasan a una cuenta que no existe, ni se tocan las de una cuenta que existe", async () => {
+    rule("r1", "vieja");
+    expect((await api.post("/api/rules/orphans/move", { from: "vieja", to: "nada" })).status).toBe(
+      404,
+    );
+    expect((await api.post("/api/rules/orphans/move", { from: "efectivo", to: null })).status).toBe(
+      409,
+    );
+  });
+});

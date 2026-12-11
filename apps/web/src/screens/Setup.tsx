@@ -119,6 +119,7 @@ export function Setup({
           ) : (
             <Movimientos
               data={d}
+              today={today}
               reload={s.reload}
               open={open}
               onBack={() => setPaso(2)}
@@ -224,6 +225,16 @@ function Forma({
           </span>
         </label>
       )}
+      {mode === "FROM_ZERO" &&
+        data.accounts.length > 0 &&
+        data.start?.cutoffDate != null &&
+        cutoffOk &&
+        cutoff !== data.start.cutoffDate && (
+          <p className="aviso-arranque" data-testid="aviso-corte">
+            Tus cuentas tienen el saldo del {formatLongDate(data.start.cutoffDate)}. Después te
+            pediré confirmarlo o corregirlo para la fecha nueva.
+          </p>
+        )}
       {error && <Fallo>{error}</Fallo>}
       <div className="acciones">
         <Pildora
@@ -284,6 +295,8 @@ function Cuentas({
   const taken = new Set(data.accounts.map((a) => a.id));
   const disponibles = ACCOUNT_TEMPLATES.filter((t) => t.fixedId === null || !taken.has(t.fixedId));
   const mode = data.start?.mode ?? "FROM_ZERO";
+  const viejas = data.accounts.filter((a) => a.setup?.staleCutoff);
+  const corte = data.start?.cutoffDate ?? null;
 
   return (
     <Cristal as="section" className="paso" aria-labelledby="paso-2">
@@ -319,9 +332,37 @@ function Cuentas({
                   <div className="s">
                     {templateOf(a)?.label ?? a.institution ?? "Cuenta"} · {saldoDe(a)}
                   </div>
+                  {a.setup?.staleCutoff && corte !== null && (
+                    <div className="aviso-arranque" data-testid="saldo-viejo">
+                      Cambiaste la fecha de corte. ¿Tenía este mismo saldo al terminar el{" "}
+                      {formatLongDate(corte)}?
+                    </div>
+                  )}
                 </div>
                 {a.setup?.editable && (
                   <div className="acc">
+                    {a.setup.staleCutoff && corte !== null && (
+                      <Pildora
+                        mini
+                        variante="prim"
+                        disabled={busy}
+                        aria-label={`Es el mismo saldo en ${a.name}`}
+                        onClick={() =>
+                          void act(async () => {
+                            await api.send("PATCH", `/api/accounts/${a.id}`, Empty, {
+                              opening: {
+                                kind: "CUTOFF",
+                                balanceAsOf: corte,
+                                balanceCents: a.openingBalanceCents,
+                              },
+                            });
+                            reload();
+                          })
+                        }
+                      >
+                        Es el mismo
+                      </Pildora>
+                    )}
                     <Pildora
                       mini
                       onClick={() => setEditando(a.id)}
@@ -381,7 +422,7 @@ function Cuentas({
         <Pildora onClick={onBack}>Atrás</Pildora>
         <Pildora
           variante="prim"
-          disabled={data.accounts.length === 0 || editando !== null}
+          disabled={data.accounts.length === 0 || editando !== null || viejas.length > 0}
           onClick={onNext}
         >
           Seguir
@@ -592,14 +633,41 @@ export function CuentaForm({
 
 // --- Paso 3 -----------------------------------------------------------------------------------
 
+/** Días que el banco da hacia atrás la primera vez que se conecta (`DEFAULT_LOOKBACK_DAYS`). */
+export const BANK_LOOKBACK_DAYS = 90;
+
+/**
+ * El hueco que deja el banco empezando de cero con una fecha de corte de hace más de 90 días
+ * (019): del día siguiente al corte hasta el anterior a lo que el banco da, en las cuentas del
+ * banco que aún no tienen un extracto que llegue hasta ahí. `null` si no hay hueco.
+ */
+export function huecoBanco(
+  data: SetupResponse,
+  today: string,
+): { desde: string; hasta: string; cuentas: string[] } | null {
+  const cutoff = data.start?.mode === "FROM_ZERO" ? data.start.cutoffDate : null;
+  if (cutoff === null || cutoff === undefined) return null;
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - BANK_LOOKBACK_DAYS);
+  const ventana = d.toISOString().slice(0, 10);
+  const desde = nextDayOf(cutoff);
+  if (desde >= ventana) return null;
+  const cuentas = data.accounts
+    .filter((a) => templateOf(a)?.bank && (a.lastMovementDate ?? "") < ventana)
+    .map((a) => a.name);
+  return cuentas.length === 0 ? null : { desde, hasta: dayBefore(ventana), cuentas };
+}
+
 function Movimientos({
   data,
+  today,
   reload,
   open,
   onBack,
   onDone,
 }: {
   data: SetupResponse;
+  today: string;
   reload: () => void;
   open: (url: string) => void;
   onBack: () => void;
@@ -610,6 +678,7 @@ function Movimientos({
   const conBanco = data.accounts.filter((a) => templateOf(a)?.bank);
   const conExtracto = data.accounts.filter((a) => templateOf(a)?.parsers !== null);
   const pendientes = data.accounts.filter((a) => a.setup?.pending);
+  const hueco = huecoBanco(data, today);
   const { busy, error, act } = useAccion();
 
   return (
@@ -625,6 +694,13 @@ function Movimientos({
       {pendientes.length > 0 && (
         <p className="muted" data-testid="pendientes">
           Falta el primer extracto de {pendientes.map((a) => a.name).join(", ")}.
+        </p>
+      )}
+      {hueco && (
+        <p className="aviso-arranque" data-testid="hueco-banco">
+          El banco solo da los últimos {BANK_LOOKBACK_DAYS} días. Del {formatLongDate(hueco.desde)}{" "}
+          al {formatLongDate(hueco.hasta)} no llegaría nada de {hueco.cuentas.join(", ")}: sube un
+          extracto que cubra esos días.
         </p>
       )}
       {conBanco.length > 0 && <Banco open={open} />}

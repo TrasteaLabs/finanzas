@@ -99,10 +99,30 @@ export const AccountSummary = z.object({
       editable: z.boolean(),
       /** Los últimos dígitos de la cuenta, si se escribieron en vez del IBAN (019). */
       digits: z.string().optional(),
+      /**
+       * Empezando de cero, su saldo es de otra fecha que la de corte de ahora: se cambió la fecha a
+       * mitad del arranque y hay que confirmar o corregir el saldo (019).
+       */
+      staleCutoff: z.boolean().optional(),
     })
     .optional(),
 });
 export type AccountSummary = z.infer<typeof AccountSummary>;
+
+/** Las reglas limitadas a una cuenta que ya no existe (019), por esa cuenta. */
+export const OrphanRulesResponse = z.object({
+  orphans: z.array(z.object({ accountId: Id, count: z.int().min(1) })),
+});
+export type OrphanRulesResponse = z.infer<typeof OrphanRulesResponse>;
+
+/** `POST /api/rules/orphans/move`: a otra cuenta, o a todas (`to: null`). */
+export const MoveOrphanRules = z.object({ from: Id, to: Id.nullable() });
+export type MoveOrphanRules = z.input<typeof MoveOrphanRules>;
+export const MoveOrphanRulesResponse = z.object({
+  moved: z.int().min(0),
+  /** Movimientos sin categoría que las reglas pasadas han categorizado. */
+  applied: z.int().min(0),
+});
 
 /** Una cuenta archivada (019): ya no sale ni cuenta, pero se puede recuperar desde Ajustes. */
 export const ArchivedAccount = z.object({ id: Id, name: z.string().min(1) });

@@ -91,11 +91,13 @@ describe("Ajustes, «Cuentas»", () => {
 
   it("archivar y recuperar; si el servidor no deja, dice por qué", async () => {
     let archived = false;
+    let refused = false;
     const { api, calls } = fakeApi({
       "GET /api/setup": () =>
         archived ? hecho([], [{ id: "bbva-nomina", name: "BBVA nómina" }]) : hecho([cuenta()]),
       "PATCH /api/accounts/bbva-nomina": (body: unknown) => {
-        if ((body as { archived: boolean }).archived && calls.length < 3) {
+        if ((body as { archived: boolean }).archived && !refused) {
+          refused = true;
           return new ApiRequestError(409, "Esta cuenta aún tiene dinero.");
         }
         archived = (body as { archived: boolean }).archived;
@@ -112,5 +114,30 @@ describe("Ajustes, «Cuentas»", () => {
         { archived: false },
       ),
     );
+  });
+});
+
+describe("reglas de cuentas que ya no están", () => {
+  it("se pasan a una cuenta de ahora y dice cuántas", async () => {
+    let orphans = [{ accountId: "bbva-personal", count: 3 }];
+    const { api, calls } = fakeApi({
+      "GET /api/setup": hecho([cuenta()]),
+      "GET /api/rules/orphans": () => ({ orphans }),
+      "POST /api/rules/orphans/move": () => {
+        orphans = [];
+        return { moved: 3, applied: 2 };
+      },
+    });
+    renderWithApi(<CuentasAjustes now={NOW} />, api);
+    expect(await screen.findByText("3 reglas de «bbva-personal»")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Pasarlas a/), { target: { value: "bbva-nomina" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pasar las reglas de bbva-personal" }));
+    expect(
+      await screen.findByText("3 reglas pasadas; han clasificado 2 movimientos."),
+    ).toBeTruthy();
+    expect(calls.find((c) => c.key === "POST /api/rules/orphans/move")?.body).toEqual({
+      from: "bbva-personal",
+      to: "bbva-nomina",
+    });
   });
 });
