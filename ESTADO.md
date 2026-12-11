@@ -14,8 +14,7 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [oppo] La app nueva del móvil está compilada y el servidor ya lleva el 019. ¿Quién la instala en el móvil? · Instálala tú / La instalo yo · recomiendo Instálala tú · 019 · 2026-12-11
-- [oppo] Con la app nueva instalada, apaga el servidor y abre la web y la app: ¿sale lo último con la banda amarilla y su hora? · Sí / No · recomiendo Sí · 019 · 2026-12-11
+- [oppo] La app nueva ya está en el móvil. Enciende Tailscale y ábrela para que cargue cada pantalla. Después apaga el servidor y abre la web y la app: ¿sale lo último con la banda amarilla y su hora? · Sí / No · recomiendo Sí · 019 · 2026-12-11
 - [pc] El servidor ya está en el libro nuevo, vacío y con las reglas de antes. Abre la web y sigue el asistente, que pide elegir «de cero», la fecha de corte, el saldo de cada cuenta a ese día y conectar el banco. Después, da de alta otra vez préstamos, participaciones del fondo y recibos · 018 · 2026-12-10
 - [sofá] ¿Te vale el README público de Finanzas, escrito en primera persona como los de Trastea Labs? · Sí / Verlo · recomiendo Verlo · 017 · 2026-12-10
 - [pc] Acepta por grupos en Revisión las propuestas de la inteligencia artificial · 014 · 2026-11-19
