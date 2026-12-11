@@ -8,7 +8,7 @@ import FinanceWidgets from "../modules/finance-widgets";
 import { checkAlertNotifications } from "./alerts/notify";
 import { refreshBank } from "./bank/refresh";
 import { privacyStore } from "./privacyStore";
-import { cajaMovil } from "./sinServidor/caja";
+import { cambiarConexionCaja } from "./sinServidor/caja";
 import { syncWidgets } from "./widgets";
 
 /** Lo que guarda la app entre arranques (en `expo-secure-store`, el token también). */
@@ -33,7 +33,7 @@ export const settingsStore = {
   async save(values: Settings): Promise<void> {
     await SecureStore.setItemAsync(KEYS.serverUrl, values.serverUrl);
     await SecureStore.setItemAsync(KEYS.token, values.token);
-    await cajaMovil(values.serverUrl, values.token).catch(() => null);
+    await cambiarConexionCaja(values.serverUrl, values.token).catch(() => null);
     syncWidgets(
       Platform.OS === "android" ? FinanceWidgets : null,
       values,

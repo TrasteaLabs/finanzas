@@ -117,12 +117,12 @@ export function createCaller(config: ClientConfig): Caller {
     } finally {
       clearTimeout(timer);
     }
-    if (cajaDe && !response.ok && sirveLoGuardado(falloDeEstado(response.status))) {
+    const data: unknown = await response.json().catch(() => null);
+    if (cajaDe && !response.ok && sirveLoGuardado(falloDeEstado(response.status, data))) {
       return sinConexion(response.status);
     }
     if (cajaDe) conexion.enLinea();
 
-    const data: unknown = await response.json().catch(() => null);
     if (response.status === 401) {
       return {
         ok: false,

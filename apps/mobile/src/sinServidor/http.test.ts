@@ -2,7 +2,7 @@
 import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCaller } from "../http";
-import { type Almacen, cajaMovil, usarAlmacen } from "./caja";
+import { type Almacen, cajaMovil, cambiarConexionCaja, usarAlmacen } from "./caja";
 import { conexion } from "./conexion";
 
 const Num = {
@@ -69,9 +69,25 @@ describe("caja del móvil", () => {
   it("un 502, 503 o 504 de lo que está delante cuenta como sin conexión", async () => {
     await guardar(1);
     for (const status of [502, 503, 504]) {
-      const r = await caller(() => json({ error: "x" }, status))("GET", "/api/panel", Num);
+      const r = await caller(() => new Response("Bad Gateway", { status }))(
+        "GET",
+        "/api/panel",
+        Num,
+      );
       expect(r.ok).toBe(true);
     }
+  });
+
+  it("un 502 del propio servidor (con su `{ error }`) es un error suyo, con su motivo", async () => {
+    await guardar(1);
+    const r = await caller(() => json({ error: "No se pudo contactar con el banco." }, 502))(
+      "POST",
+      "/api/bank/connect",
+      Num,
+      { body: {} },
+    );
+    expect(r.ok ? null : r.error.message).toBe("No se pudo contactar con el banco.");
+    expect(conexion.get().offline).toBe(false);
   });
 
   it("con un 401 o un error del servidor no enseña lo guardado", async () => {
@@ -92,14 +108,28 @@ describe("caja del móvil", () => {
   });
 
   it("con otro token la caja empieza vacía y lo guardado se borra", async () => {
+    const OTRO = "otro-token-0123456789abcdef0123456789ab";
     await guardar(5);
-    const r = await caller(caido, "otro-token-0123456789abcdef0123456789ab")(
+    await cambiarConexionCaja(BASE, OTRO);
+    expect(guardado).toBeNull();
+    const r = await caller(caido, OTRO)("GET", "/api/panel", Num);
+    expect(r.ok).toBe(false);
+  });
+
+  it("lo que llega de la conexión de antes, tras cambiarla en Ajustes, no se guarda ni se enseña", async () => {
+    await guardar(5);
+    let llega: (r: Response) => void = () => {};
+    const enCamino = caller(() => new Promise<Response>((r) => (llega = r)))(
       "GET",
       "/api/panel",
       Num,
     );
-    expect(r.ok).toBe(false);
+    await cambiarConexionCaja(BASE, "");
+    llega(json({ n: 6 }));
+    await enCamino;
+    await vi.advanceTimersByTimeAsync(600);
     expect(guardado).toBeNull();
+    expect((await caller(caido)("GET", "/api/panel", Num)).ok).toBe(false);
   });
 
   it("lo guardado no lleva el token", async () => {

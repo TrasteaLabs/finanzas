@@ -34,16 +34,23 @@ export function useSinServidor(): boolean {
 export const VIGILANCIA_MS = 15_000;
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/** Pregunta a `/health` (sin token): si contesta, se vuelve a estar en línea. */
+/**
+ * Pregunta a `/health` (sin token): si contesta, se vuelve a estar en línea. Con 5 s de tope: con el
+ * PC dormido la pregunta se quedaría colgada en vez de fallar.
+ */
 export async function comprobarServidor(fetchFn: typeof fetch = fetch): Promise<boolean> {
+  const corte = new AbortController();
+  const timer = setTimeout(() => corte.abort(), 5_000);
   try {
-    const res = await fetchFn("/health", { cache: "no-store" });
+    const res = await fetchFn("/health", { cache: "no-store", signal: corte.signal });
     if (res.ok) {
       conexion.enLinea();
       return true;
     }
   } catch {
     // Sigue sin contestar.
+  } finally {
+    clearTimeout(timer);
   }
   return false;
 }
@@ -117,8 +124,7 @@ async function escribirTexto(texto: string | null): Promise<void> {
  * Escribir en cada respuesta sería mucho: se junta lo de medio segundo. Un borrado (cerrar sesión)
  * va enseguida y anula lo que estuviera esperando.
  */
-function persistirJuntando(): (texto: string | null) => void {
-  let pendiente: string | null = null;
+function persistirJuntando(): (texto: (() => string) | null) => void {
   let t: ReturnType<typeof setTimeout> | null = null;
   return (texto) => {
     if (t !== null) clearTimeout(t);
@@ -127,10 +133,10 @@ function persistirJuntando(): (texto: string | null) => void {
       void escribirTexto(null);
       return;
     }
-    pendiente = texto;
+    // El texto se saca al escribir, una vez por cada medio segundo, no en cada respuesta.
     t = setTimeout(() => {
       t = null;
-      void escribirTexto(pendiente);
+      void escribirTexto(texto());
     }, 500);
   };
 }

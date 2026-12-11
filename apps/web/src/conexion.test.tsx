@@ -4,27 +4,23 @@ import { crearCaja, huellaDe, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { ApiRequestError, createApi } from "./api";
-import { comprobarServidor, conexion } from "./conexion";
-import { BandaSinConexion, Pildora } from "./cristal";
+import { ApiRequestError, createApi, LECTURA_MAX_MS } from "./api";
+import { conexion } from "./conexion";
+import { Aviso, BandaSinConexion, Pildora } from "./cristal";
 
 const Num = z.object({ n: z.number() });
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-let respond: () => Promise<Response>;
+let respond: (init?: RequestInit) => Promise<Response>;
 let escrito: (string | null)[];
 
-function api(token = "t1") {
+function api(token: () => string | null = () => "t1") {
   const caja = crearCaja({
-    owner: huellaDe("http://localhost", token),
-    persistir: (t) => escrito.push(t),
+    owner: huellaDe("http://localhost", "t1"),
+    persistir: (t) => escrito.push(t ? t() : null),
   });
-  return createApi(
-    () => token,
-    () => {},
-    { caja: async () => caja },
-  );
+  return createApi(token, () => {}, { caja: async () => caja });
 }
 
 beforeEach(() => {
@@ -32,7 +28,7 @@ beforeEach(() => {
   conexion.reiniciar();
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => respond()),
+    vi.fn(async (_url: string, init?: RequestInit) => respond(init)),
   );
 });
 
@@ -59,26 +55,67 @@ describe("la caja de la web", () => {
       /^Sin conexión con el servidor\. Datos de hoy, \d\d:\d\d$/,
     );
 
+    // «Reintentar» pregunta él solo a `/health`; al contestar, la banda se va.
     respond = async () => json({ status: "ok" });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-      await comprobarServidor();
+      await new Promise((r) => setTimeout(r, 0));
     });
     expect(screen.queryByTestId("sin-conexion")).toBeNull();
   });
 
-  it("un 503 de lo que está delante sirve lo guardado; un 401 o un 500, no", async () => {
+  it("un 503 de lo que está delante sirve lo guardado; un 401, un 500 o un 502 del servidor, no", async () => {
     const a = api();
     respond = async () => json({ n: 2 });
     await a.get("/api/panel", Num);
 
-    respond = async () => json({ error: "caído" }, 503);
+    respond = async () => new Response("Service Unavailable", { status: 503 });
     expect(await a.get("/api/panel", Num)).toEqual({ n: 2 });
 
     conexion.reiniciar();
     respond = async () => json({ error: "roto" }, 500);
     await expect(a.get("/api/panel", Num)).rejects.toThrow("roto");
+    respond = async () => json({ error: "no" }, 401);
+    await expect(a.get("/api/panel", Num)).rejects.toThrow("El token no es válido.");
+    // El 502 del propio servidor (falló el banco) trae su motivo: se dice ese, sin banda.
+    respond = async () => json({ error: "No se pudo contactar con el banco." }, 502);
+    await expect(a.send("POST", "/api/bank/connect", Num, {})).rejects.toThrow(
+      "No se pudo contactar con el banco.",
+    );
     expect(conexion.get().offline).toBe(false);
+  });
+
+  it("una lectura que no contesta se corta y enseña lo guardado", async () => {
+    const a = api();
+    respond = async () => json({ n: 4 });
+    await a.get("/api/panel", Num);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      // El PC dormido: la conexión se queda colgada hasta que se corta.
+      respond = (init) =>
+        new Promise((_, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError"))),
+        );
+      const lectura = a.get("/api/panel", Num);
+      await vi.advanceTimersByTimeAsync(LECTURA_MAX_MS);
+      expect(await lectura).toEqual({ n: 4 });
+      expect(conexion.get().offline).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lo que llega tras «Salir» no se guarda", async () => {
+    let token: string | null = "t1";
+    const a = api(() => token);
+    let llega: (r: Response) => void = () => {};
+    respond = () => new Promise((r) => (llega = r));
+    const lectura = a.get("/api/panel", Num);
+    token = null;
+    llega(json({ n: 9 }));
+    await lectura;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(escrito).toEqual([]);
   });
 
   it("sin nada guardado falla, y escribir sin servidor dice por qué", async () => {
@@ -87,6 +124,16 @@ describe("la caja de la web", () => {
     await expect(a.get("/api/otra", Num)).rejects.toBeInstanceOf(ApiRequestError);
     expect(conexion.get()).toEqual({ offline: true, desde: null });
     await expect(a.send("POST", "/api/goals", Num, {})).rejects.toThrow(SIN_CONEXION_ESCRIBIR);
+  });
+
+  it("el «Deshacer» de un aviso también se apaga sin servidor", () => {
+    render(
+      <Aviso texto="Hecho." onClose={() => {}} accion={{ label: "Deshacer", onClick: () => {} }} />,
+    );
+    const b = screen.getByRole("button", { name: "Deshacer" }) as HTMLButtonElement;
+    act(() => conexion.sinConexion(null));
+    expect(b.disabled).toBe(true);
+    expect(b.title).toBe(SIN_CONEXION_ESCRIBIR);
   });
 
   it("lo que escribe se apaga sin servidor y dice por qué", () => {

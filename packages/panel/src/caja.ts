@@ -142,12 +142,22 @@ export function cajaDeTexto(text: string | null | undefined, owner: string): Caj
  */
 export type FalloLectura = "NETWORK" | "GATEWAY" | "UNAUTHORIZED" | "SERVER" | "INVALID";
 
-/** El fallo de una respuesta HTTP que no es 2xx. */
-export function falloDeEstado(status: number): FalloLectura {
+/**
+ * El fallo de una respuesta HTTP que no es 2xx. Un 502/503/504 es de lo que está delante del
+ * servidor (Tailscale, un proxy), salvo si trae el `{ error }` de la API: entonces contestó el
+ * servidor (un fallo del banco, por ejemplo) y es un error suyo, no falta de conexión.
+ */
+export function falloDeEstado(status: number, body?: unknown): FalloLectura {
   if (status === 401) return "UNAUTHORIZED";
-  if (status === 502 || status === 503 || status === 504) return "GATEWAY";
+  if (status === 502 || status === 503 || status === 504)
+    return esErrorDeLaApi(body) ? "SERVER" : "GATEWAY";
   return "SERVER";
 }
+
+const esErrorDeLaApi = (body: unknown): boolean =>
+  typeof body === "object" &&
+  body !== null &&
+  typeof (body as { error?: unknown }).error === "string";
 
 /** Solo sin conexión con el servidor se enseña lo guardado; con un error suyo, no. */
 export const sirveLoGuardado = (fallo: FalloLectura): boolean =>
@@ -207,30 +217,35 @@ export function crearCaja(options: {
   owner: string;
   /** Lo que había guardado, como texto (`null` si nada). */
   texto?: string | null;
-  /** Guarda el texto de la caja; `null` para borrarlo. */
-  persistir: (texto: string | null) => void;
+  /**
+   * Guarda la caja: recibe cómo sacar su texto, o `null` para borrarlo. Se pasa sin calcular
+   * porque pasar a texto unos 2 MB en cada respuesta pesa: quien guarda lo saca solo al escribir.
+   */
+  persistir: (texto: (() => string) | null) => void;
   maxBytes?: number;
 }): Caja {
   let owner = options.owner;
   let datos = cajaDeTexto(options.texto, owner);
   // Lo guardado de otro servidor u otro token (o roto) se borra al abrir, no al guardar lo siguiente.
-  if (options.texto && Object.keys(datos.entries).length === 0) options.persistir(null);
+  const borrar = () => options.persistir(null);
+  if (options.texto && Object.keys(datos.entries).length === 0) borrar();
   const max = options.maxBytes ?? CAJA_MAX_BYTES;
   return {
     guardar(key, body, savedAt) {
       datos = guardarEnCaja(datos, owner, key, body, savedAt, max);
-      options.persistir(JSON.stringify(datos));
+      const ahora = datos;
+      options.persistir(() => JSON.stringify(ahora));
     },
     leer: (key) => leerDeCaja(datos, owner, key),
     cambiarDueno(next) {
       if (next === owner) return;
       owner = next;
       datos = cajaVacia(owner);
-      options.persistir(null);
+      borrar();
     },
     vaciar() {
       datos = cajaVacia(owner);
-      options.persistir(null);
+      borrar();
     },
   };
 }

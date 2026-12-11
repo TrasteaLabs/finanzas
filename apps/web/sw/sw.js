@@ -57,7 +57,10 @@ async function pagina(request) {
   try {
     const res = await Promise.race([fetch(request), tarde]);
     if (res === null || sinServidor(res)) return guardada();
-    if (res.ok) {
+    // Solo la portada de la web se guarda: otras páginas del servidor (la vuelta del banco, por
+    // ejemplo) no deben pasar por la web guardada.
+    const url = new URL(request.url);
+    if (res.ok && (url.pathname === "/" || url.pathname === INDEX)) {
       const copia = res.clone();
       void caches.open(CACHE).then((cache) => cache.put(INDEX, copia));
     }

@@ -105,6 +105,9 @@ export interface ApiOptions {
 
 const SIN_CONEXION = "No se puede conectar con el servidor. ¿Está en marcha?";
 
+/** Lo que espera una lectura antes de darse por sin servidor y enseñar lo guardado. */
+export const LECTURA_MAX_MS = 10_000;
+
 /**
  * Cliente tipado: valida cada respuesta con su esquema (regla 14). Un 401 llama a `onUnauthorized`.
  *
@@ -139,18 +142,27 @@ export function createApi(
     init: RequestInit,
     key?: string,
   ): Promise<z.infer<S>> {
+    const token = getToken();
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${getToken() ?? ""}`);
+    headers.set("Authorization", `Bearer ${token ?? ""}`);
+    // Una lectura tiene tiempo máximo: con el PC dormido o apagado detrás de Tailscale la conexión
+    // se queda colgada (20 s o más) en vez de fallar, y la pantalla esperaría todo ese rato antes
+    // de enseñar lo guardado. Lo que escribe no lo tiene: una importación puede tardar.
+    const corte = key === undefined ? null : new AbortController();
+    const timer = corte === null ? null : setTimeout(() => corte.abort(), LECTURA_MAX_MS);
     let res: Response;
+    let data: unknown;
     try {
-      res = await fetch(path, { ...init, headers });
+      res = await fetch(path, { ...init, headers, ...(corte ? { signal: corte.signal } : {}) });
+      data = await res.json().catch(() => null);
     } catch {
       if (key !== undefined) return guardada(key, schema);
       conexion.sinConexion(null);
       throw new ApiRequestError(0, SIN_CONEXION_ESCRIBIR);
+    } finally {
+      if (timer !== null) clearTimeout(timer);
     }
-    const data: unknown = await res.json().catch(() => null);
-    if (!res.ok && sirveLoGuardado(falloDeEstado(res.status))) {
+    if (!res.ok && sirveLoGuardado(falloDeEstado(res.status, data))) {
       if (key !== undefined) return guardada(key, schema);
       conexion.sinConexion(null);
       throw new ApiRequestError(res.status, SIN_CONEXION_ESCRIBIR);
@@ -175,9 +187,10 @@ export function createApi(
         res.status,
         "La respuesta del servidor no tiene el formato esperado.",
       );
-    if (key !== undefined) {
+    // Solo con la sesión con la que se pidió: lo que llega tras «Salir» o con otro token no se guarda.
+    if (key !== undefined && token && getToken() === token) {
       const savedAt = new Date().toISOString();
-      void cajaDe(getToken() ?? "")
+      void cajaDe(token)
         .then((caja) => caja?.guardar(key, data, savedAt))
         .catch(() => {});
     }

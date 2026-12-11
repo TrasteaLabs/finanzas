@@ -113,6 +113,13 @@ describe("cuándo se sirve lo guardado", () => {
     expect(sirveLoGuardado(falloDeEstado(500))).toBe(false);
     expect(sirveLoGuardado(falloDeEstado(404))).toBe(false);
     expect(sirveLoGuardado(falloDeEstado(409))).toBe(false);
+    // Un 502 con el `{ error }` de la API lo da el propio servidor (el banco falló): no es estar sin él.
+    expect(falloDeEstado(502, { error: "No se pudo contactar con Enable Banking." })).toBe(
+      "SERVER",
+    );
+    expect(falloDeEstado(503, { error: 1 })).toBe("GATEWAY");
+    expect(falloDeEstado(504, null)).toBe("GATEWAY");
+    expect(falloDeEstado(502, "Bad Gateway")).toBe("GATEWAY");
     expect(sirveLoGuardado("INVALID")).toBe(false);
   });
 });
@@ -165,7 +172,7 @@ describe("marcarSinConexion", () => {
 describe("crearCaja", () => {
   it("guarda y persiste; cambiar de dueño o cerrar sesión la vacía y borra lo guardado", () => {
     const escrito: Array<string | null> = [];
-    const caja = crearCaja({ owner: YO, persistir: (t) => escrito.push(t) });
+    const caja = crearCaja({ owner: YO, persistir: (t) => escrito.push(t ? t() : null) });
     caja.guardar("GET /a", { n: 1 }, "2026-11-01T08:00:00Z");
     expect(caja.leer("GET /a")?.body).toEqual({ n: 1 });
     expect(JSON.parse(escrito.at(-1) as string).entries["GET /a"].body).toEqual({ n: 1 });
@@ -190,7 +197,10 @@ describe("crearCaja", () => {
     const escrito: string[] = [];
     const caja = crearCaja({
       owner: huellaDe("https://pc.example.ts.net", token),
-      persistir: (t) => t && escrito.push(t),
+      persistir: (t) => {
+        const x = t?.();
+        if (x) escrito.push(x);
+      },
     });
     caja.guardar("GET /api/panel", { ok: true }, "2026-11-01T08:00:00Z");
     expect(escrito.join("")).not.toContain(token);
@@ -256,17 +266,17 @@ describe("al abrir la caja", () => {
   it("lo de otro dueño o roto se borra enseguida; lo propio, no", () => {
     const de = (owner: string) => {
       const escrito: (string | null)[] = [];
-      const c = crearCaja({ owner: YO, persistir: (t) => escrito.push(t) });
+      const c = crearCaja({ owner: YO, persistir: (t) => escrito.push(t ? t() : null) });
       c.guardar("GET /a", 1, "2026-11-01T08:00:00Z");
       const texto = escrito.at(-1) as string;
       const borrados: (string | null)[] = [];
-      crearCaja({ owner, texto, persistir: (t) => borrados.push(t) });
+      crearCaja({ owner, texto, persistir: (t) => borrados.push(t ? t() : null) });
       return borrados;
     };
     expect(de(YO)).toEqual([]);
     expect(de(huellaDe("https://pc.example.ts.net", "otro".repeat(10)))).toEqual([null]);
     const rotos: (string | null)[] = [];
-    crearCaja({ owner: YO, texto: "{roto", persistir: (t) => rotos.push(t) });
+    crearCaja({ owner: YO, texto: "{roto", persistir: (t) => rotos.push(t ? t() : null) });
     expect(rotos).toEqual([null]);
   });
 });
