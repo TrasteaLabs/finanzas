@@ -310,6 +310,7 @@ function Contenido() {
                 >
                   <Pildora
                     mini
+                    variante="prim"
                     label="Reintentar"
                     style={styles.reintentar}
                     onPress={() => void comprobarServidor()}

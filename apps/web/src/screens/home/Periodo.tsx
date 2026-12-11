@@ -1,4 +1,4 @@
-import { periodLabel, periodNote } from "@finanzas/panel";
+import { periodLabel, periodNote, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { MonthStart, Period } from "@finanzas/schema";
 import type { PaydayCandidate } from "@finanzas/schema/api";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import {
   putAppSettings,
   setPayday,
 } from "../../api";
+import { useSinServidor } from "../../conexion";
 import { Hoja, Pildora } from "../../cristal";
 import { useLoad } from "../../useLoad";
 
@@ -30,6 +31,7 @@ export const entriesHref = (p: Pick<Period, "from" | "to">) =>
  */
 export function MesEmpieza({ onChanged }: { onChanged?: () => void }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const settings = useLoad(() => getAppSettings(api), "app-settings");
   const period = useLoad(() => getPeriod(api), "app-period");
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,11 @@ export function MesEmpieza({ onChanged }: { onChanged?: () => void }) {
   const note = current ? periodNote(current) : null;
   return (
     <div className="mes-empieza">
-      <fieldset className="opciones" disabled={saving || settings.data === null}>
+      <fieldset
+        className="opciones"
+        disabled={saving || settings.data === null || sinServidor}
+        title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+      >
         <legend>El mes empieza</legend>
         {OPTIONS.map((o) => (
           <label key={o.value} className="opcion">
