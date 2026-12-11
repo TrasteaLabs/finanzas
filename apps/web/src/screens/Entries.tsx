@@ -1,4 +1,4 @@
-import { dayName, lastDayOfMonth } from "@finanzas/panel";
+import { dayName, ENTRY_TEXTS, lastDayOfMonth } from "@finanzas/panel";
 import {
   AccountsResponse,
   CategoriesResponse,
@@ -21,7 +21,15 @@ const STATUS_LABEL: Record<EntrySummary["status"], string> = {
   RECONCILED: "Conciliado",
 };
 
-const NO_FILTERS = { from: "", to: "", accountId: "", categoryId: "", status: "", q: "" };
+const NO_FILTERS = {
+  from: "",
+  to: "",
+  accountId: "",
+  categoryId: "",
+  status: "",
+  q: "",
+  excluded: "",
+};
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -230,6 +238,14 @@ export function Entries() {
                 ))}
               </select>
             </label>
+            <label className="casilla">
+              <input
+                type="checkbox"
+                checked={f.excluded === "1"}
+                onChange={(e) => setF({ ...f, excluded: e.target.checked ? "1" : "" })}
+              />
+              Solo los que están fuera del análisis
+            </label>
           </div>
           <BotonCsv filters={{ ...f }} empty={s.data !== null && s.data.entries.length === 0} />
         </details>
@@ -259,7 +275,7 @@ export function Entries() {
                       <li key={e.id}>
                         <button
                           type="button"
-                          className="fila-mov t"
+                          className={`fila-mov t${e.excludedFromAnalysis ? " fuera" : ""}`}
                           data-testid="fila-mov"
                           onClick={() => setOpen(e.id)}
                         >
@@ -273,6 +289,9 @@ export function Entries() {
                             <span>{accName(e.accountId)}</span>
                             {e.status !== "POSTED" && <span>{STATUS_LABEL[e.status]}</span>}
                             {e.origin === "NOTIFICATION" && <span>del móvil</span>}
+                            {e.excludedFromAnalysis && (
+                              <span className="marca-fuera">{ENTRY_TEXTS.excludedMark}</span>
+                            )}
                           </span>
                           <span className="fm-v">
                             <Money cents={e.amountCents} movimiento />

@@ -39,8 +39,12 @@ function api(over: Partial<Record<keyof HojaMovimientoApi, unknown>> = {}) {
     getRefundCandidates: vi.fn(async () => ok({ remainingCents: 0, candidates: [] })),
     createRefund: vi.fn(async () => ok({})),
     deleteRefund: vi.fn(async () => ok({ ok: true })),
+    getTransferCandidates: vi.fn(async () => ok({ candidates: [] })),
     markTransfer: vi.fn(async () => ok(movimiento())),
     unmarkTransfer: vi.fn(async () => ok(movimiento())),
+    confirmTransfer: vi.fn(async () => ok({})),
+    rejectTransfer: vi.fn(async () => ok({})),
+    setExcluded: vi.fn(async () => ok(movimiento())),
     createBill: vi.fn(async () => ok({ name: "CENA INVENTADA" })),
     ...over,
   };
@@ -183,9 +187,9 @@ describe("la hoja de un movimiento (015)", () => {
       ),
     });
     const onChanged = abrir(a);
-    fireEvent.click(await screen.findByText("Es la parte de un gasto mío"));
+    fireEvent.click(await screen.findByText("Es la devolución de un gasto"));
     expect(await screen.findByText("8 nov · −40,00 € · es la mitad")).toBeTruthy();
-    fireEvent.click(screen.getByText("Enganchar"));
+    fireEvent.click(screen.getByText("Atar"));
     expect(
       await screen.findByText("La devolución pasa de lo que le queda al gasto (40,00 €)."),
     ).toBeTruthy();
@@ -194,7 +198,7 @@ describe("la hoja de un movimiento (015)", () => {
     expect(screen.queryByTestId("hoja-hecho")).toBeNull();
   });
 
-  it("las devoluciones enganchadas se quitan", async () => {
+  it("las devoluciones atadas se desatan", async () => {
     const a = api({
       getEntry: vi.fn(async () =>
         ok(
@@ -220,10 +224,10 @@ describe("la hoja de un movimiento (015)", () => {
     expect(plain((await screen.findByTestId("hoja-movimiento")).textContent)).toContain(
       "le devolvieron 20,00 €",
     );
-    fireEvent.click(screen.getByLabelText("Quitar la devolución de 20,00 €"));
+    fireEvent.click(screen.getByLabelText("Desatar la devolución de 20,00 €"));
     await waitFor(() => expect(a.deleteRefund).toHaveBeenCalledWith("rb1"));
     expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(
-      "Devolución quitada: las cifras vuelven a contarlo entero.",
+      "Desatado: las cifras vuelven a contarlo entero y recupera su categoría.",
     );
   });
 
@@ -256,7 +260,10 @@ describe("la hoja de un movimiento (015)", () => {
     const b = api();
     abrir(b);
     fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
-    await waitFor(() => expect(b.markTransfer).toHaveBeenCalledWith("e1"));
+    // Sin otra pata posible, lo dice y deja marcar solo este.
+    await screen.findByText(/No hay en tus otras cuentas/);
+    fireEvent.click(screen.getByText("Solo este: la otra cuenta no está en la app"));
+    await waitFor(() => expect(b.markTransfer).toHaveBeenCalledWith("e1", undefined));
     expect((await screen.findByTestId("hoja-hecho")).textContent).toContain(
       "Marcado como traspaso",
     );
@@ -288,6 +295,146 @@ describe("la hoja de un movimiento (015)", () => {
     }
   });
 
+  it("020: un gasto ve solo las de gasto, en sus dos niveles y sin escribir", async () => {
+    abrir(api());
+    fireEvent.click(await screen.findByText("Cambiar la categoría"));
+    expect(await screen.findByLabelText("Comida › Restaurantes")).toBeTruthy();
+    expect(screen.getByLabelText("Comida › Supermercado")).toBeTruthy();
+    expect(screen.getByLabelText("Ocio")).toBeTruthy();
+    expect(screen.queryByLabelText("Nómina")).toBeNull();
+    expect(screen.queryByText("De ingreso")).toBeNull();
+    // Escribir acorta la lista (sin acentos ni mayúsculas).
+    fireEvent.change(screen.getByLabelText("Buscar categoría"), { target: { value: "SUPER" } });
+    expect(screen.queryByLabelText("Ocio")).toBeNull();
+    expect(screen.getByLabelText("Comida › Supermercado")).toBeTruthy();
+  });
+
+  it("020: un ingreso ve primero las de ingreso y, aparte, las de gasto como devolución", async () => {
+    const ingreso = { ...entry("e9", "2026-11-10", "BIZUM INVENTADO", 900), categoryId: null };
+    const a = api({
+      getEntry: vi.fn(async () =>
+        ok(movimiento({ ...ingreso, ruleId: null, categorySource: null })),
+      ),
+    });
+    abrir(a);
+    fireEvent.click(await screen.findByText("Cambiar la categoría"));
+    expect(await screen.findByText("De ingreso")).toBeTruthy();
+    expect(screen.getByText("Es la devolución de un gasto de…")).toBeTruthy();
+    expect(screen.getByLabelText("Nómina")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Ocio"));
+    fireEvent.click(screen.getByText("Guardar"));
+    await waitFor(() =>
+      expect(a.patchEntry).toHaveBeenCalledWith("e9", {
+        categoryId: "ocio",
+        createRule: false,
+        allOfMerchant: false,
+      }),
+    );
+  });
+
+  it("020: un ingreso con categoría de gasto dice que resta de ese gasto", async () => {
+    const ingreso = { ...entry("e9", "2026-11-10", "BIZUM INVENTADO", 900), categoryId: "ocio" };
+    abrir(api({ getEntry: vi.fn(async () => ok(movimiento({ ...ingreso, ruleId: null }))) }));
+    expect(await screen.findByText("Resta del gasto en «Ocio».")).toBeTruthy();
+  });
+
+  it("020: atado como devolución lleva la del gasto y no se cambia aquí", async () => {
+    const ingreso = { ...entry("e9", "2026-11-10", "BIZUM INVENTADO", 900) };
+    abrir(
+      api({
+        getEntry: vi.fn(async () =>
+          ok(
+            movimiento({
+              ...ingreso,
+              categoryId: "restaurantes",
+              categoryFromEntryId: "e1",
+              ruleId: null,
+              categorySource: null,
+              reimbursements: [
+                {
+                  id: "rb1",
+                  cents: 900,
+                  other: {
+                    id: "e1",
+                    description: "CENA INVENTADA",
+                    effectiveDate: "2026-11-08",
+                    amountCents: -4000,
+                  },
+                },
+              ],
+            }),
+          ),
+        ),
+      }),
+    );
+    expect(await screen.findByText(/La lleva del gasto al que está atado/)).toBeTruthy();
+    expect(screen.queryByText("Cambiar la categoría")).toBeNull();
+    expect(screen.getByText("Desatar")).toBeTruthy();
+    // Atado no se deja fuera del análisis: primero se desata.
+    expect(screen.queryByText("Dejar fuera del análisis")).toBeNull();
+  });
+
+  it("020: un traspaso se marca con su otra pata (las dos a la vez)", async () => {
+    const otra = { ...entry("e5", "2026-11-09", "TRASPASO INVENTADO", 4000), accountId: "ahorro" };
+    const a = api({ getTransferCandidates: vi.fn(async () => ok({ candidates: [otra] })) });
+    abrir(a);
+    fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
+    expect(await screen.findByText(/Cuál es la otra pata/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Marcar los dos: este y TRASPASO INVENTADO"));
+    await waitFor(() => expect(a.markTransfer).toHaveBeenCalledWith("e1", "e5"));
+    expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(
+      "Marcados los dos como un traspaso entre tus cuentas.",
+    );
+  });
+
+  it("020: en un traspaso propuesto la hoja lo dice y se decide ahí", async () => {
+    const a = api({
+      getEntry: vi.fn(async () =>
+        ok(
+          movimiento({
+            pendingTransfer: {
+              id: "tc1",
+              other: {
+                id: "e5",
+                description: "TRASPASO INVENTADO",
+                effectiveDate: "2026-11-09",
+                amountCents: 4000,
+                accountId: "ahorro",
+              },
+            },
+          }),
+        ),
+      ),
+    });
+    abrir(a);
+    expect(await screen.findByText(/Parece un traspaso entre tus cuentas/)).toBeTruthy();
+    expect(screen.queryByText("Cambiar la categoría")).toBeNull();
+    fireEvent.click(screen.getByText("Sí, es un traspaso"));
+    await waitFor(() => expect(a.confirmTransfer).toHaveBeenCalledWith("tc1"));
+    expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(
+      "Confirmado: es un traspaso entre tus cuentas.",
+    );
+  });
+
+  it("020: dejar fuera del análisis y volver a contarlo", async () => {
+    const a = api();
+    abrir(a);
+    fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
+    await waitFor(() => expect(a.setExcluded).toHaveBeenCalledWith("e1", true));
+    expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(
+      "Fuera del análisis: ya no cuenta en las cifras del mes.",
+    );
+    cleanup();
+
+    const b = api({
+      getEntry: vi.fn(async () => ok(movimiento({ excludedFromAnalysis: true }))),
+    });
+    abrir(b);
+    expect(await screen.findByText("Fuera del análisis")).toBeTruthy();
+    fireEvent.click(screen.getByText("Volver a contarlo"));
+    await waitFor(() => expect(b.setExcluded).toHaveBeenCalledWith("e1", false));
+  });
+
   it("nombreCategoria: sin categoría, sin madre y una que ya no existe", () => {
     expect(nombreCategoria(null, categorias)).toBe("Sin categoría");
     expect(nombreCategoria("ocio", categorias)).toBe("Ocio");
@@ -310,12 +457,35 @@ describe("la hoja desde el detalle del mes (015)", () => {
     );
     fireEvent.click(await screen.findByLabelText(/^Comida:/));
     fireEvent.click(screen.getByLabelText(/^CENA INVENTADA, 8 nov/));
-    fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
+    fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await waitFor(() => expect(getMonth).toHaveBeenCalledTimes(2));
     expect(onChanged).toHaveBeenCalledTimes(1);
     // Ni la hoja ni la categoría abierta se han ido: el mes no pasó por «cargando».
     expect(screen.getByTestId("hoja-movimiento")).toBeTruthy();
     expect(screen.getByTestId("mes-abierta-comida")).toBeTruthy();
+  });
+
+  it("020: los de fuera del análisis salen aparte, atenuados, y se abren para volver a contarlos", async () => {
+    const getMonth = vi.fn(async () =>
+      ok({
+        ...detalleMes(),
+        excluded: [
+          {
+            id: "e7",
+            date: "2026-11-03",
+            description: "RECARGA INVENTADA",
+            accountId: "bbva",
+            amountCents: -25000,
+          },
+        ],
+      } as never),
+    );
+    const hoja = api();
+    render(<MesScreen api={{ getMonth, hoja }} mes="2026-11" onBack={() => undefined} />);
+    fireEvent.click(
+      await screen.findByLabelText(/^RECARGA INVENTADA, 3 nov: −250,00 €, fuera del análisis/),
+    );
+    await waitFor(() => expect(hoja.getEntry).toHaveBeenCalledWith("e7"));
   });
 
   it("sin cliente de la hoja, los movimientos solo se leen", async () => {

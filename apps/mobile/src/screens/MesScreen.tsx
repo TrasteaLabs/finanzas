@@ -1,4 +1,5 @@
 import {
+  ENTRY_TEXTS,
   type MonthCategoryRow,
   type MonthEntryRow,
   monthDetailView,
@@ -187,6 +188,20 @@ export function MesScreen({
               ))
             )}
           </Cristal>
+          {v.excluded.length > 0 && (
+            <Cristal titulo={ENTRY_TEXTS.excludedMark}>
+              <Text style={tx.pie}>{ENTRY_TEXTS.excludedList}</Text>
+              {v.excluded.map((e) => (
+                <Movimiento
+                  key={e.id}
+                  e={e}
+                  cuenta={cuenta}
+                  apagado
+                  {...(abrirMov ? { onPress: () => abrirMov(e.id) } : {})}
+                />
+              ))}
+            </Cristal>
+          )}
         </>
       )}
       {hoja && mov !== null && (
@@ -332,28 +347,33 @@ function Linea({ a, b }: { a: string; b: string }) {
 export function Movimiento({
   e,
   cuenta,
+  apagado = false,
   onPress,
 }: {
   e: MonthEntryRow;
   cuenta: (id: string) => string;
+  /** Fuera del análisis (020): atenuado, en la tinta secundaria. */
+  apagado?: boolean;
   onPress?: () => void;
 }) {
-  const tx = texto(useTema());
+  const t = useTema();
+  const tx = texto(t);
+  const tinta = apagado ? { color: t.c.ink3 } : null;
   const cuerpo = (
     <>
       <View style={styles.flex}>
-        <Text style={tx.cuerpo}>{e.description}</Text>
+        <Text style={[tx.cuerpo, tinta]}>{e.description}</Text>
         <Text style={tx.pie}>
           {shortDate(e.date)} · {cuenta(e.accountId)}
         </Text>
       </View>
       <View style={styles.derecha}>
-        <Text style={[tx.fuerte, styles.cifra]}>{e.value}</Text>
+        <Text style={[tx.fuerte, styles.cifra, tinta]}>{e.value}</Text>
         {e.refund && <Text style={[tx.pie, styles.derechaTexto]}>{e.refund}</Text>}
       </View>
     </>
   );
-  const etiqueta = `${e.description}, ${shortDate(e.date)}: ${e.value}${e.refund ? `, ${e.refund}` : ""}`;
+  const etiqueta = `${e.description}, ${shortDate(e.date)}: ${e.value}${e.refund ? `, ${e.refund}` : ""}${apagado ? `, ${ENTRY_TEXTS.excludedMark.toLowerCase()}` : ""}`;
   if (!onPress) {
     return (
       <View style={styles.mov} accessible accessibilityLabel={spoken(etiqueta)}>

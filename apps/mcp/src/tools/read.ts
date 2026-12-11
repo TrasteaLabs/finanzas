@@ -138,7 +138,7 @@ export const readTools: readonly ToolSpec[] = [
     name: "list_movements",
     title: "Movimientos",
     description:
-      "Busca movimientos con filtros (fechas, cuenta, categoría, texto, estado). Importes en céntimos: negativo = gasto. Devuelve «nextCursor» si hay más.",
+      "Busca movimientos con filtros (fechas, cuenta, categoría, texto, estado). Importes en céntimos: negativo = gasto. Los que traen «excludedFromAnalysis: true» están fuera del análisis: no cuentan como gasto ni ingreso, pero sí en el saldo. Tú no puedes ponerlo ni quitarlo. Devuelve «nextCursor» si hay más.",
     input: ListMovementsInput,
     readOnly: true,
     run: (api, args) => {

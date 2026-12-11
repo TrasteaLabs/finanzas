@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   BILL_PERIOD_OPTIONS,
+  CONFIRMED_PAIR_NOTE,
   categorySavedText,
   ENTRY_TEXTS,
   type EntrySheetData,
+  type EntrySheetOffers,
   entriesCount,
   entryReason,
   entrySheetOffers,
   MANUAL_TRANSFER_NOTE,
   merchantScopeNote,
+  pairLine,
   refundLine,
   ruleLine,
   SHARE_LABEL,
@@ -24,29 +27,153 @@ const entry = (over: Partial<EntrySheetData> = {}): EntrySheetData => ({
   ...over,
 });
 
-describe("entrySheetOffers", () => {
-  it("un gasto con regla: categoría, regla, devoluciones (solo la pista), traspaso y recibo", () => {
-    expect(entrySheetOffers(entry())).toEqual({
+/**
+ * Tabla de casos de atar (encargo 020). Repaso de los caminos que había antes de unificarlos:
+ *
+ * | Camino                         | Categoría                               | Se deshace                  | Varios          |
+ * |--------------------------------|-----------------------------------------|-----------------------------|-----------------|
+ * | Devolución (ingreso → gasto)   | el ingreso toma la del gasto y la sigue | «Desatar», desde los dos    | sí, varios ingresos a un gasto |
+ * | Traspaso propuesto             | las dos patas se quedan sin ella        | desde 020, «No es un traspaso» (las dos) | 1 a 1  |
+ * | Traspaso a mano con su pareja  | las dos patas se quedan sin ella        | «No es un traspaso» (las dos) | 1 a 1         |
+ * | Traspaso a mano, solo uno      | esa pata se queda sin ella              | «No es un traspaso»         | —               |
+ * | Pendiente de decidir           | no se toca hasta decidirlo              | se decide en la propia hoja | —               |
+ *
+ * Diferencias que había y se igualan: desatar devolvía el ingreso a la cola pero desmarcar un
+ * traspaso lo dejaba revisado sin categoría (ahora los dos vuelven a la cola si ninguna regla lo
+ * categoriza); el traspaso a mano solo tocaba una pata; un par confirmado no se podía deshacer; y
+ * en un traspaso propuesto la hoja callaba los botones sin decir por qué.
+ */
+const CASES: Array<[string, Partial<EntrySheetData>, Partial<EntrySheetOffers>]> = [
+  [
+    "gasto con regla",
+    {},
+    {
       category: true,
+      changeCategory: true,
       rule: true,
-      refunds: true,
+      link: true,
+      refunds: false,
       findRefund: false,
       refundHint: true,
       markTransfer: true,
       unmarkTransfer: false,
+      pendingTransfer: false,
+      exclude: true,
+      include: false,
       bill: true,
-    });
+    },
+  ],
+  [
+    "gasto con devoluciones atadas",
+    { reimbursements: [{}] },
+    { refunds: true, refundHint: false, markTransfer: false, exclude: false, changeCategory: true },
+  ],
+  [
+    "ingreso sin atar",
+    { type: "DEPOSIT", amountCents: 3000, categoryId: null, categorySource: null, ruleId: null },
+    {
+      changeCategory: true,
+      findRefund: true,
+      refundHint: false,
+      markTransfer: true,
+      exclude: true,
+      bill: false,
+    },
+  ],
+  [
+    "ingreso atado (hereda la categoría)",
+    { type: "DEPOSIT", amountCents: 3000, reimbursements: [{}], categoryFromEntryId: "g" },
+    {
+      category: true,
+      changeCategory: false,
+      rule: false,
+      refunds: true,
+      findRefund: true,
+      markTransfer: false,
+      exclude: false,
+    },
+  ],
+  [
+    "ingreso atado solo en parte (no hereda: lo que sobra lleva la suya)",
+    { type: "DEPOSIT", amountCents: 5000, reimbursements: [{}] },
+    { category: true, changeCategory: true, refunds: true, markTransfer: false, exclude: false },
+  ],
+  [
+    "en un traspaso propuesto",
+    { pendingTransfer: { id: "tc" } },
+    {
+      category: false,
+      changeCategory: false,
+      rule: false,
+      link: false,
+      findRefund: false,
+      refundHint: false,
+      markTransfer: false,
+      pendingTransfer: true,
+      exclude: false,
+      bill: true,
+    },
+  ],
+  [
+    "fuera del análisis",
+    { excludedFromAnalysis: true },
+    {
+      category: true,
+      changeCategory: true,
+      link: false,
+      findRefund: false,
+      refundHint: false,
+      markTransfer: false,
+      exclude: false,
+      include: true,
+    },
+  ],
+  [
+    "traspaso marcado a mano",
+    { type: "TRANSFER", explanation: MANUAL_TRANSFER_NOTE, categoryId: null },
+    {
+      category: false,
+      changeCategory: false,
+      rule: false,
+      link: false,
+      refunds: false,
+      findRefund: false,
+      refundHint: false,
+      markTransfer: false,
+      unmarkTransfer: true,
+      pendingTransfer: false,
+      exclude: false,
+      include: false,
+      bill: false,
+    },
+  ],
+  [
+    "par confirmado desde Revisión",
+    { type: "TRANSFER", explanation: CONFIRMED_PAIR_NOTE, categoryId: null },
+    { unmarkTransfer: true, exclude: false },
+  ],
+  [
+    "cero céntimos",
+    { amountCents: 0 },
+    { findRefund: false, bill: false, markTransfer: false, exclude: false },
+  ],
+];
+
+describe("entrySheetOffers: tabla de casos", () => {
+  it.each(CASES)("%s", (_name, over, expected) => {
+    expect(entrySheetOffers(entry(over))).toMatchObject(expected);
   });
 
-  it("un gasto ya con devolución no repite la pista", () => {
-    expect(entrySheetOffers(entry({ reimbursements: [{}] })).refundHint).toBe(false);
+  it("el gasto con regla lo trae todo y nada más", () => {
+    expect(Object.keys(entrySheetOffers(entry())).sort()).toEqual(
+      Object.keys(CASES[0]?.[2] ?? {}).sort(),
+    );
   });
 
-  it("un ingreso busca su gasto y no se convierte en recibo", () => {
-    const o = entrySheetOffers(entry({ type: "DEPOSIT", amountCents: 3000 }));
-    expect(o.findRefund).toBe(true);
-    expect(o.refundHint).toBe(false);
-    expect(o.bill).toBe(false);
+  it("solo se deshacen los traspasos a mano o confirmados a mano", () => {
+    for (const explanation of [undefined, "Cuota del préstamo", "Aportación al fondo", ""]) {
+      expect(entrySheetOffers(entry({ type: "TRANSFER", explanation })).unmarkTransfer).toBe(false);
+    }
   });
 
   it("sin regla (a mano, IA o regla sin id) no hay bloque de la regla", () => {
@@ -55,29 +182,8 @@ describe("entrySheetOffers", () => {
     expect(entrySheetOffers(entry({ ruleId: null })).rule).toBe(false);
   });
 
-  it("un traspaso marcado a mano se desmarca; el de un préstamo, un fondo o un par, no", () => {
-    const manual = entrySheetOffers(
-      entry({ type: "TRANSFER", explanation: MANUAL_TRANSFER_NOTE, categoryId: null }),
-    );
-    expect(manual).toEqual({
-      category: false,
-      rule: false,
-      refunds: false,
-      findRefund: false,
-      refundHint: false,
-      markTransfer: false,
-      unmarkTransfer: true,
-      bill: false,
-    });
-    for (const explanation of [undefined, "Cuota del préstamo", "Aportación al fondo", ""]) {
-      expect(entrySheetOffers(entry({ type: "TRANSFER", explanation })).unmarkTransfer).toBe(false);
-    }
-  });
-
-  it("cero céntimos no es ni ingreso ni gasto para recibo", () => {
-    const o = entrySheetOffers(entry({ amountCents: 0 }));
-    expect(o.findRefund).toBe(false);
-    expect(o.bill).toBe(false);
+  it("pendingTransfer: null cuenta como sin propuesta", () => {
+    expect(entrySheetOffers(entry({ pendingTransfer: null })).pendingTransfer).toBe(false);
   });
 });
 
@@ -88,6 +194,18 @@ describe("textos de la hoja", () => {
     expect(entryReason(entry())).toBe("La puso una regla del comercio.");
     expect(entryReason(entry({ categorySource: "AI" }))).toBe("La propuso la IA y la aceptaste.");
     expect(entryReason(entry({ categorySource: "MANUAL" }))).toBe("La pusiste a mano.");
+    expect(entryReason(entry({ categoryFromEntryId: "g" }))).toMatch(/gasto al que está atado/);
+  });
+
+  it("la otra pata de un traspaso y la propuesta pendiente", () => {
+    const line = pairLine({
+      description: "A AHORRO",
+      effectiveDate: "2026-12-03",
+      amountCents: -25000,
+    });
+    expect(line).toMatch(/^«A AHORRO» · 03\/12\/2026 · 250,00/);
+    expect(ENTRY_TEXTS.pending(line)).toMatch(/^Parece un traspaso/);
+    expect(ENTRY_TEXTS.pairWith(line)).toMatch(/^Traspaso con «A AHORRO»/);
   });
 
   it("recuentos y alcance del comercio", () => {

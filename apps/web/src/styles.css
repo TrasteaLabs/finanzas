@@ -239,33 +239,74 @@ button:disabled {
   align-items: center;
 }
 
-/* Selector de categoría: lista en cristal oscuro */
+/* Selector de categoría (020): campo con su botón y la lista desplegada debajo, en el flujo
+   (dentro de una hoja que se desplaza no queda cortada), en cristal oscuro. */
 .picker {
   position: relative;
+  min-width: min(100%, 15rem);
+}
+.picker-campo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.picker-campo input {
+  flex: 1;
+  min-width: 0;
+}
+.picker-abrir {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 12px;
+}
+.picker-abrir span {
+  display: inline-block;
+}
+.picker.abierto .picker-abrir span {
+  transform: rotate(180deg);
 }
 .picker .options {
-  position: absolute;
-  z-index: 20;
   margin-top: 6px;
   display: flex;
   flex-direction: column;
-  min-width: 15rem;
+  max-height: min(22rem, 55vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 18px;
 }
-.picker .options button {
-  height: auto;
+.picker .options[hidden] {
+  display: none;
+}
+.picker-titulo {
+  margin: 8px 12px 4px;
+  font-size: var(--t-labelMedium);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.picker-op {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
   padding: 6px 12px;
-  text-align: left;
   border-radius: 12px;
-  background: none;
-  box-shadow: none;
-  color: inherit;
+  cursor: pointer;
   font-weight: 500;
 }
-.picker .options button.active {
+.picker-op.nivel-0 {
+  font-weight: 600;
+}
+.picker-op.nivel-1 {
+  padding-left: 32px;
+  font-weight: 400;
+}
+.picker-op.active {
   background: rgba(255, 255, 255, 0.14);
+  outline: 2px solid var(--ink-3);
+  outline-offset: -2px;
 }
 .picker .options .muted {
   padding: 6px 12px;

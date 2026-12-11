@@ -67,6 +67,7 @@ import {
   AcceptBatchResponse,
   AcceptProposalResponse,
   AcceptRuleProposalResponse,
+  AccountOrderRequest,
   AccountSummary,
   AccountsResponse,
   ApplyRuleResponse,
@@ -97,6 +98,7 @@ import {
   IngestRequest,
   IngestResponse,
   IngestStatusResponse,
+  MarkTransferRequest,
   MerchantImpact,
   MergeCategoryRequest,
   MergeCategoryResponse,
@@ -132,6 +134,7 @@ import {
   SetupResponse,
   SpendingQuery,
   SpendingResponse,
+  TransferCandidatesResponse,
   TransferResponse,
   UpdateCategoryRequest,
   UpdateRuleRequest,
@@ -173,6 +176,8 @@ import {
   merchantImpact,
   recategorizeRule,
   ruleImpact,
+  setExcluded,
+  transferCandidates,
   unmarkTransfer,
 } from "../books/entry-edit";
 import { conflict, invalid, notFound } from "../books/errors";
@@ -220,7 +225,7 @@ import { transferRules, updateTransferRule } from "../fund/movements";
 import { fundResponse, pauseRule, putRule } from "../fund/plan";
 import { previewAdjustment, saveAdjustment } from "../fund/position";
 import { importStatement } from "../import/importer";
-import { loadImportBatches } from "../import/ledger";
+import { loadAccounts, loadImportBatches, saveAccountOrder } from "../import/ledger";
 import type { Manifest } from "../import/manifest";
 import { ignoreNotification, ingestEvents, ingestStatus, reprocessWaiting } from "../ingest/ingest";
 import { changeRate, createLoan, previewLoan, setBalance } from "../loans/create";
@@ -316,6 +321,15 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     if (patch.archived === true) return c.body(null, 204);
     return accountReply(c, id);
   });
+  // El orden en que se ven (encargo 020): todas las pantallas lo toman de `GET /api/accounts`.
+  app.put("/api/accounts/order", async (c) => {
+    const { ids } = await jsonBody(c, AccountOrderRequest);
+    const known = new Set(loadAccounts(db).map((a) => a.id));
+    const unknown = ids.find((id) => !known.has(id));
+    if (unknown !== undefined) throw invalid(`No existe la cuenta ${unknown}.`);
+    tx(() => saveAccountOrder(db, ids));
+    return reply(c, AccountsResponse, { accounts: accountSummaries(db, deps.manifest) });
+  });
   app.delete("/api/accounts/:id", (c) => {
     tx(() => deleteAccount(db, c.req.param("id")));
     return c.body(null, 204);
@@ -364,12 +378,29 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   app.get("/api/entries/:id/merchant", (c) =>
     reply(c, MerchantImpact, merchantImpact(db, c.req.param("id"))),
   );
-  app.post("/api/entries/:id/transfer", (c) =>
-    reply(
+  // Sin cuerpo, solo esta pata; con `otherEntryId` (020), las dos como un par.
+  app.post("/api/entries/:id/transfer", async (c) => {
+    const text = await c.req.text();
+    let value: unknown = {};
+    if (text.trim() !== "") {
+      try {
+        value = JSON.parse(text);
+      } catch {
+        throw invalid("El cuerpo de la petición no es JSON válido.");
+      }
+    }
+    const { otherEntryId } = validate(MarkTransferRequest, value);
+    const id = c.req.param("id");
+    return reply(
       c,
       EntrySummary,
-      tx(() => markTransfer(db, c.req.param("id"), now())),
-    ),
+      tx(() => markTransfer(db, id, now(), otherEntryId)),
+    );
+  });
+  app.get("/api/entries/:id/transfer-candidates", (c) =>
+    reply(c, TransferCandidatesResponse, {
+      candidates: transferCandidates(db, c.req.param("id")),
+    }),
   );
   app.delete("/api/entries/:id/transfer", (c) =>
     reply(
@@ -379,7 +410,17 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     ),
   );
   app.patch("/api/entries/:id", async (c) => {
-    const { categoryId, createRule, allOfMerchant } = await jsonBody(c, PatchEntryRequest);
+    const body = await jsonBody(c, PatchEntryRequest);
+    // Fuera del análisis (encargo 020): devuelve el movimiento, no una corrección.
+    if ("excludedFromAnalysis" in body) {
+      const id = c.req.param("id");
+      return reply(
+        c,
+        EntrySummary,
+        tx(() => setExcluded(db, id, body.excludedFromAnalysis, now())),
+      );
+    }
+    const { categoryId, createRule, allOfMerchant } = body;
     const result = tx(() =>
       correctEntry(db, c.req.param("id"), categoryId, {
         applyToGroup: createRule,

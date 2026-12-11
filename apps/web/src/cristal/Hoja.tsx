@@ -166,7 +166,8 @@ export function Hoja({
     dormidos.current = dormirFuera(panel.current, velo.current);
     panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") salirRef.current();
+      // Un desplegable abierto dentro de la hoja se cierra él primero (020).
+      if (e.key === "Escape" && !e.defaultPrevented) salirRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {

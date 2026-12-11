@@ -79,7 +79,7 @@ describe("hoja de un recibo (H3, H5, H6)", () => {
     const t = open(phone(), { "POST /api/bills/gym/merge": detail() });
     await user.click(await screen.findByRole("button", { name: "Es el mismo que otro" }));
     expect((screen.getByRole("button", { name: "Unir" }) as HTMLButtonElement).disabled).toBe(true);
-    await user.selectOptions(screen.getByRole("combobox"), "gym");
+    await user.selectOptions(screen.getByRole("combobox", { name: "El otro recibo" }), "gym");
     await user.click(screen.getByRole("button", { name: "Unir" }));
     expect(t.calls.find((c) => c.key === "POST /api/bills/gym/merge")?.body).toEqual({
       otherId: "tel",

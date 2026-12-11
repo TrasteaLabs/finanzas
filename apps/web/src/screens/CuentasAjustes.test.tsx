@@ -43,6 +43,31 @@ describe("readAccountId", () => {
 });
 
 describe("Ajustes, «Cuentas»", () => {
+  it("subir y bajar cambia el orden entero; en los extremos no se puede (020)", async () => {
+    const { api, calls } = fakeApi({
+      "GET /api/setup": hecho([
+        cuenta(),
+        cuenta({ id: "ahorro", name: "Ahorro" }),
+        cuenta({ id: "fondo", name: "Fondo" }),
+      ]),
+      "PUT /api/accounts/order": { accounts: [] },
+    });
+    renderWithApi(<CuentasAjustes now={NOW} />, api);
+    expect(await screen.findByText("Ahorro")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Subir BBVA nómina" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Bajar Fondo" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Subir Fondo" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "PUT /api/accounts/order")?.body).toEqual({
+        ids: ["bbva-nomina", "fondo", "ahorro"],
+      }),
+    );
+  });
+
   it("una cuenta nueva pide su saldo y su fecha, no la de corte del arranque", async () => {
     const { api, calls } = fakeApi({
       "GET /api/setup": hecho([cuenta()]),

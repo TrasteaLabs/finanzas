@@ -79,7 +79,7 @@ function open(routes: Record<string, unknown>) {
 async function pick(label: RegExp, text: string, option: string) {
   const input = await screen.findByLabelText(label);
   fireEvent.change(input, { target: { value: text } });
-  fireEvent.mouseDown(screen.getByRole("button", { name: new RegExp(option) }));
+  fireEvent.mouseDown(screen.getByRole("option", { name: new RegExp(option) }));
 }
 
 describe("la hoja de un movimiento", () => {
@@ -118,7 +118,15 @@ describe("la hoja de un movimiento", () => {
     expect(changed()).toBe(2);
   });
 
-  it("un ingreso solo ofrece categorías de ingreso", async () => {
+  it("un gasto ve solo las de gasto; un ingreso, las de ingreso y aparte las de gasto (020)", async () => {
+    open({});
+    const gasto = await screen.findByLabelText(/Cambiar la categoría/);
+    fireEvent.keyDown(gasto, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: "Ocio" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Nómina" })).toBeNull();
+  });
+
+  it("un ingreso: al abrir, sin escribir, sus dos grupos; elegir uno de gasto avisa de que resta", async () => {
     open({
       "GET /api/entries/e1": entry({
         amountCents: 5000,
@@ -128,9 +136,58 @@ describe("la hoja de un movimiento", () => {
       }),
     });
     const input = await screen.findByLabelText(/Cambiar la categoría/);
-    fireEvent.change(input, { target: { value: "o" } });
-    expect(screen.queryByRole("button", { name: /Ocio/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Nómina/ })).toBeTruthy();
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(input);
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    const grupos = screen.getAllByRole("group").map((g) => g.getAttribute("aria-labelledby"));
+    expect(grupos).toHaveLength(2);
+    expect(screen.getByRole("group", { name: "De ingreso" })).toBeTruthy();
+    const devol = screen.getByRole("group", { name: "Es la devolución de un gasto de…" });
+    expect(within(devol).getByRole("option", { name: "Ocio" })).toBeTruthy();
+    // Teclado: flechas y Esc cierra la lista sin cerrar la hoja.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input.getAttribute("aria-activedescendant")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByTestId("hoja-movimiento")).toBeTruthy();
+  });
+
+  it("un ingreso con categoría de gasto dice que resta de ese gasto", async () => {
+    open({
+      "GET /api/entries/e1": entry({
+        amountCents: 125,
+        categoryId: "ocio",
+        categorySource: "MANUAL",
+      }),
+    });
+    expect(await screen.findByText("Resta del gasto en «Ocio».")).toBeTruthy();
+  });
+
+  it("un ingreso atado lleva la categoría de su gasto y no se cambia aquí", async () => {
+    open({
+      "GET /api/entries/e1": entry({
+        amountCents: 1000,
+        categoryId: "ocio",
+        categorySource: null,
+        ruleId: null,
+        categoryFromEntryId: "g1",
+        reimbursements: [
+          {
+            id: "re1",
+            cents: 1000,
+            other: {
+              id: "g1",
+              description: "CINE INVENTADO",
+              effectiveDate: "2026-11-01",
+              amountCents: -3000,
+            },
+          },
+        ],
+      }),
+    });
+    expect(await screen.findByText(/La lleva del gasto al que está atado/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Cambiar la categoría/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Desatar" })).toBeTruthy();
   });
 
   it("cambiar la regla dice a cuántos afecta; quitarla avisa de que conservan su categoría", async () => {
@@ -153,15 +210,83 @@ describe("la hoja de un movimiento", () => {
     expect(await screen.findByText("Regla quitada.")).toBeTruthy();
   });
 
-  it("marcar y desmarcar un traspaso", async () => {
+  it("marcar un traspaso: ofrece la otra pata y marca las dos, o solo este", async () => {
+    const otra = entry({
+      id: "e2",
+      accountId: "ahorro",
+      amountCents: 1299,
+      description: "RECIBIDO INVENTADO",
+    });
     const { calls } = open({
+      "GET /api/entries/e1/transfer-candidates": { candidates: [otra] },
       "POST /api/entries/e1/transfer": entry({ type: "TRANSFER" }),
     });
     fireEvent.click(
       await screen.findByRole("button", { name: "Es un traspaso entre mis cuentas" }),
     );
+    expect(await screen.findByText(/RECIBIDO INVENTADO/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Solo este/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar los dos" }));
+    expect(await screen.findByText(/Marcados los dos/)).toBeTruthy();
+    expect(calls.find((c) => c.key === "POST /api/entries/e1/transfer")?.body).toEqual({
+      otherEntryId: "e2",
+    });
+  });
+
+  it("solo este, cuando no hay otra pata", async () => {
+    const { calls } = open({
+      "GET /api/entries/e1/transfer-candidates": { candidates: [] },
+      "POST /api/entries/e1/transfer": entry({ type: "TRANSFER" }),
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Es un traspaso entre mis cuentas" }),
+    );
+    expect(await screen.findByText(/No hay en tus otras cuentas/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Solo este/ }));
     expect(await screen.findByText(/Marcado como traspaso/)).toBeTruthy();
-    expect(calls.some((c) => c.key === "POST /api/entries/e1/transfer")).toBe(true);
+    expect(calls.find((c) => c.key === "POST /api/entries/e1/transfer")?.body).toBeUndefined();
+  });
+
+  it("en un traspaso propuesto: lo dice y deja decidirlo aquí", async () => {
+    const { calls } = open({
+      "GET /api/entries/e1": entry({
+        pendingTransfer: {
+          id: "tc_e1",
+          other: {
+            id: "e2",
+            description: "RECIBIDO INVENTADO",
+            effectiveDate: "2026-11-04",
+            amountCents: 1299,
+            accountId: "ahorro",
+          },
+        },
+      }),
+      "POST /api/review/transfers/tc_e1/reject": { transfer: {} },
+    });
+    expect(await screen.findByText(/Parece un traspaso entre tus cuentas/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Categoría" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "No lo es" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === "POST /api/review/transfers/tc_e1/reject")).toBe(true),
+    );
+  });
+
+  it("fuera del análisis: se saca, se marca y se vuelve a meter", async () => {
+    const { calls } = open({
+      "PATCH /api/entries/e1": entry({ excludedFromAnalysis: true }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Dejar fuera del análisis" }));
+    expect(await screen.findByText(/ya no cuenta en las cifras del mes/)).toBeTruthy();
+    expect(calls.find((c) => c.key === "PATCH /api/entries/e1")?.body).toEqual({
+      excludedFromAnalysis: true,
+    });
+  });
+
+  it("uno fuera del análisis lo dice y ofrece volver a contarlo, sin atar", async () => {
+    open({ "GET /api/entries/e1": entry({ excludedFromAnalysis: true }) });
+    expect(await screen.findByRole("button", { name: "Volver a contarlo" })).toBeTruthy();
+    expect(screen.getByText(/· Fuera del análisis/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Es un traspaso entre mis cuentas" })).toBeNull();
   });
 
   it("un traspaso de una regla (fondo, préstamo) no se desmarca desde la hoja", async () => {
@@ -232,11 +357,11 @@ describe("la hoja de un movimiento", () => {
       "DELETE /api/reimbursements/re1": { ok: true },
     });
     expect(await screen.findByText(/Parte de «COMIDA INVENTADA»/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Es la parte de un gasto mío" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Enganchar" }));
-    expect(await screen.findByText(/Enganchado a «CENA INVENTADA»/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
-    expect(await screen.findByText(/Devolución quitada/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Es la devolución de un gasto" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Atar" }));
+    expect(await screen.findByText(/Atado a «CENA INVENTADA»/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desatar" }));
+    expect(await screen.findByText(/Desatado/)).toBeTruthy();
     expect(calls.some((c) => c.key === "DELETE /api/reimbursements/re1")).toBe(true);
   });
 });

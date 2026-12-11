@@ -47,6 +47,17 @@ export {
 export * from "./billtabs";
 export * from "./caja";
 export {
+  categorySections,
+  flatOptions,
+  foldText,
+  PICKER_TEXTS,
+  type PickerCategory,
+  type PickerOption,
+  type PickerSection,
+  plainSections,
+  refundCategoryNote,
+} from "./categorypicker";
+export {
   type MarcaLinea,
   MIN_PUNTOS_REFERENCIA,
   mediaALaDerecha,
@@ -64,6 +75,7 @@ export {
 } from "./contrast";
 export {
   BILL_PERIOD_OPTIONS,
+  CONFIRMED_PAIR_NOTE,
   categorySavedText,
   ENTRY_TEXTS,
   type EntrySheetData,
@@ -73,6 +85,7 @@ export {
   entrySheetOffers,
   MANUAL_TRANSFER_NOTE,
   merchantScopeNote,
+  pairLine,
   refundLine,
   ruleLine,
   SHARE_LABEL,
@@ -161,6 +174,7 @@ export {
   setAmountsHidden,
   spoken,
 } from "./privacy";
+export { type ExactTransferInput, exactTransferCount, REVIEW_TEXTS } from "./revision";
 export { SERIES, type SeriesPalette, seriesColor } from "./series";
 export {
   axisTicks,

@@ -143,7 +143,7 @@ describe("limpieza de Revisión", () => {
     );
   });
 
-  it("un Bizum recibido se engancha a su gasto en dos clics", async () => {
+  it("un Bizum recibido se ata a su gasto en dos clics", async () => {
     const { api, calls } = fakeApi({
       "GET /api/review": queue,
       "GET /api/categories": cats,
@@ -166,10 +166,10 @@ describe("limpieza de Revisión", () => {
     });
     renderWithApi(<Review />, api);
     const received = await screen.findByTestId("person-received");
-    fireEvent.click(within(received).getByRole("button", { name: "Es la parte de un gasto mío" }));
+    fireEvent.click(within(received).getByRole("button", { name: "Es la devolución de un gasto" }));
     expect(await within(received).findByText(/es un cuarto/)).toBeTruthy();
-    fireEvent.click(within(received).getByRole("button", { name: "Enganchar" }));
-    await screen.findByText(/Enganchado a «CENA INVENTADA»/);
+    fireEvent.click(within(received).getByRole("button", { name: "Atar" }));
+    await screen.findByText(/Atado a «CENA INVENTADA»/);
     expect(calls.find((c) => c.key === "POST /api/reimbursements")?.body).toEqual({
       incomeEntryId: "z1",
       expenseEntryId: "g1",

@@ -595,6 +595,28 @@ describe("herramientas de lectura", () => {
     expect(seen.at(-1)?.query).toEqual({ limit: "20" });
   });
 
+  it("list_movements devuelve la marca «fuera del análisis» y la describe (encargo 020)", async () => {
+    routeOverrides["GET /api/entries"] = [
+      200,
+      { entries: [{ ...entry, excludedFromAnalysis: true }], nextCursor: null },
+    ];
+    const movements = jsonOf(await call("list_movements"));
+    expect(movements.entries).toEqual([expect.objectContaining({ excludedFromAnalysis: true })]);
+    const { tools } = await client.listTools();
+    expect(tools.find((t) => t.name === "list_movements")?.description).toContain(
+      "excludedFromAnalysis",
+    );
+  });
+
+  it("ninguna herramienta que escribe acepta «excludedFromAnalysis» (encargo 020)", async () => {
+    const { tools } = await client.listTools();
+    const writers = tools.filter((t) => t.annotations?.readOnlyHint !== true);
+    expect(writers.length).toBeGreaterThan(0);
+    for (const tool of writers) {
+      expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain("excludedFromAnalysis");
+    }
+  });
+
   it("valida la entrada antes de llamar a la API", async () => {
     const bad: Array<[string, Record<string, unknown>]> = [
       ["list_movements", { limit: 31 }],

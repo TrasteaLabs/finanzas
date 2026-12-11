@@ -43,7 +43,7 @@ Conciliación antes de categorizar:
 
 - **Borrador de notificación ↔ movimiento liquidado**: misma cuenta, mismo importe, fecha de liquidación entre −5 y +1 días, comercio parecido → se fusionan en un asiento `RECONCILED` conservando etiquetas y notas del móvil.
 - **Transferencias internas**: salida en una cuenta mía y entrada por el mismo importe en otra en ≤ 4 días hábiles → `TRANSFER`.
-- **Devoluciones**: abono de un comercio con gasto previo → se vincula a la categoría del gasto.
+- **Devoluciones**: un ingreso atado a un gasto toma la categoría del gasto y la sigue (resta de ese gasto); al desatarlo recupera la suya.
 - Si el importe difiere ligeramente (preautorización, comisión) o hay dos candidatos: cola de revisión, nunca duplicar.
 
 ## Modelo de datos (SQLite)

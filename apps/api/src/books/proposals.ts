@@ -23,7 +23,7 @@ import type {
   RuleProposal,
 } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
-import { assignableCategory } from "./categories";
+import { assignableCategory, fittingCategory } from "./categories";
 import { getEntryRow, getEntrySummary, IN_PROPOSED_PAIR_SQL, selectEntryRows } from "./entries";
 import { conflict, notFound } from "./errors";
 import { acceptProposal } from "./review";
@@ -101,6 +101,12 @@ function proposableEntry(db: Db, entryId: string) {
   if (selectEntryRows(db, `e.id = ? AND ${IN_PROPOSED_PAIR_SQL}`, [entryId]).length > 0) {
     throw conflict("Está en una transferencia propuesta: hay que confirmarla o rechazarla antes.");
   }
+  if (row.excluded_at !== null) {
+    throw conflict("Está fuera del análisis: no hace falta categorizarlo.");
+  }
+  if (row.category_from !== null) {
+    throw conflict("Está atado como devolución de un gasto y lleva su categoría.");
+  }
   return row;
 }
 
@@ -131,7 +137,7 @@ export function proposeCategory(
   ctx: Ctx,
 ): McpEntryProposal {
   const row = proposableEntry(db, request.entryId);
-  assignableCategory(db, request.categoryId);
+  fittingCategory(db, request.categoryId, row.amount_cents);
   if (row.category_id === request.categoryId) {
     throw conflict("El movimiento ya tiene esa categoría: no hay nada que proponer.");
   }

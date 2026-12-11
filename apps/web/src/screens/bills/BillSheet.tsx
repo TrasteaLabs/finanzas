@@ -199,7 +199,11 @@ function Contenido({
         <div className="acciones-h">
           <label>
             <span className="sr-only">Es el mismo que</span>
-            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <select
+              aria-label="El otro recibo"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            >
               <option value="">Elige el otro recibo…</option>
               {candidates.map((o) => (
                 <option key={o.id} value={o.id}>

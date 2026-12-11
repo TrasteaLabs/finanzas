@@ -162,7 +162,7 @@ describe("marcar un traspaso entre cuentas propias", () => {
          to_account_id, amount_cents, business_days_apart, status, created_at)
        VALUES ('tc_x', ?, ?, ?, ?, 4000, 0, 'PROPOSED', ?)`,
     ).run(cena, bizum, acc, acc, NOW);
-    expect(() => confirmTransfer(db, "tc_x", NOW)).toThrow(/devolución enganchada/);
+    expect(() => confirmTransfer(db, "tc_x", NOW)).toThrow(/atado como devolución/);
     expect(confirmExactTransfers(db, NOW)).toBe(0);
     expect(proposeTransfers(db, NOW)).toBe(0);
   });
@@ -171,7 +171,7 @@ describe("marcar un traspaso entre cuentas propias", () => {
     const cena = movement(db, "2026-11-08", -4000, "CENA INVENTADA", { category: "restaurantes" });
     const bizum = movement(db, "2026-11-09", 2000, "BIZUM DE MARTA");
     createReimbursement(db, { incomeEntryId: bizum, expenseEntryId: cena }, { id: "r1", now: NOW });
-    expect(() => markTransfer(db, cena, NOW)).toThrow(/devolución enganchada/);
-    expect(() => markTransfer(db, bizum, NOW)).toThrow(/devolución enganchada/);
+    expect(() => markTransfer(db, cena, NOW)).toThrow(/atado como devolución/);
+    expect(() => markTransfer(db, bizum, NOW)).toThrow(/atado como devolución/);
   });
 });

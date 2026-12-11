@@ -379,3 +379,36 @@ describe("Movimientos: «Descargar CSV» (010, P4; H17)", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Fecha no válida"));
   });
 });
+
+describe("Movimientos: fuera del análisis (020)", () => {
+  it("se ve atenuado con su marca y hay un filtro para verlos juntos", async () => {
+    window.location.hash = "#/movimientos";
+    const { api, calls } = fakeApi({
+      "GET /api/accounts": { accounts: [] },
+      "GET /api/categories": { categories: [] },
+      "GET /api/entries": {
+        entries: [
+          {
+            ...base,
+            id: "e1",
+            status: "POSTED",
+            description: "RECARGA INVENTADA",
+            amountCents: -25000,
+            excludedFromAnalysis: true,
+          },
+        ],
+        nextCursor: null,
+      },
+    });
+    renderWithApi(<Entries />, api);
+    const fila = await screen.findByRole("button", { name: /RECARGA INVENTADA/ });
+    expect(fila.className).toContain("fuera");
+    expect(fila.textContent).toContain("Fuera del análisis");
+    fireEvent.click(screen.getByLabelText("Solo los que están fuera del análisis"));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === "GET /api/entries").at(-1)?.body).toMatchObject({
+        excluded: "1",
+      }),
+    );
+  });
+});

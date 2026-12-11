@@ -2952,6 +2952,22 @@ a.patrimonio-inicio {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
+/* Fuera del análisis (020): atenuado con la tinta terciaria (sigue pasando 4,5:1) y su marca. */
+.fila-mov.fuera .fm-n,
+.fila-mov.fuera .fm-v {
+  color: var(--ink-3);
+}
+.marca-fuera {
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.casilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .fm-n {
   grid-area: n;
   min-width: 0;

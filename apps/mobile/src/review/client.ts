@@ -1,8 +1,11 @@
 import {
   CategoriesResponse,
+  ConfirmExactTransfersResponse,
   CorrectionResponse,
   IgnoreResponse,
   OkResponse,
+  ReimbursementCandidatesResponse,
+  ReimbursementResponse,
   ReviewEntryResponse,
   ReviewResponse,
   TransferResponse,
@@ -38,6 +41,18 @@ export function createReviewClient(config: ReviewClientConfig) {
       post(`/api/review/transfers/${id(transferId)}/confirm`, TransferResponse),
     rejectTransfer: (transferId: string) =>
       post(`/api/review/transfers/${id(transferId)}/reject`, TransferResponse),
+    /** Confirma de una vez las propuestas exactas (020, como la web). */
+    confirmExactTransfers: () =>
+      post("/api/review/transfers/confirm-exact", ConfirmExactTransfersResponse),
+    /** Un ingreso de la cola: los gastos de los que puede ser la devolución, y atarlo a uno. */
+    getRefundCandidates: (entryId: string) =>
+      call(
+        "GET",
+        `/api/entries/${id(entryId)}/reimbursement-candidates`,
+        ReimbursementCandidatesResponse,
+      ),
+    linkRefund: (incomeEntryId: string, expenseEntryId: string) =>
+      post("/api/reimbursements", ReimbursementResponse, { incomeEntryId, expenseEntryId }),
     confirmMatch: (matchId: string) =>
       post(`/api/review/matches/${id(matchId)}/confirm`, ReviewEntryResponse),
     rejectMatch: (matchId: string) =>

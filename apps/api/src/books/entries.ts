@@ -40,19 +40,41 @@ export const IN_PROPOSED_MATCH_SQL = `EXISTS (SELECT 1 FROM reconcile_candidates
 /**
  * Movimientos a los que una regla puede poner categoría (requisito 4): sin categoría, que no son
  * `TRANSFER` ni están en una propuesta de transferencia. Una categoría `MANUAL` nunca se pisa
- * porque ya tiene categoría. Los borradores de notificaciones tampoco (3b: fuera de alcance).
+ * porque ya tiene categoría. Los borradores de notificaciones tampoco (3b: fuera de alcance), ni
+ * un ingreso atado como devolución (020): ya está decidido qué es y, al desatarlo, tiene que volver
+ * a la cola tal como estaba.
  */
-export const RULE_APPLICABLE_SQL = `e.category_id IS NULL AND e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}`;
+export const RULE_APPLICABLE_SQL = `e.category_id IS NULL AND e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL} AND NOT ${NOTIFICATION_ORIGIN_SQL}
+  AND NOT EXISTS (SELECT 1 FROM reimbursements r WHERE r.income_entry_id = e.id)`;
 
 /**
  * Cola "sin categoría" (decisión 5): asentados, sin categoría, sin revisar, que no son
- * `TRANSFER` ni están en una propuesta de transferencia.
+ * `TRANSFER` ni están en una propuesta de transferencia, ni fuera del análisis (020).
  */
-export const UNCATEGORIZED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.reviewed_at IS NULL AND ${RULE_APPLICABLE_SQL}`;
+export const UNCATEGORIZED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.reviewed_at IS NULL AND e.excluded_at IS NULL AND ${RULE_APPLICABLE_SQL}`;
+
+/**
+ * Encargo 020: el gasto del que un ingreso atado como devolución toma la categoría: el primero al
+ * que se ató que tiene categoría. Se calcula al leer, así que sigue al gasto si cambia y, al
+ * desatar, el ingreso vuelve solo a la suya (que nunca se toca). Solo si está atado entero: uno
+ * atado en parte es, en lo que sobra, un ingreso de verdad, y lleva (y se le cambia) la suya.
+ * Usa el alias `e`.
+ */
+export const CATEGORY_FROM_SQL = `(SELECT r.expense_entry_id FROM reimbursements r
+  JOIN journal_entries x ON x.id = r.expense_entry_id
+  WHERE r.income_entry_id = e.id AND x.category_id IS NOT NULL
+    AND (SELECT SUM(r2.amount_cents) FROM reimbursements r2 WHERE r2.income_entry_id = e.id)
+      >= (SELECT s.amount_cents FROM splits s WHERE s.entry_id = e.id AND s.position = 0)
+  ORDER BY r.created_at, r.id LIMIT 1)`;
+
+/** La categoría que se ve (y por la que se filtra): la heredada del gasto atado, o la suya. */
+export const SHOWN_CATEGORY_SQL = `COALESCE((SELECT x.category_id FROM journal_entries x
+  WHERE x.id = ${CATEGORY_FROM_SQL}), e.category_id)`;
 
 const SUMMARY_SELECT = `
-SELECT e.id, e.type, e.status, e.occurred_at, e.settled_date, e.description, e.category_id,
-       e.category_source, e.rule_id, e.reviewed_at, e.explanation,
+SELECT e.id, e.type, e.status, e.occurred_at, e.settled_date, e.description,
+       ${SHOWN_CATEGORY_SQL} AS category_id, ${CATEGORY_FROM_SQL} AS category_from,
+       e.excluded_at, e.category_source, e.rule_id, e.reviewed_at, e.explanation,
        ${EFFECTIVE_DATE_SQL} AS effective_date,
        s0.account_id AS account_id, s0.amount_cents AS amount_cents,
        s1.account_id AS counterpart_account_id,
@@ -89,6 +111,10 @@ export interface EntryRow {
   inferred: number;
   /** Céntimos enganchados como devolución (encargo 014), o `null`. */
   reimbursed_cents: number | null;
+  /** El gasto atado del que hereda la categoría (020), o `null`. */
+  category_from: string | null;
+  /** Cuándo se sacó del análisis (020), o `null`. */
+  excluded_at: string | null;
 }
 
 /** Filas de movimientos que cumplen `where` (SQL con el alias `e`), en el orden indicado. */
@@ -123,6 +149,8 @@ export function toSummary(row: EntryRow): EntrySummary {
     origin: row.origin,
     ...(row.inferred === 1 ? { inferred: true } : {}),
     ...(row.reimbursed_cents ? { reimbursedCents: row.reimbursed_cents } : {}),
+    ...(row.category_from === null ? {} : { categoryFromEntryId: row.category_from }),
+    ...(row.excluded_at === null ? {} : { excludedFromAnalysis: true }),
   });
 }
 
@@ -203,9 +231,9 @@ export function listEntries(
     params.push(query.accountId);
   }
   if (query.categoryId === "none") {
-    where.push("e.category_id IS NULL");
+    where.push(`${SHOWN_CATEGORY_SQL} IS NULL`);
   } else if (query.categoryId !== undefined) {
-    where.push("e.category_id = ?");
+    where.push(`${SHOWN_CATEGORY_SQL} = ?`);
     params.push(query.categoryId);
   }
   if (query.q !== undefined) {
@@ -216,6 +244,7 @@ export function listEntries(
     where.push("e.status = ?");
     params.push(query.status);
   }
+  if (query.excluded !== undefined) where.push("e.excluded_at IS NOT NULL");
   if (query.cursor !== undefined) {
     const cursor = decodeCursor(query.cursor);
     if (!cursor) throw invalid("El cursor no es válido.");
@@ -271,21 +300,32 @@ export function getEntryDetail(db: Db, id: string): EntryDetail {
        FROM reimbursements r WHERE r.income_entry_id = ? OR r.expense_entry_id = ? ORDER BY r.created_at, r.id`,
     )
     .all(id, id, id) as unknown as Array<{ id: string; cents: number; other: string }>;
+  const linked = (otherId: string) => {
+    const other = getEntrySummary(db, otherId);
+    return {
+      id: other.id,
+      description: other.description,
+      effectiveDate: other.effectiveDate,
+      amountCents: other.amountCents,
+      accountId: other.accountId,
+    };
+  };
+  // Encargo 020: el par de traspaso en el que está (propuesto o confirmado), si lo hay.
+  const pair = db
+    .prepare(
+      `SELECT id, status,
+              CASE WHEN outgoing_entry_id = ? THEN incoming_entry_id ELSE outgoing_entry_id END AS other
+       FROM transfer_candidates
+       WHERE status IN ('PROPOSED', 'CONFIRMED') AND (outgoing_entry_id = ? OR incoming_entry_id = ?)`,
+    )
+    .get(id, id, id) as { id: string; status: string; other: string } | undefined;
   return EntryDetail.parse({
     ...summary,
-    reimbursements: links.map((l) => {
-      const other = getEntrySummary(db, l.other);
-      return {
-        id: l.id,
-        cents: l.cents,
-        other: {
-          id: other.id,
-          description: other.description,
-          effectiveDate: other.effectiveDate,
-          amountCents: other.amountCents,
-        },
-      };
-    }),
+    reimbursements: links.map((l) => ({ id: l.id, cents: l.cents, other: linked(l.other) })),
+    ...(pair?.status === "PROPOSED"
+      ? { pendingTransfer: { id: pair.id, other: linked(pair.other) } }
+      : {}),
+    ...(pair?.status === "CONFIRMED" ? { transferPair: { other: linked(pair.other) } } : {}),
     splits: splits.map((s) => ({
       accountId: s.account_id,
       amountCents: s.amount_cents,

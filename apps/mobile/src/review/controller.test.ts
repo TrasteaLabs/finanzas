@@ -1,8 +1,7 @@
-import type { Category } from "@finanzas/schema";
 import type { UncategorizedGroup } from "@finanzas/schema/api";
 import { describe, expect, it } from "vitest";
 import { createReviewClient } from "./client";
-import { createReviewController, monthOptions, reviewTotal, searchCategories } from "./controller";
+import { createReviewController, monthOptions, reviewTotal } from "./controller";
 import { categories, correction, emptyReview, entry, group, review, transfer } from "./fixtures";
 
 const json = (body: unknown, status = 200) =>
@@ -285,13 +284,40 @@ describe("ayudas", () => {
       { month: "2026-09", count: 1 },
     ]);
   });
+});
 
-  it("searchCategories ignora acentos, mayúsculas y las archivadas", () => {
-    const list = categories.categories as unknown as Category[];
-    expect(searchCategories(list, "").map((c) => c.id)).toEqual(["super", "ocio"]);
-    expect(searchCategories(list, "  SUPERMERCADO ")).toHaveLength(1);
-    expect(searchCategories(list, "vieja")).toEqual([]);
-    const educ = [{ id: "x", name: "Educación", archived: false }] as unknown as Category[];
-    expect(searchCategories(educ, "educacion")).toHaveLength(1);
+describe("020: traspasos exactos y devoluciones desde la cola", () => {
+  it("confirma las exactas de una vez y dice cuántas confirmó el servidor", async () => {
+    const { controller, calls } = setup({
+      respond: (path) =>
+        path === "/api/review/transfers/confirm-exact" ? json({ confirmed: 2 }) : undefined,
+    });
+    await controller.load();
+    await controller.confirmExactTransfers();
+    expect(actionCalls(calls)).toEqual(["/api/review/transfers/confirm-exact"]);
+    expect(controller.getState().message).toBe(
+      "Confirmadas las 2 transferencias que casaban exactas.",
+    );
+  });
+
+  it("lee los gastos candidatos de un ingreso y lo ata a uno", async () => {
+    const candidatos = { remainingCents: 900, candidates: [] };
+    const { controller, calls } = setup({
+      respond: (path) =>
+        path.endsWith("/reimbursement-candidates")
+          ? json(candidatos)
+          : path === "/api/reimbursements"
+            ? json({ id: "rb1", incomeEntryId: "e9", expenseEntryId: "e1", cents: 900 })
+            : undefined,
+    });
+    await controller.load();
+    const r = await controller.refundCandidates("e9");
+    expect(r.ok && r.data).toEqual(candidatos);
+    await controller.linkRefund("e9", "e1", "CENA INVENTADA");
+    expect(actionCalls(calls)).toEqual([
+      "/api/entries/e9/reimbursement-candidates",
+      "/api/reimbursements",
+    ]);
+    expect(controller.getState().message).toMatch(/^Atado a «CENA INVENTADA»/);
   });
 });

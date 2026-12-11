@@ -137,6 +137,15 @@ export const INVESTMENT_ACCOUNT_IDS: readonly string[] = ["myinvestor-fondo", "b
 export const AccountsResponse = z.object({ accounts: z.array(AccountSummary) });
 export type AccountsResponse = z.infer<typeof AccountsResponse>;
 
+/** `PUT /api/accounts/order` (encargo 020): el orden entero de las cuentas que se ven. */
+export const AccountOrderRequest = z.strictObject({
+  ids: z
+    .array(Id)
+    .min(1)
+    .refine((ids) => new Set(ids).size === ids.length, "Una cuenta repetida en el orden."),
+});
+export type AccountOrderRequest = z.infer<typeof AccountOrderRequest>;
+
 /** `GET /api/setup` (encargo 018): en qué punto está el arranque y las cuentas que hay. */
 export const SetupResponse = z.object({
   state: SetupState,
@@ -161,6 +170,8 @@ export const EntriesQuery = z.object({
   /** Texto a buscar en la descripción, sin distinguir mayúsculas ni acentos. */
   q: z.string().min(1).optional(),
   status: EntryStatus.optional(),
+  /** Encargo 020: `1` para ver solo los que están fuera del análisis. */
+  excluded: z.literal("1").optional(),
   /** Cursor opaco de la página anterior (`nextCursor`). */
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().pipe(z.int().min(1).max(500)).optional(),
@@ -212,6 +223,17 @@ export const EntrySummary = z.object({
    * como ingreso). Sin enganches, no viene.
    */
   reimbursedCents: z.int().positive().optional(),
+  /**
+   * Encargo 020: un ingreso atado como devolución lleva la categoría de su gasto (la del primero
+   * al que se ató) y la sigue si cambia; aquí viene el id de ese gasto. Al desatarlo vuelve a la
+   * suya. Sin atar, o si el gasto no tiene categoría, no viene.
+   */
+  categoryFromEntryId: Id.optional(),
+  /**
+   * Encargo 020: fuera del análisis. No cuenta en ingresos ni gastos (ni en la cola ni en los
+   * avisos), sí en los saldos. Solo viene si lo está.
+   */
+  excludedFromAnalysis: z.literal(true).optional(),
 });
 export type EntrySummary = z.infer<typeof EntrySummary>;
 
@@ -236,16 +258,22 @@ export type EntrySourceEvent = z.infer<typeof EntrySourceEvent>;
 
 /** `GET /api/entries/:id`. */
 /** Un enganche de devolución visto desde uno de sus dos asientos: el otro asiento y los céntimos. */
+/** Lo justo de otro movimiento para nombrarlo en la hoja. */
+export const LinkedEntry = z.object({
+  id: Id,
+  description: z.string(),
+  effectiveDate: z.iso.date(),
+  amountCents: Cents,
+  /** Su cuenta propia (020; en las devoluciones antiguas puede no venir). */
+  accountId: Id.optional(),
+});
+export type LinkedEntry = z.infer<typeof LinkedEntry>;
+
 export const ReimbursementLink = z.object({
   id: Id,
   cents: z.int().positive(),
   /** El otro asiento: el gasto si se mira desde el ingreso, y al revés. */
-  other: z.object({
-    id: Id,
-    description: z.string(),
-    effectiveDate: z.iso.date(),
-    amountCents: Cents,
-  }),
+  other: LinkedEntry,
 });
 export type ReimbursementLink = z.infer<typeof ReimbursementLink>;
 
@@ -254,8 +282,23 @@ export const EntryDetail = EntrySummary.extend({
   sourceEvents: z.array(EntrySourceEvent),
   /** Devoluciones enganchadas (encargo 014). */
   reimbursements: z.array(ReimbursementLink),
+  /**
+   * Encargo 020: está en un traspaso propuesto aún sin decidir, con esta otra pata. La hoja deja
+   * confirmarlo o rechazarlo ahí mismo (`/api/review/transfers/:id/confirm|reject`).
+   */
+  pendingTransfer: z.object({ id: Id, other: LinkedEntry }).optional(),
+  /** Encargo 020: es un traspaso con su pareja en el libro (marcado a mano o confirmado). */
+  transferPair: z.object({ other: LinkedEntry }).optional(),
 });
 export type EntryDetail = z.infer<typeof EntryDetail>;
+
+/** `POST /api/entries/:id/transfer` (020): sin cuerpo, o con la otra pata del traspaso. */
+export const MarkTransferRequest = z.strictObject({ otherEntryId: Id.optional() });
+export type MarkTransferRequest = z.infer<typeof MarkTransferRequest>;
+
+/** `GET /api/entries/:id/transfer-candidates` (020): las otras patas posibles. */
+export const TransferCandidatesResponse = z.object({ candidates: z.array(EntrySummary) });
+export type TransferCandidatesResponse = z.infer<typeof TransferCandidatesResponse>;
 
 /**
  * `POST /api/reimbursements` (encargo 014): engancha un ingreso a un gasto como devolución de su
@@ -294,7 +337,7 @@ export const ReimbursementCandidatesResponse = z.object({
 export type ReimbursementCandidatesResponse = z.infer<typeof ReimbursementCandidatesResponse>;
 
 /** `PATCH /api/entries/:id`: cambiar la categoría es una corrección (regla 4). */
-export const PatchEntryRequest = z.strictObject({
+export const CorrectEntryRequest = z.strictObject({
   categoryId: Id,
   /** `false`: «solo este» (encargo 014), sin crear ni tocar la regla del comercio. */
   createRule: z.boolean().default(true),
@@ -304,6 +347,11 @@ export const PatchEntryRequest = z.strictObject({
    */
   allOfMerchant: z.boolean().default(false),
 });
+export type CorrectEntryRequest = z.infer<typeof CorrectEntryRequest>;
+/** Encargo 020: sacar un movimiento del análisis (`true`) o volver a meterlo (`false`). */
+export const ExcludeEntryRequest = z.strictObject({ excludedFromAnalysis: z.boolean() });
+/** `PATCH /api/entries/:id`: o la categoría, o fuera del análisis. */
+export const PatchEntryRequest = z.union([CorrectEntryRequest, ExcludeEntryRequest]);
 export type PatchEntryRequest = z.infer<typeof PatchEntryRequest>;
 
 /** `GET /api/entries/:id/merchant` (014): qué tocaría «todos los de este comercio». */
@@ -1084,6 +1132,16 @@ export const MonthEntry = z.object({
 });
 export type MonthEntry = z.infer<typeof MonthEntry>;
 
+/** Un movimiento del mes fuera del análisis (encargo 020): no cuenta, pero se ve y se puede volver a contar. */
+export const MonthExcludedEntry = z.object({
+  id: Id,
+  date: z.iso.date(),
+  description: z.string(),
+  accountId: Id,
+  amountCents: Cents,
+});
+export type MonthExcludedEntry = z.infer<typeof MonthExcludedEntry>;
+
 /** Una categoría de primer nivel del mes con sus detalles, sus comercios y sus gastos. */
 export const MonthCategory = z.object({
   categoryId: Id.nullable(),
@@ -1113,6 +1171,8 @@ export const MonthDetailResponse = z.object({
   incomeCents: Cents,
   /** Solo gasto, de mayor a menor; «Sin clasificar» al final. */
   categories: z.array(MonthCategory),
+  /** Los del periodo fuera del análisis (020), del más reciente al más antiguo. Opcional: un servidor de antes no lo manda. */
+  excluded: z.array(MonthExcludedEntry).optional(),
 });
 export type MonthDetailResponse = z.infer<typeof MonthDetailResponse>;
 

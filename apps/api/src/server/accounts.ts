@@ -111,8 +111,13 @@ export function accountSummaries(
   }
 
   // Una del manifiesto ya en la base (aunque esté archivada) no vuelve a salir como sin importar.
+  // Las de la base van en su orden (`position`, encargo 020); las que faltan por importar, detrás
+  // por id.
   const inDb = new Set(loadAccounts(db).map((a) => a.id));
-  for (const def of manifest?.accounts ?? []) {
+  const pending = [...(manifest?.accounts ?? [])].sort((x, y) =>
+    x.id < y.id ? -1 : x.id > y.id ? 1 : 0,
+  );
+  for (const def of pending) {
     if (seen.has(def.id) || inDb.has(def.id)) continue;
     result.push({
       id: def.id,
@@ -128,5 +133,5 @@ export function accountSummaries(
     });
   }
 
-  return result.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  return result;
 }

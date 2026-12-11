@@ -86,9 +86,9 @@ describe("enganchar una devolución", () => {
 
   it("no se repite, ni con un gasto como devolución, ni con un ingreso como gasto", () => {
     link("b1", "comida", 100);
-    expect(() => link("b1", "comida", 100)).toThrow(/ya está enganchado/);
+    expect(() => link("b1", "comida", 100)).toThrow(/ya está atado/);
     expect(() => link("super", "comida")).toThrow(/tiene que ser un ingreso/);
-    expect(() => link("b2", "b1")).toThrow(/Solo se engancha a un gasto/);
+    expect(() => link("b2", "b1")).toThrow(/Solo se ata a un gasto/);
   });
 
   it("desenganchar devuelve las cifras y el ingreso vuelve a la cola", () => {
@@ -105,6 +105,7 @@ describe("enganchar una devolución", () => {
           description: "RESTAURANTE INVENTADO",
           effectiveDate: "2026-10-10",
           amountCents: -4000,
+          accountId: "banco",
         },
       },
     ]);

@@ -90,6 +90,32 @@ describe("ReviewScreen (lista virtualizada)", () => {
     expect(screen.getByTestId("hoja").textContent).toContain("MERCADONA");
   });
 
+  it("020: «Confirmar la exacta» con un traspaso exacto, y atar un ingreso desde su grupo", () => {
+    const exacta = {
+      id: "t2",
+      status: "PROPOSED",
+      amountCents: 100,
+      businessDaysApart: 0,
+      outgoing: { ...entry("o", "SALE", -100), accountId: "bbva" },
+      incoming: { ...entry("i", "ENTRA", 100), accountId: "ahorro" },
+      createdAt: "2026-11-04T10:00:00.000Z",
+    };
+    const bizum = {
+      merchant: "",
+      count: 1,
+      totalCents: 900,
+      person: true,
+      entries: [{ ...entry("e9", "BIZUM INVENTADO", 900), type: "DEPOSIT" }],
+    };
+    estado.actual = listo({ ...emptyReview, transfers: [exacta], uncategorized: [group, bizum] });
+    render(<ReviewScreen />);
+    expect(screen.getByText("Confirmar la exacta")).toBeTruthy();
+    // Solo el grupo con un ingreso ofrece atarlo; el de gastos, no.
+    expect(screen.getAllByText("Es la devolución de un gasto")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Es la devolución de un gasto"));
+    expect(screen.getByTestId("hoja").textContent).toBe("Es la devolución de un gasto");
+  });
+
   it("con la cola vacía sale «Lo tienes todo al día»", () => {
     estado.actual = listo(emptyReview);
     render(<ReviewScreen />);
