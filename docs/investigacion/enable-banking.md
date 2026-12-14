@@ -30,6 +30,20 @@ BBVA: `maximum_consent_validity` = 15 552 000 s = **180 días** (igual en Sabade
 
 Ojo: el dato sale del listado sandbox. Confirmarlo con el listado de producción en la fase 4.
 
+## 4. Cualquier banco de la lista y dos del mismo banco (encargo 021)
+
+**La lista.** Los bancos de un país salen de `GET /aspsps?country=<país>`. La API de la app la sirve en `GET /api/bank/aspsps?country=ES`, la guarda un día y, si Enable Banking no contesta, devuelve la última con un aviso. Con ella se puede conectar cualquier banco de la lista y no solo los dos del principio. Un banco que no esté en ella sigue entrando por extracto.
+
+**Modo restringido.** Sin contrato, Enable Banking solo deja leer las cuentas vinculadas en su panel por quien tiene la aplicación, y solo cuentas propias. Pasar por el banco no basta. Si al volver de la autorización falta una cuenta, hay que vincularla en el panel y autorizar otra vez. Para el banco de otra persona hace falta contrato. La pantalla de Bancos lo dice antes de ir al banco y enlaza al panel.
+
+**Dos conexiones del mismo banco.** Funcionan porque cada autorización crea su propia sesión en Enable Banking. Por precaución, la app solo deja una autorización en marcha a la vez por banco (15 minutos como mucho), aunque sean de conexiones distintas. La app lo guarda así.
+
+- Cada conexión tiene su identificador (`bbva`, `bbva-2`…). El banco va aparte, en su nombre y su país.
+- Se puede poner «de quién es» para distinguirlas. Es opcional.
+- Renovar una conexión sustituye su sesión y borra la vieja en Enable Banking.
+- Las cuentas que llegan sin pareja en el libro se asocian a mano a una cuenta existente, se dan de alta o se dejan sin asociar. Una cuenta del libro solo puede estar asociada a una cuenta del banco, para que los mismos movimientos no entren dos veces.
+- Lo asociado a mano se conserva al renovar, porque cada cuenta se reconoce por su `identification_hash` (el que da Enable Banking) y no por la sesión.
+
 ## Fuentes
 
 - Panel: https://enablebanking.com/cp/aspsps
