@@ -1,5 +1,18 @@
 export { SELLO, VERSION_APP, versionTexto } from "./acerca";
 export {
+  type ConexionEstado,
+  ENTRADAS_AJUSTES,
+  type EntradaAjustes,
+  type EntradaAjustesId,
+  estadoAvisos,
+  estadoBancos,
+  estadoCuentas,
+  estadoPrivacidad,
+  estadoRevision,
+  GRUPOS_AJUSTES,
+  type GrupoAjustes,
+} from "./ajustes";
+export {
   ALERT_TEXTS,
   type AlertFactsText,
   type AlertTarget,

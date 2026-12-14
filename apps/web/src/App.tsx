@@ -20,14 +20,22 @@ import { Login } from "./screens/Login";
 import { Pias, Vivienda } from "./screens/ManualAsset";
 import { Mes } from "./screens/Mes";
 import { Review } from "./screens/Review";
-import { Settings } from "./screens/Settings";
+import {
+  AjustesAsistente,
+  AjustesAvisos,
+  AjustesCuentas,
+  AjustesPlan,
+  AjustesPrivacidad,
+  Settings,
+} from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { Worth } from "./screens/Worth";
 
 // El raíl (013): cinco secciones. Lo demás son páginas a las que se llega desde ellas: el detalle
-// del mes desde Inicio; Cuentas, Inversión, la vivienda y los PIAS desde Patrimonio; Movimientos,
-// Importar, Banco y Categorías desde Ajustes. Cada una enciende en el raíl la sección de la que
-// cuelga (`parent`).
+// del mes desde Inicio; Cuentas, Inversión, la vivienda y los PIAS desde Patrimonio; desde la
+// portada de Ajustes (021), cada una de sus entradas (Cuentas, Bancos, Importar, Movimientos,
+// Categorías, el mes y el techo, Avisos, Privacidad y Asistente). Cada una enciende en el raíl la
+// sección de la que cuelga (`parent`).
 const ROUTES = [
   { path: "inicio", label: "Inicio", icono: "dashboard", view: Home },
   { path: "patrimonio", label: "Patrimonio", icono: "account_balance", view: Worth },
@@ -46,6 +54,11 @@ const HIDDEN: readonly { path: string; parent: RailPath; view: () => ReactNode }
   { path: "importar", parent: "ajustes", view: Import },
   { path: "banco", parent: "ajustes", view: Bank },
   { path: "categorias", parent: "ajustes", view: Categories },
+  { path: "ajustes/cuentas", parent: "ajustes", view: AjustesCuentas },
+  { path: "ajustes/plan", parent: "ajustes", view: AjustesPlan },
+  { path: "ajustes/avisos", parent: "ajustes", view: AjustesAvisos },
+  { path: "ajustes/privacidad", parent: "ajustes", view: AjustesPrivacidad },
+  { path: "ajustes/asistente", parent: "ajustes", view: AjustesAsistente },
 ];
 /**
  * Rutas que ya no existen y adónde llevan, por si hay enlaces guardados (013). `#/dashboard` era la

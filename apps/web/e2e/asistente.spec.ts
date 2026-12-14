@@ -28,7 +28,9 @@ test("Ajustes: escribir lo del asistente, guardar y verlo en lo que verá Claude
   await page.getByLabel("Token de acceso").fill(TOKEN);
   await page.getByLabel("Token de acceso").press("Enter");
   await pulsar(page, "Ajustes", "link");
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+  // La portada de Ajustes (021): el asistente tiene su página.
+  await pulsar(page, /^Asistente/, "link");
+  await expect(page.getByRole("heading", { name: "Asistente", level: 2 })).toBeVisible();
 
   const vista = page.getByRole("region", { name: "Esto es lo que verá Claude" });
   await expect(vista).toContainText("El usuario no ha escrito nada sobre sí mismo.");

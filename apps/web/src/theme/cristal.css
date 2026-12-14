@@ -1711,6 +1711,12 @@ a.fila-d + a.fila-d {
 .fila-d.dato-enlace {
   grid-template-columns: 32px minmax(0, 1fr);
 }
+/* La portada de Ajustes (021): bajo lo que hay dentro, su estado en tinta, y entero. */
+.portada-ajustes .fila-d .s.estado {
+  color: var(--ink);
+  font-weight: 500;
+  white-space: normal;
+}
 
 /* En estrecho, el nombre y el texto pequeño de una fila pasan a dos líneas en vez de cortarse:
    lo de «hoy …; esto tras N aportaciones» no debe perderse en el móvil (013, audit). */

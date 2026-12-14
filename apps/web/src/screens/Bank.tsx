@@ -183,7 +183,11 @@ export function Bank({
 
   return (
     <section className="pantalla bancos">
-      <Cabecera titulo="Bancos" />
+      <Cabecera titulo="Bancos">
+        <Pildora mini href="#/ajustes">
+          Volver a Ajustes
+        </Pildora>
+      </Cabecera>
       {error ? (
         <p role="alert" className="error">
           {error}

@@ -21,7 +21,7 @@ import { Home } from "./screens/Home";
 import { Investment } from "./screens/Investment";
 import { Loan } from "./screens/Loan";
 import { Review } from "./screens/Review";
-import { Settings } from "./screens/Settings";
+import { AjustesAvisos, Settings } from "./screens/Settings";
 import { Worth } from "./screens/Worth";
 import { fakeApi } from "./testUtils";
 
@@ -573,7 +573,11 @@ describe("Ajustes con el modo puesto", () => {
         text: "Perfil de prueba.",
       },
     });
-    show(<Settings />, api);
+    const portada = show(<Settings />, api);
+    await screen.findByText("Tu dinero");
+    expectNoAmounts();
+    portada.unmount();
+    show(<AjustesAvisos />, api);
     await screen.findAllByRole("switch");
     expectNoAmounts();
   });

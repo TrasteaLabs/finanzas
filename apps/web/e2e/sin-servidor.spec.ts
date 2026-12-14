@@ -100,12 +100,13 @@ test("sin servidor la web abre con lo último, avisa y no deja escribir; al volv
     .toBe(true);
 
   // Se recorre cada sección: cada lectura queda en la caja.
-  for (const ruta of ["patrimonio", "recibos", "cola", "ajustes", "inicio"]) {
+  for (const ruta of ["patrimonio", "recibos", "cola", "ajustes", "ajustes/plan", "inicio"]) {
     await page.goto(`${BASE}/#/${ruta}`);
     await page.waitForLoadState("networkidle");
-    // Ajustes carga sus apartados por separado: se espera al último antes de seguir.
-    if (ruta === "ajustes")
-      await expect(page.getByText("Esto es lo que verá Claude")).toBeVisible();
+    // Ajustes carga sus apartados por separado: se espera a ellos antes de seguir.
+    if (ruta === "ajustes") await expect(page.getByTestId("estado-avisos")).toBeVisible();
+    if (ruta === "ajustes/plan")
+      await expect(page.getByRole("region", { name: "Techo de gasto del mes" })).toBeVisible();
   }
   await expect(page.getByTestId("gasto-mes")).toBeVisible();
   const saldo = await page.getByTestId("gasto-mes").innerText();
@@ -119,7 +120,7 @@ test("sin servidor la web abre con lo último, avisa y no deja escribir; al volv
   await expect.poll(() => page.getByTestId("gasto-mes").innerText()).toBe(saldo);
 
   // Ajustes, sin servidor: lo que escribe está apagado y dice por qué.
-  await page.goto(`${BASE}/#/ajustes`);
+  await page.goto(`${BASE}/#/ajustes/plan`);
   const escribe = page.locator("button[title^='Sin conexión con el servidor']").first();
   await expect(escribe).toBeVisible();
   await expect(escribe).toBeDisabled();

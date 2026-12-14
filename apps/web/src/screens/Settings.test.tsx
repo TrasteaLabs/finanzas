@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
-/** Ajustes de avisos (encargo 008, P3; H14): nueve tipos y el resumen, ventana, cifras y validación. */
+/**
+ * Ajustes de avisos (encargo 008, P3; H14): nueve tipos y el resumen, ventana, cifras y validación.
+ * La portada de Ajustes y sus páginas (021): que nada de lo de antes se pierda.
+ */
+import { GOAL_TEXTS } from "@finanzas/panel";
 import { type AlertSettings, DEFAULT_ALERT_SETTINGS } from "@finanzas/schema";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiRequestError } from "../api";
 import { fakeApi, renderWithApi } from "../testUtils";
-import { Settings } from "./Settings";
+import {
+  AjustesAsistente,
+  AjustesAvisos,
+  AjustesCuentas,
+  AjustesPlan,
+  AjustesPrivacidad,
+  Settings,
+} from "./Settings";
 
 const mine = (over: Partial<AlertSettings> = {}): AlertSettings => ({
   ...DEFAULT_ALERT_SETTINGS,
@@ -87,7 +98,7 @@ describe("Ajustes de avisos", () => {
         return DEFAULT_ALERT_SETTINGS;
       },
     });
-    const { container } = renderWithApi(<Settings />, api);
+    const { container } = renderWithApi(<AjustesAvisos />, api);
     expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("No se pudo");
@@ -105,7 +116,7 @@ describe("Ajustes de avisos", () => {
       ...PERIODO,
       "GET /api/alerts/settings": off,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     await screen.findByRole("switch", { name: /Gasto fuera de ritmo/ });
     const switches = screen
       .getAllByRole("switch")
@@ -126,7 +137,7 @@ describe("Ajustes de avisos", () => {
       "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
       "PUT /api/alerts/settings": (b: unknown) => b,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const pace = await screen.findByRole("switch", { name: /Gasto fuera de ritmo/ });
     pace.focus();
     await userEvent.keyboard(" ");
@@ -145,7 +156,7 @@ describe("Ajustes de avisos", () => {
       ...PERIODO,
       "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const to = await screen.findByLabelText("Hasta");
     fireEvent.change(to, { target: { value: "08:00" } });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -160,7 +171,7 @@ describe("Ajustes de avisos", () => {
       ...PERIODO,
       "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const amount = await screen.findByLabelText(/Importe mínimo/);
     fireEvent.change(amount, { target: { value: "0" } });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -175,7 +186,7 @@ describe("Ajustes de avisos", () => {
       "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
       "PUT /api/alerts/settings": (b: unknown) => b,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const amount = await screen.findByLabelText(/Importe mínimo/);
     expect((amount as HTMLInputElement).value).toBe("5000");
     fireEvent.change(amount, { target: { value: "7500,50" } });
@@ -191,7 +202,7 @@ describe("Ajustes de avisos", () => {
       ...PERIODO,
       "GET /api/alerts/settings": custom,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const max = (await screen.findByLabelText(/Máximo al día/)) as HTMLInputElement;
     expect(max.value).toBe("3");
     await userEvent.click(
@@ -213,7 +224,7 @@ describe("Ajustes de avisos", () => {
             "La hora del resumen tiene que caer dentro de la ventana de notificaciones.",
         }),
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     await screen.findByRole("switch", { name: /Resumen de la semana/ });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText(/La hora del resumen tiene que caer dentro/)).toBeTruthy();
@@ -228,7 +239,7 @@ describe("Ajustes de avisos", () => {
       "PUT /api/alerts/settings": () =>
         new ApiRequestError(0, "No se puede conectar con el servidor."),
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const max = (await screen.findByLabelText(/Máximo al día/)) as HTMLInputElement;
     fireEvent.change(max, { target: { value: "2" } });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -242,7 +253,7 @@ describe("Ajustes de avisos", () => {
       ...PERIODO,
       "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const pcts = await screen.findByLabelText(/Porcentajes de préstamo/);
     expect((pcts as HTMLInputElement).value).toBe("25, 50, 75, 100");
     fireEvent.change(pcts, { target: { value: "25, 25" } });
@@ -257,7 +268,7 @@ describe("Ajustes de avisos", () => {
       ...PERIODO,
       "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesAvisos />, api);
     const day = (await screen.findByLabelText("Día")) as HTMLSelectElement;
     expect(Array.from(day.options).map((o) => o.text)).toEqual([
       "Lunes",
@@ -269,7 +280,7 @@ describe("Ajustes de avisos", () => {
       "Domingo",
     ]);
     expect(day.value).toBe("1");
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Ajustes" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Avisos" })).toBeTruthy());
   });
 });
 
@@ -282,33 +293,14 @@ describe("Ajustes: «El mes empieza» y «Privacidad» (010, H22)", () => {
 
   it("enseña los dos grupos, y el modo privado es un interruptor con su palabra", async () => {
     const { api } = fakeApi(routes);
-    renderWithApi(<Settings />, api);
+    const plan = renderWithApi(<AjustesPlan />, api);
     expect(await screen.findByRole("region", { name: "El mes empieza" })).toBeTruthy();
+    plan.unmount();
+    renderWithApi(<AjustesPrivacidad />, api);
     expect(screen.getByRole("region", { name: "Modo privado" })).toBeTruthy();
     const modo = screen.getByRole("switch", { name: /Modo privado/ });
     expect(modo.getAttribute("aria-checked")).toBe("false");
     expect(modo.textContent).toContain("Apagado");
-  });
-
-  it("va por zonas, en este orden, y «Datos» lleva a lo que salió del raíl (013)", async () => {
-    const { api } = fakeApi(routes);
-    renderWithApi(<Settings />, api);
-    await screen.findByRole("region", { name: "El mes empieza" });
-    const zonas = [...document.querySelectorAll(".ajustes-zona")];
-    expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual([
-      "Plan",
-      "Cuentas",
-      "Avisos",
-      "Privacidad",
-      "Datos",
-      "Asistente",
-    ]);
-    const datos = screen.getByRole("navigation", { name: "Datos" });
-    expect(
-      within(datos)
-        .getAllByRole("link")
-        .map((a) => a.getAttribute("href")),
-    ).toEqual(["#/importar", "#/banco", "#/categorias", "#/movimientos"]);
   });
 
   it("cambiar a «El día que cobro» guarda y vuelve a leer el mes", async () => {
@@ -321,7 +313,7 @@ describe("Ajustes: «El mes empieza» y «Privacidad» (010, H22)", () => {
         return settings;
       },
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesPlan />, api);
     const radio = await screen.findByRole("radio", { name: "El día que cobro" });
     await userEvent.click(radio);
     await waitFor(() =>
@@ -338,6 +330,142 @@ describe("Ajustes: «El mes empieza» y «Privacidad» (010, H22)", () => {
   });
 });
 
+describe("Ajustes: la portada (021)", () => {
+  const PORTADA = {
+    "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
+    "GET /api/accounts": {
+      accounts: [
+        { id: "a", name: "Cuenta A", type: "ASSET", iban: null, imported: true },
+        { id: "b", name: "Cuenta B", type: "ASSET", iban: null, imported: true },
+      ],
+    },
+    "GET /api/bank/status": {
+      configured: true,
+      connections: [
+        {
+          aspsp: "bbva",
+          name: "BBVA",
+          country: "ES",
+          label: null,
+          status: "ACTIVE",
+          validUntil: "2027-02-12T10:00:00.000Z",
+          daysLeft: 60,
+          lastSyncAt: null,
+          lastSyncOk: null,
+          lastError: null,
+          authorizingSince: null,
+          accounts: [],
+          unlinkedAccounts: [],
+        },
+      ],
+      authorizing: [],
+      runs: [],
+      lastSync: null,
+    },
+    "GET /api/review": {
+      months: [
+        { month: "2026-11", count: 3 },
+        { month: "2026-10", count: 2 },
+      ],
+    },
+  };
+
+  it("tres grupos con sus entradas, cada una con lo que hay dentro, su estado y su enlace", async () => {
+    const { api } = fakeApi(PORTADA);
+    renderWithApi(<Settings />, api);
+    expect(await screen.findByTestId("estado-cuentas")).toBeTruthy();
+    const zonas = [...document.querySelectorAll(".ajustes-zona")];
+    expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual([
+      "Tu dinero",
+      "Tus movimientos",
+      "La app",
+    ]);
+    const enlaces = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(enlaces).toEqual([
+      "#/ajustes/cuentas",
+      "#/banco",
+      "#/importar",
+      "#/movimientos",
+      "#/categorias",
+      "#/ajustes/plan",
+      "#/ajustes/avisos",
+      "#/ajustes/privacidad",
+      "#/ajustes/asistente",
+    ]);
+    expect(screen.getByTestId("estado-cuentas").textContent).toBe("2 cuentas");
+    await waitFor(() =>
+      expect(screen.getByTestId("estado-bancos").textContent).toBe("BBVA hasta el 12 feb"),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("estado-movimientos").textContent).toBe("5 por revisar"),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("estado-avisos").textContent).toMatch(/encendidos, de/),
+    );
+    expect(screen.getByTestId("estado-privacidad").textContent).toBe("Modo privado apagado");
+    const bancos = screen.getByRole("navigation", { name: "Tu dinero" });
+    expect(within(bancos).getByRole("link", { name: /Bancos/ })).toBeTruthy();
+  });
+
+  it("si una petición falla, esa entrada se queda con su texto y las demás siguen", async () => {
+    const { api } = fakeApi({
+      ...PORTADA,
+      "GET /api/bank/status": new ApiRequestError(502, "No contesta"),
+    });
+    renderWithApi(<Settings />, api);
+    expect(await screen.findByTestId("estado-cuentas")).toBeTruthy();
+    expect(screen.queryByTestId("estado-bancos")).toBeNull();
+    expect(
+      screen.getByText("Conectar un banco para que traiga los movimientos solo."),
+    ).toBeTruthy();
+  });
+
+  it("sin el banco configurado, lo dice", async () => {
+    const { api } = fakeApi({
+      ...PORTADA,
+      "GET /api/bank/status": {
+        configured: false,
+        connections: [],
+        authorizing: [],
+        runs: [],
+        lastSync: null,
+      },
+    });
+    renderWithApi(<Settings />, api);
+    expect((await screen.findByTestId("estado-bancos")).textContent).toBe(
+      "Sin configurar en el servidor",
+    );
+  });
+
+  it("no se pierde ningún ajuste de antes: cada uno está en su página", async () => {
+    const { api } = fakeApi({ ...ASSISTANT, ...PERIODO, ...PORTADA });
+    const paginas: Array<[React.ReactElement, string, string[]]> = [
+      [<AjustesPlan key="p" />, "El mes y el techo", ["El mes empieza", "Techo de gasto del mes"]],
+      [<AjustesCuentas key="c" />, "Cuentas", ["Tus cuentas"]],
+      [
+        <AjustesAvisos key="a" />,
+        "Avisos",
+        ["Qué te aviso", "Cuándo te aviso", "Dinero parado", "Hitos", "Resumen de la semana"],
+      ],
+      [<AjustesPrivacidad key="v" />, "Privacidad", ["Modo privado"]],
+    ];
+    for (const [ui, titulo, regiones] of paginas) {
+      const view = renderWithApi(ui, api);
+      expect(screen.getByRole("heading", { name: titulo, level: 2 })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Volver a Ajustes" }).getAttribute("href")).toBe(
+        "#/ajustes",
+      );
+      for (const r of regiones) expect(await screen.findByRole("region", { name: r })).toBeTruthy();
+      view.unmount();
+    }
+    const plan = renderWithApi(<AjustesPlan />, api);
+    expect(await screen.findByRole("heading", { name: GOAL_TEXTS.sharedTitle })).toBeTruthy();
+    plan.unmount();
+    renderWithApi(<AjustesAsistente />, api);
+    expect(await screen.findByRole("button", { name: "Guardar lo del asistente" })).toBeTruthy();
+  });
+});
+
 describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
   const routes = { ...ASSISTANT, ...PERIODO, "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS };
 
@@ -346,7 +474,7 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
       ...routes,
       "PUT /api/settings/app": PERIODO["GET /api/settings/app"],
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesPlan />, api);
     await userEvent.click(await screen.findByRole("button", { name: /Usar la media/ }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "PUT /api/settings/app")?.body).toEqual({
@@ -361,7 +489,7 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
       ...routes,
       "PUT /api/settings/app": PERIODO["GET /api/settings/app"],
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesPlan />, api);
     const field = await screen.findByLabelText("Importe del techo (€)");
     await userEvent.type(field, "abc");
     await userEvent.click(screen.getByRole("button", { name: "Guardar techo" }));
@@ -384,7 +512,7 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
       "GET /api/plan": on,
       "PUT /api/settings/app": PERIODO["GET /api/settings/app"],
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesPlan />, api);
     const sw = await screen.findByRole("switch", { name: /Techo de gasto del mes/ });
     expect(sw.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(sw);
@@ -398,12 +526,12 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
   it("con el techo encendido enseña su línea de estado; apagado, no", async () => {
     const on = { ...PLAN, cap: { ...PLAN.cap, on: true, cents: 50_000, spentCents: 20_000 } };
     const first = fakeApi({ ...routes, "GET /api/plan": on });
-    const view = renderWithApi(<Settings />, first.api);
+    const view = renderWithApi(<AjustesPlan />, first.api);
     const line = await screen.findByTestId("techo");
     expect(line.textContent).toMatch(/Llevas .*200,00.* de .*500,00.* · quedan 20 días/);
     view.unmount();
     const second = fakeApi({ ...routes });
-    renderWithApi(<Settings />, second.api);
+    renderWithApi(<AjustesPlan />, second.api);
     await screen.findByRole("switch", { name: /Techo de gasto del mes/ });
     expect(screen.queryByTestId("techo")).toBeNull();
   });
@@ -411,7 +539,7 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
   it("encender con el campo vacío y sin sugerencia: pide el importe", async () => {
     const none = { ...PLAN, cap: { ...PLAN.cap, suggestedCents: null } };
     const { api, calls } = fakeApi({ ...routes, "GET /api/plan": none });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesPlan />, api);
     await userEvent.click(await screen.findByRole("switch", { name: /Techo de gasto del mes/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("importe del techo");
     expect(calls.some((c) => c.key === "PUT /api/settings/app")).toBe(false);
@@ -422,7 +550,7 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
       ...routes,
       "PUT /api/settings/app": new Error("No se pudo guardar"),
     });
-    renderWithApi(<Settings />, api);
+    renderWithApi(<AjustesPlan />, api);
     await userEvent.click(await screen.findByRole("button", { name: /Usar la media/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("No se pudo guardar");
   });
