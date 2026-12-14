@@ -309,7 +309,7 @@ describe("Añadir un banco", () => {
     );
     renderWithApi(<Bank now={NOW} open={open} />, api);
     const buscar = await screen.findByRole("searchbox", { name: "Buscar banco" });
-    expect(screen.getByText("3 bancos.")).toBeTruthy();
+    expect(await screen.findByText("3 bancos.")).toBeTruthy();
     fireEvent.change(buscar, { target: { value: "PRUEBAS" } });
     expect(screen.getByText("1 banco.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Caja de Pruebas/ }));

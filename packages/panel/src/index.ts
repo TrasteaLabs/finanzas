@@ -227,4 +227,5 @@ export {
   TEXTS,
   type WorthCardView,
 } from "./view";
+export { textoEstimacionVivienda, trimestreEnPalabras } from "./vivienda";
 export { sinComentarios, VOZ_PROHIBIDA, vozProhibida } from "./voz";

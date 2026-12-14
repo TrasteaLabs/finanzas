@@ -387,6 +387,7 @@ describe("loan: la vivienda y su hipoteca (P9)", () => {
       ownedCents: null,
       ownedPct: null,
       ownedMissing: null,
+      estimatedQuarter: null,
     });
   });
 

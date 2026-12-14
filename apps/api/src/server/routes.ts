@@ -31,6 +31,7 @@ import {
   GoalMove,
   GoalPatch,
   GoalView,
+  HomeEstimate,
   LoanDetail,
   LoanInput,
   LoanPreview,
@@ -46,6 +47,7 @@ import {
   PeriodQuery,
   PlanResponse,
   PutContributionRule,
+  PutHomeEstimate,
   PutTransferRule,
   RateChangeRequest,
   RateChangeResult,
@@ -247,6 +249,7 @@ import {
 import { getAppSettings, putAppSettings } from "../plan/settings";
 import { createAccount, deleteAccount, patchAccount, withDbAccounts } from "../setup/accounts";
 import { finishSetup, putSetup, setupResponse } from "../setup/state";
+import { homeEstimate, kickHomeEstimate, setHomeEstimate } from "../worth/home-estimate";
 import { netWorth } from "../worth/net-worth";
 import { putValuation, valuationInfo } from "../worth/valuations";
 import { accountSummaries } from "./accounts";
@@ -903,14 +906,22 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   });
   app.put("/api/valuations", async (c) => {
     const valuation = await jsonBody(c, Valuation);
-    return reply(
-      c,
-      ValuationInfo,
-      tx(() => {
-        putValuation(db, valuation, { today: today(), now: now(), newId: deps.newId });
-        return valuationInfo(db, valuation.target, today());
-      }),
-    );
+    const info = tx(() => {
+      putValuation(db, valuation, { today: today(), now: now(), newId: deps.newId });
+      return valuationInfo(db, valuation.target, today());
+    });
+    // Un valor a mano de la vivienda es su nuevo punto de partida: se vuelve a estimar ya.
+    if (valuation.target === "home") kickHomeEstimate(db);
+    return reply(c, ValuationInfo, info);
+  });
+  // La vivienda que se actualiza sola con el índice del INE (encargo 021).
+  app.get("/api/home-estimate", (c) => reply(c, HomeEstimate, homeEstimate(db)));
+  app.put("/api/home-estimate", async (c) => {
+    const change = await jsonBody(c, PutHomeEstimate);
+    const ctx = { today: today(), now: now(), newId: deps.newId };
+    const kick = tx(() => setHomeEstimate(db, change, ctx));
+    if (kick) kickHomeEstimate(db);
+    return reply(c, HomeEstimate, homeEstimate(db));
   });
 
   // --- Recibos (encargo 007, P2): el mes y las propuestas se calculan al leer; ninguna ruta escribe asientos ---
