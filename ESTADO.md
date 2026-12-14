@@ -20,7 +20,7 @@ Los encargos anteriores al 018 no son públicos.
 - [pc] En Patrimonio > Vivienda, enciende «Actualizar sola» con el valor de partida (compra o tasación), su fecha y tu comunidad. ¿La cifra que sale te cuadra? · Sí / No · recomiendo Sí · 021 · 2026-12-14
 - [pc] En Ajustes > Bancos > «Añadir un banco» ya sale la lista entera de Enable Banking (MyInvestor no está en ella y sigue por extracto). ¿Conectas alguno más? · Solo los míos / También el de otra persona / Ninguno · recomiendo Solo los míos · 021 · 2026-12-14
 - [fuera] Para el banco de otra persona de la casa, Enable Banking pide un contrato; ¿lo pides? · Pedirlo / No por ahora · recomiendo No por ahora · 021 · 2026-12-14
-- [oppo] Instala la app del 021 en el móvil y mira Ajustes, Bancos y Patrimonio (la del 020 falla en Bancos si asocias una cuenta sin IBAN) · 021 · 2026-12-14
+- [oppo] La app del 021 está compilada en `dist/finanzas-021.apk` (fuera de git), con la misma firma que la del 020. ¿La instalo en el móvil? Hasta entonces, la del 020 falla en Bancos si asocias una cuenta sin IBAN · Sí / Más tarde · recomiendo Sí · 021 · 2026-12-14
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
 
 ## Pendiente
