@@ -8,6 +8,8 @@ export interface FakeAccount {
   uid: string;
   iban: string | null;
   name: string;
+  /** Huella estable entre sesiones (por defecto, la del `uid`). */
+  hash?: string;
   /** Páginas de movimientos que devuelve `/transactions`, en orden. */
   pages?: unknown[][];
   balances?: unknown[];
@@ -87,8 +89,13 @@ export class FakeEnableBanking {
     if (method === "GET" && path === "/aspsps") {
       return json(200, {
         aspsps: [
-          { name: "BBVA", country: "ES", maximum_consent_validity: 15_552_000 },
-          { name: "Mock ASPSP", country: "ES", maximum_consent_validity: 7_776_000 },
+          {
+            name: "BBVA",
+            country: "ES",
+            maximum_consent_validity: 15_552_000,
+            logo: "https://logos.example/bbva.png",
+          },
+          { name: "Mock ASPSP", country: "ES", maximum_consent_validity: 7_776_000, beta: true },
           { name: "Sin datos" },
         ],
       });
@@ -116,6 +123,7 @@ export class FakeEnableBanking {
         psu_type: "personal",
         accounts: this.accounts.map((a) => ({
           uid: a.uid,
+          identification_hash: `huella-${a.hash ?? a.uid}`,
           ...(a.iban === null ? {} : { account_id: { iban: a.iban } }),
           name: a.name,
           currency: "EUR",
@@ -160,6 +168,7 @@ export class FakeEnableBanking {
     if (account && found) {
       if (account[2] === "details") {
         return json(200, {
+          identification_hash: `huella-${found.hash ?? found.uid}`,
           ...(found.iban === null ? {} : { account_id: { iban: found.iban } }),
           name: found.name,
           currency: "EUR",

@@ -1057,6 +1057,23 @@ ALTER TABLE accounts ADD COLUMN position INTEGER;
 UPDATE accounts SET position = (SELECT COUNT(*) FROM accounts a WHERE a.id < accounts.id);
 `;
 
+/**
+ * Migración 24 (encargo 021): cualquier banco de Enable Banking, y dos conexiones del mismo banco.
+ * Solo añade columnas. `bank_connections.aspsp` pasa a ser el identificador de la conexión (la que
+ * ya había sigue siendo `bbva`; otra del mismo banco sería `bbva-2`), y el banco está en `name` y
+ * `country`, que ya existían.
+ *
+ * - `bank_connections.label`: de quién es, para distinguir dos del mismo banco.
+ * - `bank_auth_requests.bank_name`, `bank_country` y `label`: el banco que se está autorizando,
+ *   porque una conexión nueva aún no tiene fila.
+ */
+const V24 = `
+ALTER TABLE bank_connections ADD COLUMN label TEXT;
+ALTER TABLE bank_auth_requests ADD COLUMN bank_name TEXT;
+ALTER TABLE bank_auth_requests ADD COLUMN bank_country TEXT;
+ALTER TABLE bank_auth_requests ADD COLUMN label TEXT;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: "Esquema v2: categorías, reglas, revisión y transferencias", sql: V2 },
   { version: 3, name: "Notificaciones del móvil y conciliación con el extracto", sql: V3 },
@@ -1092,6 +1109,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 21, name: "Empezar de cero: cuentas dadas de alta desde la app", sql: V21 },
   { version: 22, name: "Cuentas: últimos dígitos para reconocer sus extractos", sql: V22 },
   { version: 23, name: "Movimientos fuera del análisis y orden de las cuentas", sql: V23 },
+  { version: 24, name: "Bancos: cualquiera de la lista y dos del mismo banco", sql: V24 },
 ];
 
 /** Versión de esquema que espera esta versión de la aplicación. */

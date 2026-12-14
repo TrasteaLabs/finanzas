@@ -8,6 +8,8 @@ export function connection(patch: Partial<BankConnection> = {}): BankConnection 
   return {
     aspsp: "bbva",
     name: "BBVA",
+    country: "ES",
+    label: null,
     status: "ACTIVE",
     validUntil: isoIn(100),
     daysLeft: 100,
@@ -15,7 +17,9 @@ export function connection(patch: Partial<BankConnection> = {}): BankConnection 
     lastSyncOk: true,
     lastError: null,
     authorizingSince: null,
-    accounts: [{ accountId: "acc-personal", name: "BBVA personal", ibanLast4: "1234" }],
+    accounts: [
+      { ref: "r-personal", accountId: "acc-personal", name: "BBVA personal", ibanLast4: "1234" },
+    ],
     unlinkedAccounts: [],
     ...patch,
   };
@@ -25,5 +29,12 @@ export function status(
   connections: BankConnection[] = [connection()],
   patch: Partial<BankStatusResponse> = {},
 ): BankStatusResponse {
-  return { configured: true, connections, mismatches: [], recentRuns: [], ...patch };
+  return {
+    configured: true,
+    connections,
+    authorizing: [],
+    mismatches: [],
+    recentRuns: [],
+    ...patch,
+  };
 }

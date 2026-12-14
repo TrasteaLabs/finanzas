@@ -88,6 +88,8 @@ describe("migración 5 (Enable Banking)", () => {
       "last_error",
       "created_at",
       "updated_at",
+      // 021: de quién es la conexión.
+      "label",
     ]);
     expect(columns(db, "bank_auth_requests")).toEqual([
       "state",
@@ -95,6 +97,10 @@ describe("migración 5 (Enable Banking)", () => {
       "client",
       "created_at",
       "used_at",
+      // 021: el banco de una conexión que aún no existe.
+      "bank_name",
+      "bank_country",
+      "label",
     ]);
     expect(columns(db, "bank_sync_runs")).toEqual([
       "id",

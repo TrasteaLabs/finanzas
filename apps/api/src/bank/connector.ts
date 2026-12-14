@@ -18,6 +18,10 @@ export interface Aspsp {
   country: string;
   /** Duración máxima del permiso que admite el banco, en días (BBVA: 180). */
   maxConsentDays: number | null;
+  /** Logotipo (https), si lo da. */
+  logo?: string | null;
+  /** Enable Banking lo marca como beta. */
+  beta?: boolean;
 }
 
 export interface StartAuthInput {
@@ -43,6 +47,11 @@ export interface BankAccountRef {
   iban: string | null;
   name: string | null;
   currency: string;
+  /**
+   * Huella de la cuenta que da Enable Banking (`identification_hash`): la misma en sesiones
+   * distintas, para conservar una asociación hecha a mano al renovar (021).
+   */
+  identificationHash?: string | null;
 }
 
 /** Estado de la sesión según el agregador. */
