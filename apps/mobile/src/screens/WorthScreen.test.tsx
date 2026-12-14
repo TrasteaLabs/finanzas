@@ -214,6 +214,20 @@ describe("WorthScreen: Patrimonio en el móvil (H13, H15)", () => {
     expect(hasText("2 préstamos pagados").length).toBeGreaterThan(0);
   });
 
+  it("la vivienda estimada con el índice del INE dice de dónde sale (021)", async () => {
+    const w = patrimonio();
+    const home = w.assets.find((a) => a.kind === "HOME");
+    Object.assign(home ?? {}, {
+      valueCents: 23_000_000,
+      asOf: "2026-06-30",
+      estimatedQuarter: "2026T2",
+    });
+    await pintar(async () => ok(w));
+    await waitFor(() =>
+      hasText("Estimado con el índice de precios de vivienda del INE, 2.º trimestre de 2026"),
+    );
+  });
+
   it("préstamo compartido dice «tu parte»", async () => {
     await pintar(async () => ok(patrimonio({ loans: [prestamo({ sharePct: 50 })] })));
     await waitFor(() => hasPart("tu parte: 50 %"));

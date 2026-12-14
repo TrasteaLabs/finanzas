@@ -434,7 +434,8 @@ button:disabled {
   margin-left: 6px;
 }
 .bank-card .acciones,
-.conectar-banco .acciones {
+.conectar-banco .acciones,
+.viv-sola .acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

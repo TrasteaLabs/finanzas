@@ -249,7 +249,7 @@ import {
 import { getAppSettings, putAppSettings } from "../plan/settings";
 import { createAccount, deleteAccount, patchAccount, withDbAccounts } from "../setup/accounts";
 import { finishSetup, putSetup, setupResponse } from "../setup/state";
-import { homeEstimate, kickHomeEstimate, setHomeEstimate } from "../worth/home-estimate";
+import { homeEstimate, runHomeEstimateNow, setHomeEstimate } from "../worth/home-estimate";
 import { netWorth } from "../worth/net-worth";
 import { putValuation, valuationInfo } from "../worth/valuations";
 import { accountSummaries } from "./accounts";
@@ -906,21 +906,18 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   });
   app.put("/api/valuations", async (c) => {
     const valuation = await jsonBody(c, Valuation);
-    const info = tx(() => {
-      putValuation(db, valuation, { today: today(), now: now(), newId: deps.newId });
-      return valuationInfo(db, valuation.target, today());
-    });
+    tx(() => putValuation(db, valuation, { today: today(), now: now(), newId: deps.newId }));
     // Un valor a mano de la vivienda es su nuevo punto de partida: se vuelve a estimar ya.
-    if (valuation.target === "home") kickHomeEstimate(db);
-    return reply(c, ValuationInfo, info);
+    if (valuation.target === "home") await runHomeEstimateNow(db);
+    return reply(c, ValuationInfo, valuationInfo(db, valuation.target, today()));
   });
   // La vivienda que se actualiza sola con el índice del INE (encargo 021).
   app.get("/api/home-estimate", (c) => reply(c, HomeEstimate, homeEstimate(db)));
   app.put("/api/home-estimate", async (c) => {
     const change = await jsonBody(c, PutHomeEstimate);
     const ctx = { today: today(), now: now(), newId: deps.newId };
-    const kick = tx(() => setHomeEstimate(db, change, ctx));
-    if (kick) kickHomeEstimate(db);
+    // Al encender se consulta ya (el INE tarda poco; si no contesta, se dice y se reintenta mañana).
+    if (tx(() => setHomeEstimate(db, change, ctx))) await runHomeEstimateNow(db);
     return reply(c, HomeEstimate, homeEstimate(db));
   });
 

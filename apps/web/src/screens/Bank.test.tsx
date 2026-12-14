@@ -341,7 +341,8 @@ describe("Añadir un banco", () => {
   it("nada que case lo dice; cambiar de país pide su lista", async () => {
     const { api, calls } = fakeApi(rutas());
     renderWithApi(<Bank now={NOW} />, api);
-    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "zzz" } });
+    await screen.findByText("3 bancos.");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
     expect(screen.getByText("Ningún banco con ese nombre.")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "País" }), { target: { value: "PT" } });
     await waitFor(() =>

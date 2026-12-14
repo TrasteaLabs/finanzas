@@ -394,7 +394,10 @@ export function registerHomeEstimateJob(db: Db, job: HomeEstimateJob): void {
   registry.set(db, job);
 }
 
-/** Tras encender o cambiar el valor de partida: una consulta ya, sin esperar a mañana. */
-export function kickHomeEstimate(db: Db): void {
-  void registry.get(db)?.run("CHANGED");
+/**
+ * Tras encender o cambiar el valor de partida: una consulta ya, sin esperar a mañana. Se puede
+ * esperar (la API lo hace, para contestar con la cifra nueva); sin trabajo registrado, no hace nada.
+ */
+export async function runHomeEstimateNow(db: Db): Promise<void> {
+  await registry.get(db)?.run("CHANGED");
 }

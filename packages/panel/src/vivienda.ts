@@ -3,6 +3,8 @@
  * API (la nota de Patrimonio), la web y el móvil, para que digan lo mismo.
  */
 
+import { loanTexts, TEXTS } from "./view";
+
 const ORDINAL: Record<string, string> = { "1": "1.er", "2": "2.º", "3": "3.er", "4": "4.º" };
 
 /** «2025T4» → «4.º trimestre de 2025». Lo que no es un trimestre se devuelve tal cual. */
@@ -15,4 +17,25 @@ export function trimestreEnPalabras(quarter: string): string {
 /** La línea bajo la cifra de la vivienda cuando su valor es estimado. */
 export function textoEstimacionVivienda(quarter: string): string {
   return `Estimado con el índice de precios de vivienda del INE, ${trimestreEnPalabras(quarter)}`;
+}
+
+/** Lo que hace falta de una fila de «Tengo» (`NetWorthItem`) para su texto pequeño. */
+export interface FilaTengoDatos {
+  kind: string;
+  valueCents: number | null;
+  asOf: string | null;
+  stale: boolean;
+  note: string | null;
+  estimatedQuarter?: string | null | undefined;
+}
+
+/**
+ * El texto bajo el nombre de una fila de «Tengo», igual en la web y el móvil: sin valor, que falta;
+ * la vivienda estimada, de dónde sale; con fecha, de cuándo es (y si ya es viejo); si no, su nota.
+ */
+export function subTengo(item: FilaTengoDatos): string {
+  if (item.valueCents === null) return TEXTS.noValue;
+  if (item.estimatedQuarter) return textoEstimacionVivienda(item.estimatedQuarter);
+  if (item.asOf) return `${loanTexts.valueOf(item.asOf)}${item.stale ? " · ya es viejo" : ""}`;
+  return item.note ?? (item.kind === "ACCOUNTS" ? "saldo de hoy" : "precio del día");
 }
