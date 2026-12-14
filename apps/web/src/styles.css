@@ -419,15 +419,142 @@ button:disabled {
   display: grid;
   gap: 8px;
 }
-.bank-card ul {
+.bank-card h4 {
   margin: 0;
-  padding-left: 18px;
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: var(--w-titleMedium);
 }
-.bank-card h3 .muted,
-.bank-card h3 .error {
+.bank-card p {
+  margin: 0;
+}
+.bank-card .estado-banco {
   font-size: var(--t-labelMedium);
   font-weight: var(--w-labelMedium);
   margin-left: 6px;
+}
+.bank-card .acciones,
+.conectar-banco .acciones,
+.viv-sola .acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Bancos (021): las cuentas que trae cada banco, en filas; las que no tienen pareja, con su
+   selector y sus dos salidas. */
+.cuentas-banco {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.fila-cuenta-banco {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.fila-cuenta-banco:first-child {
+  border-top: 0;
+}
+.fila-cuenta-banco > .n {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 240px;
+  font-size: var(--t-bodyLarge);
+  line-height: var(--l-bodyLarge);
+}
+.fila-cuenta-banco .s {
+  font-size: var(--t-bodyMedium);
+  line-height: var(--l-bodyMedium);
+  color: var(--ink-2);
+}
+.fila-cuenta-banco > .acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.fila-cuenta-banco > .acc select {
+  min-height: 40px;
+  max-width: 100%;
+}
+.fila-cuenta-banco > .cuenta-form {
+  flex: 1 1 100%;
+}
+.autorizando {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+
+/* «Añadir un banco» (021): país y buscador, y la lista como filas que se eligen. */
+.buscador-bancos,
+.conectar-banco > div {
+  display: grid;
+  gap: 10px;
+}
+.buscador-bancos p,
+.conectar-banco p {
+  margin: 0;
+}
+.conectar-banco h4 {
+  margin: 0;
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: var(--w-titleMedium);
+}
+.conectar-banco label {
+  display: grid;
+  gap: 4px;
+  max-width: 360px;
+}
+.lista-bancos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.lista-bancos li + li {
+  border-top: 1px solid var(--line);
+}
+button.fila-banco {
+  appearance: none;
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-bodyLarge);
+  line-height: var(--l-bodyLarge);
+  text-align: left;
+}
+button.fila-banco .s {
+  font-size: var(--t-bodySmall);
+  line-height: var(--l-bodySmall);
+  color: var(--ink-2);
+}
+button.fila-banco[aria-pressed="true"] {
+  background-color: var(--chip);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+@media (hover: hover) {
+  button.fila-banco:hover {
+    background-color: var(--chip);
+  }
 }
 
 /* Modo privado (010): el ojo de la cabecera. Relleno y con la tinta fuerte cuando está puesto. */

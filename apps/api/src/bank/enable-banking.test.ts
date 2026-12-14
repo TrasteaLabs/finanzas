@@ -39,8 +39,14 @@ describe("EnableBankingConnector", () => {
   it("listAspsps da la duración máxima en días y descarta entradas incompletas", async () => {
     const { connector } = setup();
     expect(await connector.listAspsps("ES")).toEqual([
-      { name: "BBVA", country: "ES", maxConsentDays: 180 },
-      { name: "Mock ASPSP", country: "ES", maxConsentDays: 90 },
+      {
+        name: "BBVA",
+        country: "ES",
+        maxConsentDays: 180,
+        logo: "https://logos.example/bbva.png",
+        beta: false,
+      },
+      { name: "Mock ASPSP", country: "ES", maxConsentDays: 90, logo: null, beta: true },
     ]);
   });
 
@@ -75,8 +81,15 @@ describe("EnableBankingConnector", () => {
           iban: "ES0000000000000000001111",
           name: "Cuenta personal",
           currency: "EUR",
+          identificationHash: "huella-uid-personal",
         },
-        { uid: "uid-tarjeta", iban: null, name: "Tarjeta", currency: "EUR" },
+        {
+          uid: "uid-tarjeta",
+          iban: null,
+          name: "Tarjeta",
+          currency: "EUR",
+          identificationHash: "huella-uid-tarjeta",
+        },
       ],
     });
     expect(await connector.getSession(session.sessionId)).toEqual(session);

@@ -12,11 +12,18 @@
  *   candado en memoria por banco (`KeyedMutex`): una sincronización lanzada mientras se completa
  *   la autorización espera a que acabe.
  *
+ * Encargo 021: se puede conectar cualquier banco de la lista de Enable Banking (`listBanks`, guardada
+ * un día) y dos conexiones del mismo banco (dos personas de la casa). `aspsp` es ya el identificador
+ * de la conexión (`bbva`, `bbva-2`), y el banco va en `name` y `country`. Las cuentas que llegan sin
+ * pareja se asocian a mano (`linkAccount`); una cuenta del libro solo puede estar asociada a una del
+ * banco, para que no entren dos veces los mismos movimientos.
+ *
  * R22: los logs no llevan la sesión, el `code`, el JWT ni la URL del callback; solo mensajes en
  * lenguaje llano.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
+  type BankAspspsResponse,
   type BankAuthClient,
   type BankAuthFailure,
   type BankBalanceMismatch,
@@ -31,10 +38,10 @@ import {
 } from "@finanzas/schema/api";
 import { z } from "zod";
 import { conflict, invalid, notFound } from "../books/errors";
-import { type Db, inTransaction } from "../db/db";
+import { type Db, foldText, inTransaction } from "../db/db";
 import type { Manifest } from "../import/manifest";
 import { withDbAccounts } from "../setup/defs";
-import { type BankConnector, BankConnectorError, type BankSession } from "./connector";
+import { type Aspsp, type BankConnector, BankConnectorError, type BankSession } from "./connector";
 import { KeyedMutex } from "./mutex";
 
 /** Vida de una autorización en marcha (y de su `state`). */
@@ -48,6 +55,8 @@ const DAY_MS = 86_400_000;
 const CANCELLED_ERRORS = new Set(["access_denied", "cancelled", "canceled"]);
 /** Margen bajo el máximo del banco al pedir el permiso. */
 export const CONSENT_MARGIN_MS = 60 * 60 * 1000;
+/** Cuánto se guarda la lista de bancos de un país antes de volver a pedirla. */
+export const ASPSP_CACHE_MS = DAY_MS;
 
 /** Banco que se puede conectar: id de la ruta → nombre y país en Enable Banking. */
 export interface KnownAspsp {
@@ -55,7 +64,11 @@ export interface KnownAspsp {
   country: string;
 }
 
-/** Bancos del servidor. El script de sandbox añade «Mock ASPSP». */
+/**
+ * Bancos que se pueden autorizar por su identificador aunque aún no tengan conexión (la ruta de
+ * antes del 021, `POST /api/bank/bbva/authorize`). El script de sandbox añade «Mock ASPSP». Desde
+ * el 021 lo normal es `connect`, con cualquier banco de la lista.
+ */
 export const DEFAULT_ASPSPS: Readonly<Record<string, KnownAspsp>> = {
   bbva: { name: "BBVA", country: "ES" },
 };
@@ -84,6 +97,12 @@ export const StoredBankAccount = z.object({
   accountId: z.string().min(1).nullable(),
   ibanLast4: z.string().nullable(),
   name: z.string().nullable(),
+  /** `identification_hash` de Enable Banking (021); no lo tienen las guardadas antes. */
+  hash: z.string().min(1).nullable().optional(),
+  /** Asociada a mano (021): se conserva al renovar aunque no haya IBAN. */
+  manual: z.boolean().optional(),
+  /** Desasociada a mano (021): no se vuelve a asociar sola por IBAN, ni al renovar. */
+  unlinked: z.boolean().optional(),
 });
 export type StoredBankAccount = z.infer<typeof StoredBankAccount>;
 
@@ -96,6 +115,7 @@ interface ConnectionRow {
   status: "ACTIVE" | "REVOKED" | "ERROR";
   accounts_json: string;
   last_error: string | null;
+  label: string | null;
 }
 
 interface AuthRequestRow {
@@ -104,6 +124,9 @@ interface AuthRequestRow {
   client: BankAuthClient;
   created_at: string;
   used_at: string | null;
+  bank_name: string | null;
+  bank_country: string | null;
+  label: string | null;
 }
 
 interface RunRow {
@@ -128,18 +151,50 @@ const parseStoredAccounts = (json: string): StoredBankAccount[] => {
 };
 
 /**
+ * Referencia de una cuenta del banco para los clientes: no es el `uid` de Enable Banking, que se
+ * queda en el servidor, sino una huella corta de él.
+ */
+export const accountRef = (uid: string): string =>
+  createHash("sha256").update(uid).digest("hex").slice(0, 16);
+
+/** Cuentas del libro ya asociadas a una del banco, con la conexión y la referencia de cada una. */
+function linkedAccountIds(db: Db): Map<string, { aspsp: string; uid: string; bankName: string }> {
+  const rows = db
+    .prepare("SELECT aspsp, name, accounts_json FROM bank_connections")
+    .all() as unknown as Array<{ aspsp: string; name: string; accounts_json: string }>;
+  const linked = new Map<string, { aspsp: string; uid: string; bankName: string }>();
+  for (const r of rows)
+    for (const a of parseStoredAccounts(r.accounts_json))
+      if (a.accountId !== null)
+        linked.set(a.accountId, { aspsp: r.aspsp, uid: a.uid, bankName: r.name });
+  return linked;
+}
+
+/** Identificador corto de una conexión a partir del nombre del banco: «Caja Rural» → `caja-rural`. */
+function bankSlug(name: string): string {
+  const slug = foldText(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 26)
+    .replace(/-+$/, "");
+  return slug === "" ? "banco" : slug;
+}
+
+/**
  * Una cuenta dada de alta (o corregida) con su IBAN después de conectar el banco (encargo 018): la
  * cuenta del banco sin asociar con esos últimos 4 dígitos pasa a ser suya. Solo si hay una: con dos
  * iguales no se adivina. Devuelve si se asoció alguna.
  */
 export function linkBankAccountByIban(db: Db, accountId: string, iban: string): boolean {
+  if (linkedAccountIds(db).has(accountId)) return false;
   const last4 = iban.slice(-4);
   const rows = db
     .prepare("SELECT aspsp, accounts_json FROM bank_connections")
     .all() as unknown as Array<{ aspsp: string; accounts_json: string }>;
   const candidates = rows.flatMap((r) =>
     parseStoredAccounts(r.accounts_json)
-      .filter((a) => a.accountId === null && a.ibanLast4 === last4)
+      .filter((a) => a.accountId === null && a.unlinked !== true && a.ibanLast4 === last4)
       .map((a) => ({ aspsp: r.aspsp, uid: a.uid, all: parseStoredAccounts(r.accounts_json) })),
   );
   const [only] = candidates;
@@ -157,6 +212,25 @@ const parseReports = (json: string): BankSyncAccountReport[] => {
   return result.success ? result.data : [];
 };
 
+function toResponse(
+  country: string,
+  entry: { list: Aspsp[]; fetchedAt: string },
+  stale: boolean,
+): BankAspspsResponse {
+  return {
+    country,
+    aspsps: entry.list.map((a) => ({
+      name: a.name,
+      country: a.country,
+      logo: a.logo ?? null,
+      maxConsentDays: a.maxConsentDays,
+      beta: a.beta ?? false,
+    })),
+    fetchedAt: entry.fetchedAt,
+    stale,
+  };
+}
+
 const errorMessage = (error: unknown) =>
   error instanceof BankConnectorError ? error.message : "error inesperado";
 
@@ -165,6 +239,8 @@ export class BankService {
   private readonly aspsps: Readonly<Record<string, KnownAspsp>>;
   private readonly newState: () => string;
   private readonly log: (line: string) => void;
+  /** Lista de bancos por país, con cuándo se pidió. */
+  private readonly aspspCache = new Map<string, { list: Aspsp[]; fetchedAt: string }>();
 
   constructor(private readonly deps: BankServiceDeps) {
     this.aspsps = deps.aspsps ?? DEFAULT_ASPSPS;
@@ -181,9 +257,18 @@ export class BankService {
     return this.mutex.run(aspsp, task);
   }
 
+  private connectionRow(aspsp: string): ConnectionRow | undefined {
+    return this.deps.db.prepare("SELECT * FROM bank_connections WHERE aspsp = ?").get(aspsp) as
+      | ConnectionRow
+      | undefined;
+  }
+
+  /** El banco de una conexión: el de su fila o, si aún no la tiene, uno de los conocidos. */
   private bank(aspsp: string): KnownAspsp {
+    const row = this.connectionRow(aspsp);
+    if (row) return { name: row.name, country: row.country };
     const bank = Object.hasOwn(this.aspsps, aspsp) ? this.aspsps[aspsp] : undefined;
-    if (!bank) throw notFound(`No se puede conectar con el banco «${aspsp}».`);
+    if (!bank) throw notFound(`No hay ninguna conexión «${aspsp}».`);
     return bank;
   }
 
@@ -198,27 +283,129 @@ export class BankService {
     return connector;
   }
 
-  /** Autorización en marcha con ese banco (creada hace menos de 15 min y sin usar). */
-  private pendingSince(aspsp: string, nowIso: string): string | null {
+  /**
+   * `GET /api/bank/aspsps`: los bancos de un país, ordenados por nombre. Se piden a Enable Banking
+   * como mucho una vez al día; si no contesta, vale la lista guardada (`stale`). Sin ninguna, el
+   * error del conector.
+   */
+  async listBanks(country: string): Promise<BankAspspsResponse> {
+    const connector = this.connector();
+    const nowIso = this.deps.now();
+    const cached = this.aspspCache.get(country);
+    if (cached && Date.parse(nowIso) - Date.parse(cached.fetchedAt) < ASPSP_CACHE_MS) {
+      return toResponse(country, cached, false);
+    }
+    let list: Aspsp[];
+    try {
+      list = await connector.listAspsps(country);
+    } catch (error) {
+      if (cached) {
+        this.log(`lista de bancos de ${country}: se usa la guardada (${errorMessage(error)})`);
+        return toResponse(country, cached, true);
+      }
+      throw error;
+    }
+    const fresh = {
+      list: list
+        .filter((a) => a.country === country)
+        .sort((a, b) => a.name.localeCompare(b.name, "es")),
+      fetchedAt: nowIso,
+    };
+    this.aspspCache.set(country, fresh);
+    return toResponse(country, fresh, false);
+  }
+
+  /**
+   * Autorización en marcha con esa conexión, o con su banco si se pasa (creada hace menos de
+   * 15 min y sin usar).
+   */
+  private pendingSince(aspsp: string, nowIso: string, bank?: KnownAspsp): string | null {
     const since = new Date(Date.parse(nowIso) - AUTH_TTL_MS).toISOString();
     const row = this.deps.db
       .prepare(
         `SELECT created_at FROM bank_auth_requests
-         WHERE aspsp = ? AND used_at IS NULL AND created_at > ?
+         WHERE (aspsp = ? OR (bank_name = ? AND bank_country = ?))
+           AND used_at IS NULL AND created_at > ?
          ORDER BY created_at DESC LIMIT 1`,
       )
-      .get(aspsp, since) as { created_at: string } | undefined;
+      .get(aspsp, bank?.name ?? null, bank?.country ?? null, since) as
+      | { created_at: string }
+      | undefined;
     return row?.created_at ?? null;
   }
 
-  /** `POST /api/bank/:aspsp/authorize`: la URL del banco; 409 si ya hay una en marcha. */
+  /** `POST /api/bank/:aspsp/authorize`: renovar (o conectar un banco conocido); 409 si ya hay una. */
   async authorize(aspsp: string, client: BankAuthClient): Promise<{ url: string }> {
     const bank = this.bank(aspsp);
+    this.connector();
+    return this.startAuthorization(aspsp, bank, this.connectionRow(aspsp)?.label ?? null, client);
+  }
+
+  /**
+   * `POST /api/bank/connect` (021): una conexión nueva con un banco de la lista, aunque ya haya
+   * otra del mismo banco (la de otra persona). Nunca toca las conexiones que ya hay.
+   */
+  async connect(input: {
+    name: string;
+    country: string;
+    label?: string | undefined;
+    client: BankAuthClient;
+  }): Promise<{ url: string }> {
+    const { aspsps } = await this.listBanks(input.country);
+    const found = aspsps.find((a) => a.name === input.name);
+    if (!found) {
+      throw notFound(`«${input.name}» no está en la lista de bancos de Enable Banking.`);
+    }
+    const bank = { name: found.name, country: found.country };
+    // Sin `await` desde aquí hasta apuntar la autorización: dos peticiones a la vez no pueden
+    // llevarse el mismo identificador.
+    return this.startAuthorization(
+      this.newConnectionId(bank.name),
+      bank,
+      input.label ?? null,
+      input.client,
+    );
+  }
+
+  /** `bbva`, o `bbva-2`, `bbva-3`… si ya hay una conexión o una autorización en marcha con ese. */
+  private newConnectionId(bankName: string): string {
+    const base = bankSlug(bankName);
+    const nowMs = Date.parse(this.deps.now());
+    const since = new Date(nowMs - AUTH_TTL_MS).toISOString();
+    const justUsed = new Date(nowMs - 2 * 60 * 1000).toISOString();
+    // También las usadas hace poco: entre usar la vuelta del banco y guardar la conexión hay una
+    // espera a Enable Banking, y otra alta del mismo banco no puede llevarse ese identificador.
+    const taken = new Set([
+      ...(
+        this.deps.db.prepare("SELECT aspsp FROM bank_connections").all() as Array<{
+          aspsp: string;
+        }>
+      ).map((r) => r.aspsp),
+      ...(
+        this.deps.db
+          .prepare(
+            `SELECT aspsp FROM bank_auth_requests
+             WHERE created_at > ? AND (used_at IS NULL OR used_at > ?)`,
+          )
+          .all(since, justUsed) as Array<{ aspsp: string }>
+      ).map((r) => r.aspsp),
+    ]);
+    if (!taken.has(base)) return base;
+    for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+  }
+
+  private async startAuthorization(
+    aspsp: string,
+    bank: KnownAspsp,
+    label: string | null,
+    client: BankAuthClient,
+  ): Promise<{ url: string }> {
     const connector = this.connector();
     const { db } = this.deps;
     const nowIso = this.deps.now();
     // Comprobar y apuntar sin `await` entre medias: es lo que hace de candado entre peticiones.
-    const pending = this.pendingSince(aspsp, nowIso);
+    // Una a la vez por banco, también entre conexiones distintas del mismo banco.
+    const pending = this.pendingSince(aspsp, nowIso, bank);
     if (pending !== null) {
       throw conflict(
         `Ya hay una autorización en marcha con ${bank.name} desde las ${madridTime.format(new Date(pending))}. Termínala o espera 15 minutos.`,
@@ -226,12 +413,14 @@ export class BankService {
     }
     const state = this.newState();
     db.prepare(
-      "INSERT INTO bank_auth_requests (state, aspsp, client, created_at) VALUES (?, ?, ?, ?)",
-    ).run(state, aspsp, client, nowIso);
+      `INSERT INTO bank_auth_requests
+         (state, aspsp, client, created_at, bank_name, bank_country, label)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(state, aspsp, client, nowIso, bank.name, bank.country, label);
     try {
       return await this.mutex.run(aspsp, async () => {
-        const offered = await connector.listAspsps(bank.country);
-        const found = offered.find((a) => a.name === bank.name && a.country === bank.country);
+        const offered = await this.listBanks(bank.country);
+        const found = offered.aspsps.find((a) => a.name === bank.name);
         if (!found) {
           throw new BankConnectorError(
             `${bank.name} no está disponible en Enable Banking.`,
@@ -292,7 +481,14 @@ export class BankService {
       };
     }
     const connector = this.deps.connector;
-    const bank = Object.hasOwn(this.aspsps, row.aspsp) ? this.aspsps[row.aspsp] : undefined;
+    const existing = this.connectionRow(row.aspsp);
+    const bank: KnownAspsp | undefined = existing
+      ? { name: existing.name, country: existing.country }
+      : row.bank_name !== null && row.bank_country !== null
+        ? { name: row.bank_name, country: row.bank_country }
+        : Object.hasOwn(this.aspsps, row.aspsp)
+          ? this.aspsps[row.aspsp]
+          : undefined;
     if (!connector || !bank) return { ok: false, client: row.client, reason: "NOT_CONFIGURED" };
 
     try {
@@ -300,7 +496,7 @@ export class BankService {
         const session = await connector.completeAuth(code);
         let old: string | null;
         try {
-          old = this.saveSession(row.aspsp, bank, session);
+          old = this.saveSession(row.aspsp, bank, session, row.label);
         } catch (error) {
           // Sin guardar, la sesión nueva no la usaría nadie: se borra en Enable Banking.
           await connector.deleteSession(session.sessionId).catch(() => undefined);
@@ -323,8 +519,18 @@ export class BankService {
     return { ok: true, client: row.client, bankName: bank.name };
   }
 
-  /** Guarda la sesión nueva en una transacción y devuelve la anterior (o `null`). */
-  private saveSession(aspsp: string, bank: KnownAspsp, session: BankSession): string | null {
+  /**
+   * Guarda la sesión nueva en una transacción y devuelve la anterior (o `null`). Cada cuenta del
+   * banco conserva la asociación que tenía en esta misma conexión (por `uid` o por su huella); si
+   * no, se asocia por IBAN, salvo que esa cuenta del libro ya esté asociada en otra conexión (la
+   * cuenta compartida que también trae el banco de la otra persona).
+   */
+  private saveSession(
+    aspsp: string,
+    bank: KnownAspsp,
+    session: BankSession,
+    label: string | null,
+  ): string | null {
     const { db } = this.deps;
     const nowIso = this.deps.now();
     const byIban = new Map(
@@ -332,26 +538,55 @@ export class BankService {
         .filter((a) => a.iban !== undefined)
         .map((a) => [a.iban as string, a.id]),
     );
-    const accounts: StoredBankAccount[] = session.accounts.map((a) => ({
-      uid: a.uid,
-      accountId: a.iban ? (byIban.get(a.iban) ?? null) : null,
-      ibanLast4: a.iban && /^[A-Z0-9]{4}$/.test(a.iban.slice(-4)) ? a.iban.slice(-4) : null,
-      name: a.name,
-    }));
     return inTransaction(db, () => {
-      const old = db
-        .prepare("SELECT session_id FROM bank_connections WHERE aspsp = ?")
-        .get(aspsp) as { session_id: string } | undefined;
+      const previous = this.connectionRow(aspsp);
+      const before = previous ? parseStoredAccounts(previous.accounts_json) : [];
+      const elsewhere = new Set(
+        [...linkedAccountIds(db)].filter(([, l]) => l.aspsp !== aspsp).map(([id]) => id),
+      );
+      const used = new Set<string>();
+      const accounts: StoredBankAccount[] = session.accounts.map((a) => {
+        const hash = a.identificationHash ?? null;
+        const kept = before.find(
+          (b) => b.accountId !== null && (b.uid === a.uid || (hash !== null && b.hash === hash)),
+        );
+        const unlinked = before.some(
+          (b) => b.unlinked === true && (b.uid === a.uid || (hash !== null && b.hash === hash)),
+        );
+        let accountId: string | null = null;
+        let manual = false;
+        if (unlinked) {
+          // Desasociada a mano: se queda así aunque su IBAN coincida con una cuenta del libro.
+        } else if (kept?.accountId && !elsewhere.has(kept.accountId) && !used.has(kept.accountId)) {
+          accountId = kept.accountId;
+          manual = kept.manual === true;
+        } else if (a.iban) {
+          const byThisIban = byIban.get(a.iban) ?? null;
+          if (byThisIban !== null && !elsewhere.has(byThisIban) && !used.has(byThisIban))
+            accountId = byThisIban;
+        }
+        if (accountId !== null) used.add(accountId);
+        return {
+          uid: a.uid,
+          accountId,
+          ibanLast4: a.iban && /^[A-Z0-9]{4}$/.test(a.iban.slice(-4)) ? a.iban.slice(-4) : null,
+          name: a.name,
+          hash,
+          ...(manual ? { manual: true } : {}),
+          ...(unlinked ? { unlinked: true } : {}),
+        };
+      });
       db.prepare(
         `INSERT INTO bank_connections
            (aspsp, name, country, session_id, valid_until, status, accounts_json, last_error,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, NULL, ?, ?)
+            created_at, updated_at, label)
+         VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, NULL, ?, ?, ?)
          ON CONFLICT(aspsp) DO UPDATE SET
            name = excluded.name, country = excluded.country, session_id = excluded.session_id,
            valid_until = excluded.valid_until, status = 'ACTIVE',
            accounts_json = excluded.accounts_json, last_error = NULL,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at,
+           label = COALESCE(excluded.label, bank_connections.label)`,
       ).run(
         aspsp,
         bank.name,
@@ -361,8 +596,47 @@ export class BankService {
         JSON.stringify(accounts),
         nowIso,
         nowIso,
+        label,
       );
-      return old?.session_id ?? null;
+      return previous?.session_id ?? null;
+    });
+  }
+
+  /**
+   * `POST /api/bank/:aspsp/accounts/:ref/link` (021): asocia una cuenta del banco a una del libro
+   * (del manifiesto o dada de alta desde la app), o la desasocia con `null`. Una cuenta del libro
+   * solo puede estar asociada a una del banco: si no, sus movimientos entrarían dos veces.
+   */
+  linkAccount(aspsp: string, ref: string, accountId: string | null): void {
+    const { db } = this.deps;
+    inTransaction(db, () => {
+      const row = this.connectionRow(aspsp);
+      if (!row) throw notFound(`No hay ninguna conexión «${aspsp}».`);
+      const stored = parseStoredAccounts(row.accounts_json);
+      const target = stored.find((a) => accountRef(a.uid) === ref);
+      if (!target) throw notFound(`${row.name} no tiene esa cuenta.`);
+      if (accountId !== null) {
+        const def = withDbAccounts(db, this.deps.manifest)?.accounts.find(
+          (a) => a.id === accountId,
+        );
+        if (!def) throw notFound("Esa cuenta no existe o está archivada.");
+        const other = linkedAccountIds(db).get(accountId);
+        if (other && !(other.aspsp === aspsp && other.uid === target.uid)) {
+          throw conflict(
+            `«${def.name}» ya está asociada a otra cuenta de ${other.bankName}. Desasóciala primero.`,
+          );
+        }
+      }
+      const next = stored.map((a) =>
+        a.uid === target.uid
+          ? accountId === null
+            ? { ...a, accountId, manual: false, unlinked: true }
+            : { ...a, accountId, manual: true, unlinked: false }
+          : a,
+      );
+      db.prepare(
+        "UPDATE bank_connections SET accounts_json = ?, updated_at = ? WHERE aspsp = ?",
+      ).run(JSON.stringify(next), this.deps.now(), aspsp);
     });
   }
 
@@ -455,9 +729,7 @@ export class BankService {
     ).map((r) => ({ row: r, accounts: parseReports(r.accounts_json) }));
 
     const connections: BankConnection[] = [];
-    const seen = new Set<string>();
     for (const row of rows) {
-      seen.add(row.aspsp);
       const stored = parseStoredAccounts(row.accounts_json);
       const linkedIds = new Set(stored.flatMap((a) => (a.accountId ? [a.accountId] : [])));
       const lastRun = runs.find(
@@ -476,19 +748,23 @@ export class BankService {
       const accounts: BankLinkedAccount[] = [];
       const unlinkedAccounts: BankUnlinkedAccount[] = [];
       for (const a of stored) {
-        if (a.accountId && a.ibanLast4) {
+        const ref = accountRef(a.uid);
+        if (a.accountId) {
           accounts.push({
+            ref,
             accountId: a.accountId,
             name: accountNames.get(a.accountId) ?? a.accountId,
             ibanLast4: a.ibanLast4,
           });
         } else {
-          unlinkedAccounts.push({ name: a.name || null, ibanLast4: a.ibanLast4 });
+          unlinkedAccounts.push({ ref, name: a.name || null, ibanLast4: a.ibanLast4 });
         }
       }
       connections.push({
         aspsp: row.aspsp,
         name: row.name,
+        country: row.country,
+        label: row.label,
         status,
         validUntil: new Date(row.valid_until).toISOString(),
         daysLeft,
@@ -500,22 +776,31 @@ export class BankService {
         unlinkedAccounts,
       });
     }
-    for (const [aspsp, bank] of Object.entries(this.aspsps)) {
-      if (seen.has(aspsp)) continue;
-      connections.push({
-        aspsp,
-        name: bank.name,
-        status: "NOT_CONFIGURED",
-        validUntil: null,
-        daysLeft: null,
-        lastSyncAt: null,
-        lastSyncOk: null,
-        lastError: null,
-        authorizingSince: this.pendingSince(aspsp, nowIso),
-        accounts: [],
-        unlinkedAccounts: [],
-      });
-    }
+    // Autorizaciones en marcha de un banco que aún no tiene conexión (021).
+    const since = new Date(nowMs - AUTH_TTL_MS).toISOString();
+    const authorizing = (
+      db
+        .prepare(
+          `SELECT r.aspsp, r.bank_name, r.bank_country, MAX(r.created_at) AS since
+           FROM bank_auth_requests r
+           WHERE r.used_at IS NULL AND r.created_at > ?
+             AND NOT EXISTS (SELECT 1 FROM bank_connections c WHERE c.aspsp = r.aspsp)
+           GROUP BY r.aspsp ORDER BY since`,
+        )
+        .all(since) as Array<{
+        aspsp: string;
+        bank_name: string | null;
+        bank_country: string | null;
+        since: string;
+      }>
+    ).map((r) => {
+      const known = Object.hasOwn(this.aspsps, r.aspsp) ? this.aspsps[r.aspsp] : undefined;
+      return {
+        name: r.bank_name ?? known?.name ?? r.aspsp,
+        country: r.bank_country ?? known?.country ?? "ES",
+        since: r.since,
+      };
+    });
 
     // Último cuadre comprobado de cada cuenta (aunque una ejecución posterior fallara).
     const mismatches: BankBalanceMismatch[] = [];
@@ -542,6 +827,7 @@ export class BankService {
     return {
       configured: this.configured,
       connections,
+      authorizing,
       mismatches,
       recentRuns: runs.slice(0, 14).map(({ row, accounts }) => ({
         id: row.id,

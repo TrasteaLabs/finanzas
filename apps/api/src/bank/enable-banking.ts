@@ -127,6 +127,7 @@ function toAccountRef(raw: unknown): BankAccountRef | null {
     iban: normalizeIban(asObject(account.account_id)?.iban),
     name: asString(account.name) ?? asString(account.details) ?? asString(account.product),
     currency: asString(account.currency) ?? "EUR",
+    identificationHash: asString(account.identification_hash),
   };
 }
 
@@ -209,11 +210,15 @@ export class EnableBankingConnector implements BankConnector {
       const aspspCountry = asString(aspsp?.country);
       if (!aspsp || !name || !aspspCountry) continue;
       const seconds = aspsp.maximum_consent_validity;
+      const logo = asString(aspsp.logo);
+      const days =
+        typeof seconds === "number" && seconds > 0 ? Math.floor(seconds / SECONDS_PER_DAY) : 0;
       result.push({
         name,
         country: aspspCountry,
-        maxConsentDays:
-          typeof seconds === "number" && seconds > 0 ? Math.floor(seconds / SECONDS_PER_DAY) : null,
+        maxConsentDays: days > 0 ? days : null,
+        logo: logo?.startsWith("https://") ? logo : null,
+        beta: aspsp.beta === true,
       });
     }
     return result;

@@ -24,6 +24,9 @@ async function entrarEnAjustes(page: Page) {
   await expect(page.getByTestId("techo")).toHaveCount(0);
   await pulsar(page, "Ajustes", "link");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  // La portada de Ajustes (021): el techo y la cuenta común están en «El mes y el techo».
+  await pulsar(page, /^El mes y el techo/, "link");
+  await expect(page.getByRole("heading", { name: "El mes y el techo" })).toBeVisible();
 }
 
 /** Lleva el foco con el teclado (sin ratón) y pulsa. */

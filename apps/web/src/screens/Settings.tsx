@@ -1,11 +1,28 @@
 /**
+ * Ajustes (encargo 021): una portada corta con entradas agrupadas por lo que uno quiere hacer, cada
+ * una con su estado, y una página por entrada. El orden y los nombres salen de `GRUPOS_AJUSTES`
+ * (`@finanzas/panel`), los mismos del móvil.
+ *
  * Ajustes de avisos (encargo 008, P3; H14): qué avisa (siete tipos y el resumen), cuándo, y las
  * cifras que fijó la coordinadora como valores por defecto. Se validan aquí con las mismas reglas
  * que el servidor (`AlertSettings`) y, si el servidor aún rechaza algo, su frase sale en el campo.
  */
 
-import { ALERT_TEXTS, capText, type IconName, SELLO, versionTexto } from "@finanzas/panel";
+import {
+  ALERT_TEXTS,
+  capText,
+  type EntradaAjustesId,
+  estadoAvisos,
+  estadoBancos,
+  estadoCuentas,
+  estadoPrivacidad,
+  estadoRevision,
+  GRUPOS_AJUSTES,
+  SELLO,
+  versionTexto,
+} from "@finanzas/panel";
 import { AlertSettings, DEFAULT_ALERT_SETTINGS } from "@finanzas/schema";
+import { AccountsResponse, BankStatusResponse, ReviewResponse } from "@finanzas/schema/api";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useApi } from "../ApiContext";
 import { ApiRequestError, getAlertSettings, getPlan, putAlertSettings } from "../api";
@@ -189,7 +206,7 @@ export function Grupo({
   return (
     <section className="cristal tarjeta ajuste-grupo" aria-label={titulo}>
       <div className="t-cab">
-        <h4>{titulo}</h4>
+        <h3>{titulo}</h3>
         <Pildora
           variante="sec"
           mini
@@ -391,7 +408,7 @@ function TechoGrupo() {
   return (
     <section className="cristal tarjeta ajuste-grupo" aria-label="Techo de gasto del mes">
       <div className="t-cab">
-        <h4>Techo de gasto del mes</h4>
+        <h3>Techo de gasto del mes</h3>
       </div>
       <p className="pie">
         Lo que no quieres pasar de gasto corriente en el mes. Te aviso al 90 % y al pasarte.
@@ -419,7 +436,7 @@ function Privacidad() {
   return (
     <section className="cristal tarjeta ajuste-grupo" aria-label="Modo privado">
       <div className="t-cab">
-        <h4>Modo privado</h4>
+        <h3>Modo privado</h3>
       </div>
       <p className="pie">
         Tapa los importes de todas las pantallas; se recuerda en este navegador.
@@ -429,116 +446,170 @@ function Privacidad() {
   );
 }
 
-/** Una zona de Ajustes (013): su título y sus tarjetas (sin región propia: las tarjetas ya lo son). */
-function Zona({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
-  return (
-    <div className="ajustes-zona">
-      <h3 className="zona-t" id={id}>
-        {titulo}
-      </h3>
-      {children}
-    </div>
-  );
-}
+/** Adónde lleva cada entrada de la portada. */
+export const HREF_AJUSTES: Record<EntradaAjustesId, string> = {
+  cuentas: "#/ajustes/cuentas",
+  bancos: "#/banco",
+  importar: "#/importar",
+  movimientos: "#/movimientos",
+  categorias: "#/categorias",
+  plan: "#/ajustes/plan",
+  avisos: "#/ajustes/avisos",
+  privacidad: "#/ajustes/privacidad",
+  asistente: "#/ajustes/asistente",
+};
 
-/** Lo que antes estaba en el menú y se usa de vez en cuando (013): a un clic desde Ajustes. */
-const DATOS: readonly { href: string; icono: IconName; titulo: string; texto: string }[] = [
-  {
-    href: "#/importar",
-    icono: "upload_file",
-    titulo: "Importar",
-    texto: "Subir un extracto (CSV o Norma 43).",
-  },
-  {
-    href: "#/banco",
-    icono: "sync",
-    titulo: "Banco",
-    texto: "La conexión con el banco y su estado.",
-  },
-  {
-    href: "#/categorias",
-    icono: "category",
-    titulo: "Categorías y reglas",
-    texto: "Cómo se clasifica cada movimiento.",
-  },
-  {
-    href: "#/movimientos",
-    icono: "receipt_long",
-    titulo: "Movimientos",
-    texto: "Todos los movimientos, con filtros y CSV.",
-  },
-];
-
-function Datos() {
-  return (
-    <nav className="cristal tarjeta ajuste-grupo datos" aria-label="Datos">
-      {DATOS.map((d) => (
-        <a key={d.href} className="fila-d dato-enlace t" href={d.href}>
-          <span className="ico">
-            <Icono name={d.icono} />
-          </span>
-          <span>
-            <span className="n">{d.titulo}</span>
-            <span className="s">{d.texto}</span>
-          </span>
-        </a>
-      ))}
-    </nav>
-  );
-}
-
-/**
- * `#/ajustes` (013), por zonas: «Plan» (el mes, el techo y la cuenta común), «Cuentas» (019), «Avisos»,
- * «Privacidad», «Datos» (importar, banco, categorías y movimientos) y «Asistente».
- */
-export function Settings() {
-  const api = useApi();
-  const s = useLoad(() => getAlertSettings(api), "ajustes-avisos");
-  // El título del documento ayuda al lector de pantalla a saber dónde está.
+/** El título del documento ayuda al lector de pantalla a saber dónde está. */
+function useTitulo(titulo: string) {
   useEffect(() => {
     const before = document.title;
-    document.title = "Ajustes · Finanzas";
+    document.title = `${titulo} · Finanzas`;
     return () => {
       document.title = before;
     };
-  }, []);
+  }, [titulo]);
+}
+
+/**
+ * El estado de cada entrada, pedido aparte: si una petición falla, esa entrada se queda con su
+ * texto de siempre y las demás siguen.
+ */
+function useEstados(): Partial<Record<EntradaAjustesId, string>> {
+  const api = useApi();
+  const { hidden } = usePrivacy();
+  const cuentas = useLoad(() => api.get("/api/accounts", AccountsResponse), "aj-cuentas");
+  const bancos = useLoad(() => api.get("/api/bank/status", BankStatusResponse), "aj-bancos");
+  const revision = useLoad(() => api.get("/api/review", ReviewResponse), "aj-revision");
+  const avisos = useLoad(() => getAlertSettings(api), "aj-avisos");
+  const estados: Partial<Record<EntradaAjustesId, string>> = {
+    privacidad: estadoPrivacidad(hidden),
+  };
+  if (cuentas.data) estados.cuentas = estadoCuentas(cuentas.data.accounts.length);
+  if (bancos.data) {
+    estados.bancos = bancos.data.configured
+      ? estadoBancos(bancos.data.connections)
+      : "Sin configurar en el servidor";
+  }
+  if (revision.data) {
+    estados.movimientos = estadoRevision(revision.data.months.reduce((n, m) => n + m.count, 0));
+  }
+  if (avisos.data) estados.avisos = estadoAvisos(avisos.data);
+  return estados;
+}
+
+/** `#/ajustes`: la portada, por grupos; cada entrada dice qué hay dentro y cómo está. */
+export function Settings() {
+  useTitulo("Ajustes");
+  const estados = useEstados();
   return (
     <section className="pantalla ajustes">
       <Cabecera titulo="Ajustes" />
-      <Zona id="aj-plan" titulo="Plan">
-        <section className="cristal tarjeta ajuste-grupo" aria-label="El mes empieza">
-          <div className="t-cab">
-            <h4>El mes empieza</h4>
-          </div>
-          <p className="pie">
-            Con «el día que cobro», Inicio cuenta el mes de nómina a nómina, no del 1 al 30.
-          </p>
-          <MesEmpieza />
-        </section>
-        <TechoGrupo />
-        <CuentaComunAjustes />
-      </Zona>
-      <Zona id="aj-cuentas" titulo="Cuentas">
-        <CuentasAjustes />
-      </Zona>
-      <Zona id="aj-avisos" titulo="Avisos">
-        <Status s={s} filas={5}>
-          {(d) => <Editor initial={d} />}
-        </Status>
-      </Zona>
-      <Zona id="aj-privacidad" titulo="Privacidad">
-        <Privacidad />
-      </Zona>
-      <Zona id="aj-datos" titulo="Datos">
-        <Datos />
-      </Zona>
-      <Zona id="aj-asistente" titulo="Asistente">
-        <SeccionAsistente />
-      </Zona>
+      {GRUPOS_AJUSTES.map((g, i) => (
+        <div className="ajustes-zona" key={g.titulo}>
+          <h3 className="zona-t" id={`aj-grupo-${i}`}>
+            {g.titulo}
+          </h3>
+          <nav
+            className="cristal tarjeta ajuste-grupo datos portada-ajustes"
+            aria-labelledby={`aj-grupo-${i}`}
+          >
+            {g.entradas.map((e) => (
+              <a key={e.id} className="fila-d dato-enlace t" href={HREF_AJUSTES[e.id]}>
+                <span className="ico">
+                  <Icono name={e.icono} />
+                </span>
+                <span>
+                  <span className="n">{e.titulo}</span>
+                  <span className="s">{e.texto}</span>
+                  {estados[e.id] !== undefined && (
+                    <span className="s estado" data-testid={`estado-${e.id}`}>
+                      {estados[e.id]}
+                    </span>
+                  )}
+                </span>
+              </a>
+            ))}
+          </nav>
+        </div>
+      ))}
       <footer className="acerca">
         <p>{versionTexto()}</p>
         <p>{SELLO}</p>
       </footer>
     </section>
+  );
+}
+
+/** Una página de Ajustes: su título, la vuelta a la portada y lo suyo. */
+function PaginaAjustes({ titulo, children }: { titulo: string; children: ReactNode }) {
+  useTitulo(`${titulo} · Ajustes`);
+  return (
+    <section className="pantalla ajustes">
+      <Cabecera titulo={titulo}>
+        <Pildora mini href="#/ajustes">
+          Volver a Ajustes
+        </Pildora>
+      </Cabecera>
+      <div className="ajustes-zona">{children}</div>
+    </section>
+  );
+}
+
+/** `#/ajustes/cuentas` (019): dar de alta, cambiar, ordenar y archivar cuentas. */
+export function AjustesCuentas() {
+  return (
+    <PaginaAjustes titulo="Cuentas">
+      <CuentasAjustes />
+    </PaginaAjustes>
+  );
+}
+
+/** `#/ajustes/plan`: cuándo empieza el mes, el techo de gasto y la cuenta común. */
+export function AjustesPlan() {
+  return (
+    <PaginaAjustes titulo="El mes y el techo">
+      <section className="cristal tarjeta ajuste-grupo" aria-label="El mes empieza">
+        <div className="t-cab">
+          <h3>El mes empieza</h3>
+        </div>
+        <p className="pie">
+          Con «el día que cobro», Inicio cuenta el mes de nómina a nómina, no del 1 al 30.
+        </p>
+        <MesEmpieza />
+      </section>
+      <TechoGrupo />
+      <CuentaComunAjustes />
+    </PaginaAjustes>
+  );
+}
+
+/** `#/ajustes/avisos`: qué te aviso, cuándo y con qué cifras. */
+export function AjustesAvisos() {
+  const api = useApi();
+  const s = useLoad(() => getAlertSettings(api), "ajustes-avisos");
+  return (
+    <PaginaAjustes titulo="Avisos">
+      <Status s={s} filas={5}>
+        {(d) => <Editor initial={d} />}
+      </Status>
+    </PaginaAjustes>
+  );
+}
+
+/** `#/ajustes/privacidad`: el modo privado de este navegador. */
+export function AjustesPrivacidad() {
+  return (
+    <PaginaAjustes titulo="Privacidad">
+      <Privacidad />
+    </PaginaAjustes>
+  );
+}
+
+/** `#/ajustes/asistente` (009): lo que sabe Claude de ti. */
+export function AjustesAsistente() {
+  return (
+    <PaginaAjustes titulo="Asistente">
+      <SeccionAsistente />
+    </PaginaAjustes>
   );
 }

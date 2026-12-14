@@ -1,8 +1,21 @@
-import type { ValuationInfo } from "@finanzas/schema";
+import { textoEstimacionVivienda, trimestreEnPalabras } from "@finanzas/panel";
+import {
+  HOME_REGIONS,
+  type HomeEstimate,
+  type HomeRegion,
+  type ValuationInfo,
+} from "@finanzas/schema";
 import { EntriesResponse } from "@finanzas/schema/api";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
-import { getTransferRules, getValuations, putTransferRule, putValuation } from "../api";
+import {
+  getHomeEstimate,
+  getTransferRules,
+  getValuations,
+  putHomeEstimate,
+  putTransferRule,
+  putValuation,
+} from "../api";
 import { Aviso, Banda, Cifra, Cristal, Pildora } from "../cristal";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Money, Status } from "../ui";
@@ -110,9 +123,11 @@ function ValueHero({
       <p className="muted">{title}</p>
       {info.valueCents === null ? null : <Cifra cents={info.valueCents} />}
       <p className="muted" role="status">
-        {info.asOf
-          ? `valor del ${formatDate(info.asOf)} · lo escribiste tú`
-          : "saldo de lo aportado: aún no has puesto el valor que ves en BBVA"}
+        {info.source === "ESTIMATED" && info.quarter
+          ? textoEstimacionVivienda(info.quarter)
+          : info.asOf
+            ? `valor del ${formatDate(info.asOf)} · lo escribiste tú`
+            : "saldo de lo aportado: aún no has puesto el valor que ves en BBVA"}
       </p>
       {info.stale ? (
         <Banda icono="schedule" amarilla>
@@ -288,15 +303,207 @@ export function Pias({ today = new Date() }: { today?: Date } = {}) {
   );
 }
 
+const regionName = (id: HomeRegion | null) =>
+  HOME_REGIONS.find((r) => r.id === id)?.name ?? "sin comunidad";
+
+/** Lo que se dice tras encender, según lo que contestó el INE. */
+function encendida(e: HomeEstimate): string {
+  if (e.lastCheck && !e.lastCheck.ok) {
+    return `Encendida. El INE no ha contestado (${e.lastCheck.error ?? "sin motivo"}): lo intento mañana.`;
+  }
+  if (e.waitingBaseQuarter) {
+    return "Encendida. El INE aún no ha publicado el trimestre de tu valor de partida: hasta entonces vale lo que has puesto.";
+  }
+  if (e.quarter) return `Encendida. Valor estimado con el ${trimestreEnPalabras(e.quarter)}.`;
+  return "Encendida. Cuando el INE publique un trimestre nuevo, muevo el valor.";
+}
+
 /**
- * La vivienda (encargo 006, P4; H12; solo en la web): su valor con fecha, que se escribe a mano.
- * Sin valor no pone 0 €: lo pide con un solo botón.
+ * «Actualizar sola» (encargo 021): con un valor de partida, su fecha y la comunidad autónoma, el
+ * servidor mueve el valor cada trimestre con el índice de precios de vivienda del INE.
+ */
+function ActualizarSola({
+  estimate: e,
+  today,
+  busy,
+  run,
+}: {
+  estimate: HomeEstimate;
+  today: string;
+  busy: boolean;
+  run: (action: () => Promise<string>) => Promise<void>;
+}) {
+  const api = useApi();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [asOf, setAsOf] = useState(today);
+  const [region, setRegion] = useState<HomeRegion | "">("");
+  const [error, setError] = useState<string | null>(null);
+
+  const open = () => {
+    setValue(e.base ? (e.base.valueCents / 100).toFixed(2).replace(".", ",") : "");
+    setAsOf(e.base?.asOf ?? today);
+    setRegion(e.region ?? "");
+    setError(null);
+    setEditing(true);
+  };
+
+  const submit = () => {
+    const cents = parseMoney(value);
+    if (cents === null || cents <= 0) {
+      setError("Escribe el valor de partida, por ejemplo 215000.");
+      return;
+    }
+    if (!asOf || asOf > today) {
+      setError("Elige la fecha del valor de partida (hoy o antes).");
+      return;
+    }
+    if (region === "") {
+      setError("Elige la comunidad autónoma.");
+      return;
+    }
+    setError(null);
+    const same = e.base?.valueCents === cents && e.base.asOf === asOf;
+    void run(async () => {
+      const done = await putHomeEstimate(api, {
+        enabled: true,
+        region,
+        ...(same ? {} : { base: { valueCents: cents, asOf } }),
+      });
+      setEditing(false);
+      return encendida(done);
+    });
+  };
+
+  return (
+    <Cristal as="section" aria-labelledby="viv-sola" className="viv-sola">
+      <h3 id="viv-sola">Actualizar sola</h3>
+      <p className="muted small">
+        Con un valor de partida (la compra o una tasación), su fecha y tu comunidad autónoma, muevo
+        el valor cada trimestre con el índice de precios de vivienda del INE. Es una estimación: no
+        mira tu casa, sino cómo cambian los precios en tu comunidad.
+      </p>
+      {editing ? (
+        <form
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            submit();
+          }}
+        >
+          <div className="filters">
+            <label>
+              Valor de partida (€)
+              <input
+                id="viv-sola-valor"
+                value={value}
+                inputMode="decimal"
+                onChange={(ev) => setValue(ev.target.value)}
+              />
+            </label>
+            <label>
+              Con fecha de
+              <input
+                id="viv-sola-fecha"
+                type="date"
+                value={asOf}
+                max={today}
+                onChange={(ev) => setAsOf(ev.target.value)}
+              />
+            </label>
+            <label>
+              Comunidad autónoma
+              <select
+                id="viv-sola-comunidad"
+                value={region}
+                onChange={(ev) => setRegion(ev.target.value as HomeRegion | "")}
+              >
+                <option value="">Elige una</option>
+                {HOME_REGIONS.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {error ? (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          ) : null}
+          <div className="acciones">
+            <Pildora type="submit" variante="prim" icono="check" escribe disabled={busy}>
+              {e.enabled ? "Guardar" : "Encender"}
+            </Pildora>
+            <Pildora type="button" onClick={() => setEditing(false)} disabled={busy}>
+              Cancelar
+            </Pildora>
+          </div>
+        </form>
+      ) : e.enabled ? (
+        <>
+          <p>
+            Encendida. Parte de {e.base ? <Money cents={e.base.valueCents} /> : "—"}
+            {e.base ? ` del ${formatDate(e.base.asOf)}` : ""} · {regionName(e.region)}.
+          </p>
+          <p className="muted small" role="status">
+            {e.waitingBaseQuarter
+              ? "El INE aún no ha publicado el trimestre de tu valor de partida: hasta entonces vale lo que pusiste."
+              : e.quarter
+                ? `Último trimestre usado: ${trimestreEnPalabras(e.quarter)}.`
+                : "Aún no hay un trimestre publicado posterior a tu valor de partida."}
+          </p>
+          {e.lastCheck && !e.lastCheck.ok ? (
+            <Banda icono="schedule" amarilla>
+              {`El ${formatDate(e.lastCheck.date)} no se pudo actualizar (${e.lastCheck.error ?? "sin motivo"}). Queda el último valor y lo vuelvo a intentar mañana.`}
+            </Banda>
+          ) : null}
+          <p className="muted small">
+            Un valor que pongas a mano pasa a ser el nuevo punto de partida.
+          </p>
+          <div className="acciones">
+            <Pildora type="button" onClick={open} disabled={busy}>
+              Cambiar los datos
+            </Pildora>
+            <Pildora
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await putHomeEstimate(api, { enabled: false });
+                  return "Apagada: el valor se queda como está.";
+                })
+              }
+            >
+              Apagar
+            </Pildora>
+          </div>
+        </>
+      ) : (
+        <div className="acciones">
+          <Pildora type="button" variante="prim" icono="sync" onClick={open} disabled={busy}>
+            Actualizar sola
+          </Pildora>
+        </div>
+      )}
+    </Cristal>
+  );
+}
+
+/**
+ * La vivienda (encargo 006, P4; H12; solo en la web): su valor con fecha, que se escribe a mano o
+ * se actualiza solo con el índice del INE (encargo 021). Sin valor no pone 0 €: lo pide.
  */
 export function Vivienda({ today = new Date() }: { today?: Date } = {}) {
   const api = useApi();
   const day = madridDate(today);
   const info = useLoad(() => getValuations(api, "home"), "vivienda");
-  const { busy, error, message, closeMessage, run } = useSaver(info.reload);
+  const estimate = useLoad(() => getHomeEstimate(api), "vivienda-sola");
+  const reload = () => {
+    info.reload();
+    estimate.reload();
+  };
+  const { busy, error, message, closeMessage, run } = useSaver(reload);
   const [editing, setEditing] = useState(false);
   const save = (valueCents: number, asOf: string) =>
     void run(async () => {
@@ -359,6 +566,9 @@ export function Vivienda({ today = new Date() }: { today?: Date } = {}) {
             </Cristal>
           )
         }
+      </Status>
+      <Status s={estimate} filas={2}>
+        {(e) => <ActualizarSola estimate={e} today={day} busy={busy} run={run} />}
       </Status>
     </section>
   );

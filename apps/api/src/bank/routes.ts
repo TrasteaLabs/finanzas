@@ -7,12 +7,18 @@
  *   página.
  * - `POST /api/bank/sync` (4d): «Sincronizar ahora», con las cabeceras de usuario presente
  *   (`Psu-Ip-Address` y `Psu-User-Agent` del cliente); 429 si la anterior fue hace < 10 min.
+ * - 021: `GET /api/bank/aspsps?country=ES` (la lista de bancos), `POST /api/bank/connect` (una
+ *   conexión nueva) y `POST /api/bank/:aspsp/accounts/:ref/link` (asociar una cuenta sin pareja).
  */
 import {
   AspspId,
+  BankAspspsResponse,
   type BankAuthFailure,
   BankAuthorizeRequest,
   BankAuthorizeResponse,
+  BankConnectRequest,
+  BankCountry,
+  BankLinkRequest,
   BankStatusResponse,
   BankSyncResponse,
   OkResponse,
@@ -61,6 +67,14 @@ function callbackResponse(c: Context, outcome: CallbackOutcome): Response {
   return c.html(page("No se pudo conectar", FAILURE_TEXT[outcome.reason]), 400);
 }
 
+async function jsonBody(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw invalid("El cuerpo de la petición no es JSON válido.");
+  }
+}
+
 function aspspParam(c: Context): string {
   const result = AspspId.safeParse(c.req.param("aspsp"));
   if (!result.success) throw invalid("Banco no válido: va en minúsculas, p. ej. bbva.");
@@ -89,15 +103,29 @@ export function registerBankRoutes(
 ): void {
   app.get("/api/bank/status", (c) => c.json(BankStatusResponse.parse(bank.status())));
 
+  app.get("/api/bank/aspsps", async (c) => {
+    const country = BankCountry.safeParse(c.req.query("country") ?? "ES");
+    if (!country.success) throw invalid("País no válido: dos letras en mayúsculas, p. ej. ES.");
+    return c.json(BankAspspsResponse.parse(await bank.listBanks(country.data)));
+  });
+
+  app.post("/api/bank/connect", async (c) => {
+    const request = BankConnectRequest.safeParse(await jsonBody(c));
+    if (!request.success) throw invalid("Petición no válida: falta el banco, el país o client.");
+    return c.json(BankAuthorizeResponse.parse(await bank.connect(request.data)));
+  });
+
+  app.post("/api/bank/:aspsp/accounts/:ref/link", async (c) => {
+    const aspsp = aspspParam(c);
+    const request = BankLinkRequest.safeParse(await jsonBody(c));
+    if (!request.success) throw invalid("Petición no válida: accountId es una cuenta o null.");
+    bank.linkAccount(aspsp, c.req.param("ref") ?? "", request.data.accountId);
+    return c.json(OkResponse.parse({ ok: true }));
+  });
+
   app.post("/api/bank/:aspsp/authorize", async (c) => {
     const aspsp = aspspParam(c);
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      throw invalid("El cuerpo de la petición no es JSON válido.");
-    }
-    const request = BankAuthorizeRequest.safeParse(body);
+    const request = BankAuthorizeRequest.safeParse(await jsonBody(c));
     if (!request.success) throw invalid("Petición no válida: client tiene que ser MOBILE o WEB.");
     const result = await bank.authorize(aspsp, request.data.client);
     return c.json(BankAuthorizeResponse.parse(result));

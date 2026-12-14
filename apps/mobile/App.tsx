@@ -1,5 +1,7 @@
 import {
   type BillTab,
+  estadoBancos,
+  estadoCuentas,
   fadeThrough,
   homeLabel,
   PESTANA_MS,
@@ -22,6 +24,7 @@ import {
 } from "react-native";
 import FinanceWidgets from "./modules/finance-widgets";
 import { opensAlertsCard } from "./src/alerts/notify";
+import { createBankClient } from "./src/bank/client";
 import {
   Banda,
   BarraPestanas,
@@ -45,7 +48,7 @@ import { BotonOjo, PrivacyProvider, usePrivacy } from "./src/privacy";
 import { type BillsApi, BillsScreen } from "./src/screens/BillsScreen";
 import { HomeScreen, type HomeScreenProps } from "./src/screens/HomeScreen";
 import { LoanScreen } from "./src/screens/LoanScreen";
-import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { type EstadosAjustes, SettingsScreen } from "./src/screens/SettingsScreen";
 import { WorthScreen } from "./src/screens/WorthScreen";
 import { cajaMovil, usarAlmacen } from "./src/sinServidor/caja";
 import { conexion, useConexion, vigilarCon } from "./src/sinServidor/conexion";
@@ -119,6 +122,21 @@ const planApi: PlanApi = {
 /** Patrimonio (encargo 006): Tengo, Debo y el neto. */
 const cargarPatrimonio = async () => (await cliente()).getNetWorth();
 const cargarCuentas = async () => (await cliente()).getAccounts();
+
+/** Los estados de la portada de Ajustes (021): cuentas y bancos. Lo que falle se queda sin estado. */
+const cargarEstadosAjustes = async (): Promise<EstadosAjustes> => {
+  const settings = await settingsStore.load();
+  const banco = createBankClient({ baseUrl: settings.serverUrl, token: settings.token, fetch });
+  const [cuentas, bancos] = await Promise.all([banco.accounts(), banco.status()]);
+  const estados: EstadosAjustes = {};
+  if (cuentas.ok) estados.cuentas = estadoCuentas(cuentas.data.accounts.length);
+  if (bancos.ok) {
+    estados.bancos = bancos.data.configured
+      ? estadoBancos(bancos.data.connections)
+      : "Sin configurar en el servidor";
+  }
+  return estados;
+};
 
 /** Recibos (encargo 007): cada llamada pide el cliente con la dirección y el token de Ajustes. */
 const billsApi: BillsApi = {
@@ -376,6 +394,8 @@ function Contenido() {
                           techo={planApi}
                           plan={planApi}
                           abrirWeb={abrirEnWeb}
+                          pendientes={pendientes}
+                          cargarEstados={cargarEstadosAjustes}
                         />
                       )}
                       {Estatica && <Estatica />}

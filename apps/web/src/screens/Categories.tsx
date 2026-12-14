@@ -13,7 +13,7 @@ import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { CategoryPicker, categoryLabel } from "../CategoryPicker";
 import { useSinServidor } from "../conexion";
-import { Aviso, Cristal } from "../cristal";
+import { Aviso, Cristal, Pildora } from "../cristal";
 import { Cabecera, Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
 
@@ -73,7 +73,11 @@ export function Categories() {
 
   return (
     <section className="pantalla">
-      <Cabecera titulo="Categorías y reglas" />
+      <Cabecera titulo="Categorías y reglas">
+        <Pildora mini href="#/ajustes">
+          Volver a Ajustes
+        </Pildora>
+      </Cabecera>
       {message && <Aviso className="ok" texto={message} onClose={closeMessage} />}
       {error && (
         <p role="alert" className="error">

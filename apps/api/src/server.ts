@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProvider } from "@finanzas/ai";
+import { localDate } from "@finanzas/panel";
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { AiClassifier, registerClassifier } from "./ai/classifier";
@@ -25,6 +26,13 @@ import { loadManifest } from "./import/manifest";
 import { reprocessWaiting } from "./ingest/ingest";
 import { createApp } from "./server/app";
 import { ConfigError, loadConfig } from "./server/config";
+import {
+  FakeIpvSource,
+  HomeEstimateJob,
+  IneIpvSource,
+  registerHomeEstimateJob,
+  startHomeEstimateScheduler,
+} from "./worth/home-estimate";
 
 /**
  * La web construida está en `apps/web/dist`. Desde `apps/api/src` y desde `apps/api/dist` la
@@ -167,6 +175,20 @@ export function start(
   });
   registerFundPriceJob(db, fundPrices);
   if (fundPrices.dueAtStartup()) void fundPrices.run("STARTUP");
+  // La vivienda con el índice del INE (encargo 021): al arrancar y una vez al día, si está encendida.
+  // Con reloj fijo (e2e) usa un índice inventado y nunca sale a internet.
+  const homeEstimate = new HomeEstimateJob({
+    db,
+    source:
+      testNow === undefined
+        ? new IneIpvSource()
+        : new FakeIpvSource(() => localDate(new Date(Date.parse(testNow)))),
+    nowMs: () => (testNow === undefined ? Date.now() : Date.parse(testNow)),
+    newId: () => `val_${randomUUID()}`,
+    log,
+  });
+  registerHomeEstimateJob(db, homeEstimate);
+  const homeScheduler = startHomeEstimateScheduler(homeEstimate);
   // A las 07:00 de Madrid y al arrancar si la última buena tiene más de 24 h.
   const scheduler = startBankScheduler({ sync: bankSync, nowMs: () => Date.now(), log });
   const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
@@ -180,8 +202,15 @@ export function start(
         alertJob.stop();
         classifier.stop();
         fundPrices.stop();
+        homeScheduler.stop();
+        homeEstimate.stop();
         server.close(() => {
-          void Promise.all([classifier.idle(), fundPrices.idle(), alertJob.idle()]).then(() => {
+          void Promise.all([
+            classifier.idle(),
+            fundPrices.idle(),
+            alertJob.idle(),
+            homeEstimate.idle(),
+          ]).then(() => {
             db.close();
             resolve();
           });

@@ -1057,6 +1057,54 @@ ALTER TABLE accounts ADD COLUMN position INTEGER;
 UPDATE accounts SET position = (SELECT COUNT(*) FROM accounts a WHERE a.id < accounts.id);
 `;
 
+/**
+ * Migración 24 (encargo 021): cualquier banco de Enable Banking, y dos conexiones del mismo banco.
+ * Solo añade columnas. `bank_connections.aspsp` pasa a ser el identificador de la conexión (la que
+ * ya había sigue siendo `bbva`; otra del mismo banco sería `bbva-2`), y el banco está en `name` y
+ * `country`, que ya existían.
+ *
+ * - `bank_connections.label`: de quién es, para distinguir dos del mismo banco.
+ * - `bank_auth_requests.bank_name`, `bank_country` y `label`: el banco que se está autorizando,
+ *   porque una conexión nueva aún no tiene fila.
+ */
+const V24 = `
+ALTER TABLE bank_connections ADD COLUMN label TEXT;
+ALTER TABLE bank_auth_requests ADD COLUMN bank_name TEXT;
+ALTER TABLE bank_auth_requests ADD COLUMN bank_country TEXT;
+ALTER TABLE bank_auth_requests ADD COLUMN label TEXT;
+`;
+
+/**
+ * Encargo 021, la vivienda que se actualiza sola. Solo añade:
+ * - `valuations.source`: `MANUAL` (lo de siempre) o `ESTIMATED` (con el índice del INE), y
+ *   `valuations.quarter`, el trimestre del índice de un valor estimado.
+ * - `home_estimate`: una sola fila con si está encendida, la comunidad y la última consulta.
+ * - `ine_ipv`: la serie del índice que se ha leído, en milésimas, para no depender de que el INE
+ *   conteste cada día.
+ */
+const V25 = `
+ALTER TABLE valuations ADD COLUMN source TEXT NOT NULL DEFAULT 'MANUAL'
+  CHECK (source IN ('MANUAL', 'ESTIMATED'));
+ALTER TABLE valuations ADD COLUMN quarter TEXT;
+CREATE TABLE home_estimate (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+  region TEXT,
+  waiting_base INTEGER NOT NULL DEFAULT 0 CHECK (waiting_base IN (0, 1)),
+  last_check_date TEXT,
+  last_check_ok INTEGER,
+  last_check_error TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE ine_ipv (
+  series TEXT NOT NULL,
+  quarter TEXT NOT NULL,
+  value_e3 INTEGER NOT NULL CHECK (value_e3 > 0),
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (series, quarter)
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: "Esquema v2: categorías, reglas, revisión y transferencias", sql: V2 },
   { version: 3, name: "Notificaciones del móvil y conciliación con el extracto", sql: V3 },
@@ -1092,6 +1140,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 21, name: "Empezar de cero: cuentas dadas de alta desde la app", sql: V21 },
   { version: 22, name: "Cuentas: últimos dígitos para reconocer sus extractos", sql: V22 },
   { version: 23, name: "Movimientos fuera del análisis y orden de las cuentas", sql: V23 },
+  { version: 24, name: "Bancos: cualquiera de la lista y dos del mismo banco", sql: V24 },
+  { version: 25, name: "Vivienda: valor estimado con el índice del INE", sql: V25 },
 ];
 
 /** Versión de esquema que espera esta versión de la aplicación. */

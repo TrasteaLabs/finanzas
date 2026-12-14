@@ -318,7 +318,7 @@ describe("pantallas con el modo puesto (H1)", () => {
 
   it("Ajustes", async () => {
     await mostrar(<SettingsScreen onChanged={() => undefined} />, () =>
-      screen.getByText("Notificaciones: activadas"),
+      screen.getByText("Notificaciones activadas"),
     );
     sinImportes();
   });

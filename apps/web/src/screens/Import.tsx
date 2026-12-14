@@ -3,7 +3,7 @@ import { AccountsResponse, ImportResponse } from "@finanzas/schema/api";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
 import { useSinServidor } from "../conexion";
-import { Cristal } from "../cristal";
+import { Cristal, Pildora } from "../cristal";
 import { formatLongDate } from "../format";
 import { Cabecera } from "../ui";
 import { useLoad } from "../useLoad";
@@ -39,7 +39,11 @@ export function Import() {
 
   return (
     <section className="pantalla">
-      <Cabecera titulo="Importar" />
+      <Cabecera titulo="Importar">
+        <Pildora mini href="#/ajustes">
+          Volver a Ajustes
+        </Pildora>
+      </Cabecera>
       <Cristal>
         <label>
           Cuenta

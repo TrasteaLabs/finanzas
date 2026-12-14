@@ -142,6 +142,9 @@ test("Ajustes: apagar un tipo con el teclado, guardar y que siga apagado al reca
   await entrar(page);
   await pulsar(page, "Ajustes", "link");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  // La portada de Ajustes (021): los avisos tienen su página.
+  await pulsar(page, /^Avisos/, "link");
+  await expect(page.getByRole("heading", { name: "Avisos", level: 2 })).toBeVisible();
   const idle = page.getByRole("switch", { name: /Dinero parado/ });
   await expect(idle).toHaveAttribute("aria-checked", "true");
   await pulsar(page, /Dinero parado/, "switch");

@@ -335,6 +335,21 @@ describe("Worth: la vivienda y su hipoteca (P9)", () => {
     }
   });
 
+  it("estimada con el índice del INE: dice de dónde sale, en vez de la fecha (021)", async () => {
+    const base = homeWith();
+    const home = base.assets.find((a: { kind: string }) => a.kind === "HOME");
+    Object.assign(home ?? {}, { asOf: "2026-06-30", estimatedQuarter: "2026T2" });
+    const { api } = fakeApi({ "GET /api/net-worth": base });
+    renderWithApi(<Worth />, api);
+    const row = await homeRow();
+    expect(
+      within(row).getByText(
+        "Estimado con el índice de precios de vivienda del INE, 2.º trimestre de 2026",
+      ),
+    ).toBeTruthy();
+    expect(within(row).queryByText(/valor del/)).toBeNull();
+  });
+
   it("sin ningún préstamo, la vivienda no habla de hipoteca", async () => {
     const { api } = fakeApi({
       "GET /api/net-worth": worth({ loans: [], paidOff: [] }),

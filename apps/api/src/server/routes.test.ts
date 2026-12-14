@@ -12,6 +12,7 @@ import {
   BillsMonth,
   DEFAULT_APP_SETTINGS,
   FundResponse,
+  HomeEstimate,
   JournalEntry,
   LoanDetail,
   LoanPreview,
@@ -1236,6 +1237,39 @@ describe("reglas de transferencia y valores a mano (encargo 006, P4)", () => {
     expect(((await pias.get("/api/entries")).body as { entries: unknown[] }).entries).toHaveLength(
       0,
     );
+  });
+
+  it("vivienda que se actualiza sola: se enciende con comunidad y punto de partida (encargo 021)", async () => {
+    const off = HomeEstimate.parse((await pias.get("/api/home-estimate")).body);
+    expect(off).toEqual({
+      enabled: false,
+      region: null,
+      base: null,
+      quarter: null,
+      waitingBaseQuarter: false,
+      lastCheck: null,
+    });
+    expect((await put("/api/home-estimate", { enabled: true })).status).toBe(400);
+    expect((await put("/api/home-estimate", { enabled: true, region: "marte" })).status).toBe(400);
+    expect((await put("/api/home-estimate", { enabled: true, region: "galicia" })).status).toBe(
+      400,
+    );
+    const on = await put("/api/home-estimate", {
+      enabled: true,
+      region: "galicia",
+      base: { valueCents: 18_000_000, asOf: "2025-04-01" },
+    });
+    expect(on.status).toBe(200);
+    expect(HomeEstimate.parse(on.body)).toMatchObject({
+      enabled: true,
+      region: "galicia",
+      base: { valueCents: 18_000_000, asOf: "2025-04-01" },
+    });
+    // El valor de partida es un valor a mano más: Patrimonio ya lo enseña.
+    const home = ValuationInfo.parse((await pias.get("/api/valuations?target=home")).body);
+    expect(home).toMatchObject({ valueCents: 18_000_000, source: "MANUAL", quarter: null });
+    const offAgain = await put("/api/home-estimate", { enabled: false });
+    expect(HomeEstimate.parse(offAgain.body)).toMatchObject({ enabled: false, region: "galicia" });
   });
 
   it("valores a mano: errores", async () => {

@@ -220,3 +220,48 @@ describe("conexión caducada", () => {
     expect(openAuth).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("021: bancos de la lista y cuentas sin pareja", () => {
+  it("conectar uno nuevo manda el banco, el país y de quién es, y abre su web", async () => {
+    const { controller, openAuth } = setup(
+      {
+        ...okRoutes,
+        "POST /api/bank/connect": () => json({ url: AUTH_URL }),
+      },
+      { type: "success", url: "finanzas://banco?ok=1" },
+    );
+    await controller.load();
+    await controller.connectNew({ name: "Caja de Pruebas", country: "ES", label: "mía" });
+    expect(openAuth).toHaveBeenCalledWith(AUTH_URL, "finanzas://banco");
+    expect(controller.getState().message).toBe("Conectado.");
+  });
+
+  it("asociar llama a link con la cuenta y refresca; un 409 se enseña", async () => {
+    let n = 0;
+    const { controller, calls } = setup({
+      ...okRoutes,
+      "POST /api/bank/bbva/accounts/r2/link": () =>
+        ++n === 1
+          ? json({ ok: true })
+          : json({ error: "«Ahorro» ya está asociada a otra cuenta de BBVA." }, { status: 409 }),
+    });
+    await controller.load();
+    await controller.link("bbva", "r2", "ahorro");
+    expect(controller.getState().message).toBe("Cuenta asociada.");
+    expect(calls.filter((c) => c === "GET /api/bank/status")).toHaveLength(2);
+    await controller.link("bbva", "r2", "ahorro");
+    expect(controller.getState().error).toContain("ya está asociada");
+  });
+
+  it("sin red no asocia", async () => {
+    const { controller, calls } = setup({
+      "GET /api/bank/status": () => {
+        throw new Error("sin red");
+      },
+    });
+    await controller.load();
+    await controller.link("bbva", "r2", "ahorro");
+    await controller.connectNew({ name: "BBVA", country: "ES" });
+    expect(calls).toEqual(["GET /api/bank/status"]);
+  });
+});

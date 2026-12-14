@@ -59,17 +59,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Toca una entrada de la portada de Ajustes (021) y espera a su página. */
+async function entrar(nombre: string) {
+  fireEvent.click(await screen.findByText(nombre));
+  await screen.findByRole("button", { name: "Volver a Ajustes" });
+}
+
 describe("Ajustes del móvil: avisos (encargo 008, P4, H12)", () => {
   it("con permiso: «Notificaciones: activadas», sin botón, y dice dónde se cambian los avisos", async () => {
     render(<SettingsScreen onChanged={() => undefined} />);
+    await entrar("Avisos");
     expect(await screen.findByText("Notificaciones: activadas")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Activar notificaciones" })).toBeNull();
-    expect(screen.getByText("Los avisos se cambian en Ajustes de la web.")).toBeTruthy();
+    expect(screen.getByText("Qué te aviso y cuándo se cambia en Ajustes de la web.")).toBeTruthy();
   });
 
   it("sin permiso y con pregunta posible: «apagadas» y el botón las pide", async () => {
     device.permission = { granted: false, canAskAgain: true };
     render(<SettingsScreen onChanged={() => undefined} />);
+    await entrar("Avisos");
     expect(await screen.findByText("Notificaciones: apagadas")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Activar notificaciones" }));
     await waitFor(() => expect(device.request).toHaveBeenCalled());
@@ -81,27 +89,105 @@ describe("Ajustes del móvil: avisos (encargo 008, P4, H12)", () => {
     const abrir = vi.fn(() => Promise.resolve());
     Object.assign(Linking, { openSettings: abrir });
     render(<SettingsScreen onChanged={() => undefined} />);
+    await entrar("Avisos");
     expect(await screen.findByText("Notificaciones: apagadas")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Abrir ajustes de Android" }));
     expect(abrir).toHaveBeenCalled();
   });
 });
 
-describe("Ajustes del móvil por zonas (013)", () => {
-  it("las zonas van en orden y «Datos» abre en la web lo que salió del raíl", async () => {
-    const abrirWeb = vi.fn();
-    render(<SettingsScreen onChanged={() => undefined} abrirWeb={abrirWeb} />);
-    await screen.findByText("Modo privado");
-    const zonas = screen
+describe("Ajustes del móvil: la portada, como la web (021)", () => {
+  it("los mismos grupos y entradas que la web, en el mismo orden, y el servidor al final", async () => {
+    render(
+      <SettingsScreen
+        onChanged={() => undefined}
+        abrirWeb={() => undefined}
+        periodo={{} as never}
+        pendientes={4}
+        cargarEstados={async () => ({ cuentas: "3 cuentas", bancos: "BBVA hasta el 12 feb" })}
+      />,
+    );
+    expect(await screen.findByText("3 cuentas")).toBeTruthy();
+    const titulos = screen
       .getAllByRole("heading")
       .map((h) => h.textContent)
-      .filter((t) => ["Plan", "Avisos", "Privacidad", "Datos", "Asistente"].includes(t ?? ""));
-    // Sin `periodo`, `techo` ni `plan`, la zona «Plan» no sale vacía.
-    expect(zonas).toEqual(["Avisos", "Privacidad", "Datos", "Asistente"]);
-    fireEvent.click(screen.getByText("Categorías y reglas"));
-    expect(abrirWeb).toHaveBeenCalledWith("#/categorias");
-    fireEvent.click(screen.getByText("Abrir en la web"));
-    expect(abrirWeb).toHaveBeenCalledWith("#/ajustes");
+      .filter((t) => ["Tu dinero", "Tus movimientos", "La app"].includes(t ?? ""));
+    expect(titulos).toEqual(["Tu dinero", "Tus movimientos", "La app"]);
+    const nombres = [
+      "Cuentas",
+      "Bancos",
+      "Importar un extracto",
+      "Movimientos",
+      "Categorías y reglas",
+      "El mes y el techo",
+      "Avisos",
+      "Privacidad",
+      "Asistente",
+      "Servidor",
+    ];
+    // En el orden del documento, como en la web.
+    const filas = screen
+      .getAllByText((_, el) => el?.children.length === 0 && nombres.includes(el.textContent ?? ""))
+      .map((el) => el.textContent);
+    expect(filas).toEqual(nombres);
+    // Cada entrada dice su estado.
+    expect(screen.getByText("BBVA hasta el 12 feb")).toBeTruthy();
+    expect(screen.getByText("4 por revisar")).toBeTruthy();
+    expect(screen.getByText("Modo privado apagado")).toBeTruthy();
+    expect(await screen.findByText("Notificaciones activadas")).toBeTruthy();
+  });
+
+  it("lo que vive en el PC se abre en la web; lo demás, en su página, y se vuelve a la portada", async () => {
+    const abrirWeb = vi.fn();
+    render(<SettingsScreen onChanged={() => undefined} abrirWeb={abrirWeb} />);
+    for (const [nombre, ruta] of [
+      ["Cuentas", "#/ajustes/cuentas"],
+      ["Importar un extracto", "#/importar"],
+      ["Movimientos", "#/movimientos"],
+      ["Categorías y reglas", "#/categorias"],
+      ["Asistente", "#/ajustes/asistente"],
+    ] as const) {
+      fireEvent.click(await screen.findByText(nombre));
+      expect(abrirWeb).toHaveBeenLastCalledWith(ruta);
+    }
+    await entrar("Servidor");
+    expect(screen.getByText("Dirección (la de Tailscale)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Ajustes" }));
+    expect(await screen.findByText("Tu dinero")).toBeTruthy();
+    await entrar("Avisos");
+    fireEvent.click(screen.getByRole("button", { name: "Abrir en la web" }));
+    expect(abrirWeb).toHaveBeenLastCalledWith("#/ajustes/avisos");
+  });
+
+  it("al volver a la portada (p. ej. tras guardar el servidor) vuelve a pedir los estados", async () => {
+    let n = 0;
+    const cargar = vi.fn(async () => ({ cuentas: `${++n} cuentas` }));
+    render(
+      <SettingsScreen
+        onChanged={() => undefined}
+        abrirWeb={() => undefined}
+        cargarEstados={cargar}
+      />,
+    );
+    expect(await screen.findByText("1 cuentas")).toBeTruthy();
+    await entrar("Servidor");
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Ajustes" }));
+    expect(await screen.findByText("2 cuentas")).toBeTruthy();
+  });
+
+  it("sin web ni plan, no ofrece lo que no puede abrir; si pedir estados falla, quedan los textos", async () => {
+    render(
+      <SettingsScreen
+        onChanged={() => undefined}
+        cargarEstados={() => Promise.reject(new Error("sin red"))}
+      />,
+    );
+    expect(await screen.findByText("Bancos")).toBeTruthy();
+    expect(screen.queryByText("Importar un extracto")).toBeNull();
+    expect(screen.queryByText("El mes y el techo")).toBeNull();
+    expect(
+      screen.getByText("Conectar un banco para que traiga los movimientos solo."),
+    ).toBeTruthy();
   });
 });
 
@@ -141,6 +227,7 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
       }),
     };
     render(<SettingsScreen onChanged={() => undefined} periodo={periodo} />);
+    await entrar("El mes y el techo");
     expect(await screen.findByText(/Ahora: .*30 oct/)).toBeTruthy();
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "El día 1" }) as HTMLButtonElement).disabled).toBe(
@@ -153,6 +240,7 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
 
   it("«Privacidad» ofrece el interruptor del modo privado", async () => {
     render(<SettingsScreen onChanged={() => undefined} />);
+    await entrar("Privacidad");
     expect(await screen.findByRole("button", { name: "Ocultar importes" })).toBeTruthy();
   });
 });
@@ -163,12 +251,14 @@ describe("Ajustes del móvil: techo de gasto (010, P3)", () => {
     getPlan: vi.fn(async () => res({ ...plan(), cap })),
     putAppSettings: vi.fn(async () => res({})),
   });
-  const pintar = (a: ReturnType<typeof api>) =>
+  const pintar = async (a: ReturnType<typeof api>) => {
     render(<SettingsScreen onChanged={() => undefined} techo={a as never} />);
+    await entrar("El mes y el techo");
+  };
 
   it("guardar un importe manda el techo encendido en céntimos; uno que no vale da su frase", async () => {
     const a = api({ ...plan().cap, on: false, cents: null });
-    pintar(a);
+    await pintar(a);
     const campo = await screen.findByLabelText("Importe del techo en euros");
     fireEvent.change(campo, { target: { value: "abc" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar techo" }));
@@ -183,7 +273,7 @@ describe("Ajustes del móvil: techo de gasto (010, P3)", () => {
 
   it("«Usar la media» pone la sugerencia; apagar guarda on: false", async () => {
     const a = api();
-    pintar(a);
+    await pintar(a);
     fireEvent.click(await screen.findByRole("button", { name: /Usar la media/ }));
     await waitFor(() =>
       expect(a.putAppSettings).toHaveBeenCalledWith({ spendCap: { on: true, cents: 40_000 } }),
@@ -196,7 +286,7 @@ describe("Ajustes del móvil: techo de gasto (010, P3)", () => {
 
   it("encender sin importe ni sugerencia pide el importe; un fallo del servidor sale", async () => {
     const a = api({ ...plan().cap, on: false, cents: null, suggestedCents: null });
-    pintar(a);
+    await pintar(a);
     fireEvent.click(await screen.findByRole("button", { name: "Techo activado" }));
     expect(await screen.findByText("Escribe primero el importe del techo.")).toBeTruthy();
     a.putAppSettings.mockResolvedValueOnce({
@@ -224,12 +314,14 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
     releaseFromGoal: vi.fn(async () => res(plan())),
     ...over,
   });
-  const pintarPlan = (a: ReturnType<typeof api>) =>
+  const pintarPlan = async (a: ReturnType<typeof api>) => {
     render(<SettingsScreen onChanged={() => undefined} plan={a as never} />);
+    await entrar("El mes y el techo");
+  };
 
   it("con `plan` sale la tarjeta de la cuenta común con sus objetivos", async () => {
     const a = api();
-    pintarPlan(a);
+    await pintarPlan(a);
     expect(await screen.findByRole("button", { name: /Viaje: .*15 %/ })).toBeTruthy();
     expect(screen.getByText("0 de 1 conseguidos")).toBeTruthy();
     expect(a.getPlan).toHaveBeenCalled();
@@ -242,15 +334,15 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
     expect(screen.queryByText("0 de 1 conseguidos")).toBeNull();
     cleanup();
     const a = api({ getPlan: vi.fn(async () => Promise.reject(new Error("sin red"))) });
-    pintarPlan(a);
+    await pintarPlan(a);
     await waitFor(() => expect(a.getPlan).toHaveBeenCalled());
-    expect(await screen.findByText("Privacidad")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Volver a Ajustes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Viaje: / })).toBeNull();
   });
 
   it("apartar manda el importe en céntimos; si no cabe, sale la frase del servidor", async () => {
     const a = api();
-    pintarPlan(a);
+    await pintarPlan(a);
     fireEvent.click(await screen.findByRole("button", { name: /Viaje: .*15 %/ }));
     fireEvent.change(await screen.findByLabelText("Importe a apartar o quitar en euros"), {
       target: { value: "20" },
@@ -275,7 +367,7 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
 
   it("las cantidades rápidas (50, 100, 250) rellenan el importe", async () => {
     const a = api();
-    pintarPlan(a);
+    await pintarPlan(a);
     fireEvent.click(await screen.findByRole("button", { name: /Viaje: .*15 %/ }));
     fireEvent.click(await screen.findByRole("button", { name: "100 €" }));
     expect(
@@ -289,7 +381,7 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
 
   it("quitar manda el importe; borrar deja «Deshacer», que lo restaura", async () => {
     const a = api();
-    pintarPlan(a);
+    await pintarPlan(a);
     fireEvent.click(await screen.findByRole("button", { name: /Viaje: .*15 %/ }));
     fireEvent.change(await screen.findByLabelText("Importe a apartar o quitar en euros"), {
       target: { value: "5,50" },
@@ -304,7 +396,7 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
 
   it("editar manda nombre, meta y fecha (vacía = quitarla) y valida antes", async () => {
     const a = api();
-    pintarPlan(a);
+    await pintarPlan(a);
     fireEvent.click(await screen.findByRole("button", { name: /Viaje: .*15 %/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
     fireEvent.change(screen.getByLabelText("Nombre del objetivo"), { target: { value: " " } });
@@ -339,7 +431,7 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
 
   it("nuevo objetivo: valida y manda nombre, meta y fecha", async () => {
     const a = api();
-    pintarPlan(a);
+    await pintarPlan(a);
     fireEvent.click(await screen.findByRole("button", { name: "Nuevo objetivo" }));
     fireEvent.click(await screen.findByRole("button", { name: "Crear objetivo" }));
     expect(await screen.findByText("Ponle un nombre al objetivo")).toBeTruthy();
@@ -375,7 +467,7 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
         ),
       ),
     });
-    pintarPlan(a);
+    await pintarPlan(a);
     fireEvent.click(await screen.findByRole("button", { name: "Elegir mi cuenta común" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ahorro" }));
     await waitFor(() =>

@@ -9,7 +9,7 @@
  *   PIAS a su valor). Aquí se reparte ese mismo total en filas y se le suma la vivienda y se le resta
  *   la deuda.
  */
-import { lastDayOfMonth, shiftMonth } from "@finanzas/panel";
+import { lastDayOfMonth, shiftMonth, textoEstimacionVivienda } from "@finanzas/panel";
 import type { LoanSummary, NetWorthItem, NetWorthResponse } from "@finanzas/schema";
 import type { AccountSummary } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
@@ -41,13 +41,14 @@ export function fundTotalCents(db: Db, today: string): number | null {
 /** Lo que llevan todas las filas menos la vivienda: sin hipoteca vinculada. */
 const noOwnership = (): Pick<
   NetWorthItem,
-  "loanIds" | "linkedPendingCents" | "ownedCents" | "ownedPct" | "ownedMissing"
+  "loanIds" | "linkedPendingCents" | "ownedCents" | "ownedPct" | "ownedMissing" | "estimatedQuarter"
 > => ({
   loanIds: [],
   linkedPendingCents: null,
   ownedCents: null,
   ownedPct: null,
   ownedMissing: null,
+  estimatedQuarter: null,
 });
 
 /** Mi parte de `cents`, en % entero, redondeada a la mitad hacia arriba. */
@@ -161,8 +162,14 @@ export function netWorth(
     valueCents: home.valueCents,
     asOf: home.asOf,
     stale: home.stale,
-    note: home.valueCents === null ? "Aún no me has dicho cuánto vale" : null,
+    note:
+      home.valueCents === null
+        ? "Aún no me has dicho cuánto vale"
+        : home.quarter !== null
+          ? textoEstimacionVivienda(home.quarter)
+          : null,
     ...noOwnership(),
+    estimatedQuarter: home.quarter,
   };
   assets.push(homeItem);
   const assetsCents = assets.reduce((n, a) => n + (a.valueCents ?? 0), 0);

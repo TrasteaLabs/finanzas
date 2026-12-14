@@ -1245,6 +1245,9 @@ export type PanelResponse = z.infer<typeof PanelResponse>;
 // - `POST /api/bank/sync` → `BankSyncResponse`; 429 `ApiError` si la última manual fue hace
 //   menos de 10 min.
 // - `DELETE /api/bank/:aspsp` → `OkResponse` (borra la sesión en Enable Banking y en la base).
+// - 021: `GET /api/bank/aspsps?country=ES` → `BankAspspsResponse`; `POST /api/bank/connect`
+//   (`BankConnectRequest`) → `BankAuthorizeResponse`, con una conexión nueva aunque ya haya otra
+//   del mismo banco; `POST /api/bank/:aspsp/accounts/:ref/link` (`BankLinkRequest`) → `OkResponse`.
 // - Fuera de `/api` y sin token: `GET /enable-banking/callback` con `BankCallbackQuery`. Pinta
 //   una página o, si la autorización empezó en el móvil, redirige a `finanzas://banco` con
 //   `BankAppReturn` (`ok=1`, o `ok=0&motivo=…`).
@@ -1279,16 +1282,24 @@ export type BankConnectionStatus = z.infer<typeof BankConnectionStatus>;
 /** Últimos 4 caracteres del IBAN, para reconocer la cuenta sin enseñarlo entero. */
 const IbanLast4 = z.string().regex(/^[A-Z0-9]{4}$/, "Últimos 4 caracteres del IBAN");
 
-/** Cuenta del banco asociada (por IBAN) a una cuenta propia del manifiesto. */
+/** Cuenta del banco asociada (por IBAN o a mano, 021) a una cuenta propia del libro. */
 export const BankLinkedAccount = z.object({
+  /** Referencia opaca de la cuenta del banco en esta conexión (para desasociarla). */
+  ref: z.string().min(1),
   accountId: Id,
   name: z.string().min(1),
-  ibanLast4: IbanLast4,
+  /** `null` si el banco no da IBAN (una tarjeta) y se asoció a mano. */
+  ibanLast4: IbanLast4.nullable(),
 });
 export type BankLinkedAccount = z.infer<typeof BankLinkedAccount>;
 
-/** Cuenta que el banco devuelve y no está en el manifiesto (tarjeta, PIAS…): se ignora. */
+/**
+ * Cuenta que el banco devuelve sin pareja en el libro (tarjeta, PIAS, la de otra persona…): no se
+ * sincroniza hasta que se asocia a una cuenta o se da de alta (021).
+ */
 export const BankUnlinkedAccount = z.object({
+  /** Referencia opaca de la cuenta del banco en esta conexión (para asociarla). */
+  ref: z.string().min(1),
   /** Nombre que da el banco, o `null` si no da ninguno. */
   name: z.string().min(1).nullable(),
   ibanLast4: IbanLast4.nullable(),
@@ -1296,9 +1307,14 @@ export const BankUnlinkedAccount = z.object({
 export type BankUnlinkedAccount = z.infer<typeof BankUnlinkedAccount>;
 
 export const BankConnection = z.object({
+  /** Identificador de la conexión (021: puede haber dos del mismo banco, `bbva` y `bbva-2`). */
   aspsp: AspspId,
-  /** Nombre para enseñar, p. ej. "BBVA". */
+  /** Nombre del banco en Enable Banking, p. ej. "BBVA". */
   name: z.string().min(1),
+  /** País del banco en Enable Banking. */
+  country: z.string().regex(/^[A-Z]{2}$/),
+  /** De quién es, si se dijo al conectar (p. ej. «de mi pareja»), para distinguir dos del mismo banco. */
+  label: z.string().min(1).nullable(),
   status: BankConnectionStatus,
   /** Hasta cuándo vale el permiso; `null` si nunca se conectó. */
   validUntil: z.iso.datetime().nullable(),
@@ -1376,7 +1392,12 @@ export type BankSyncRun = z.infer<typeof BankSyncRun>;
 export const BankStatusResponse = z.object({
   /** `false` sin `ENABLE_BANKING_APP_ID` o sin la clave: la sección dice «sin configurar». */
   configured: z.boolean(),
+  /** Solo las conexiones que existen (desde el 021 ya no sale un banco «sin conectar»). */
   connections: z.array(BankConnection),
+  /** Autorizaciones en marcha de un banco aún sin conexión (empezadas hace menos de 15 min). */
+  authorizing: z.array(
+    z.object({ name: z.string().min(1), country: z.string(), since: z.iso.datetime() }),
+  ),
   /** Descuadres abiertos de la última sincronización de cada cuenta. */
   mismatches: z.array(BankBalanceMismatch),
   /** Últimas ejecuciones, la más reciente primero (como mucho 14). */
@@ -1391,6 +1412,78 @@ export type BankAuthClient = z.infer<typeof BankAuthClient>;
 /** Cuerpo de `POST /api/bank/:aspsp/authorize`. */
 export const BankAuthorizeRequest = z.strictObject({ client: BankAuthClient });
 export type BankAuthorizeRequest = z.infer<typeof BankAuthorizeRequest>;
+
+/** Cuerpo de `POST /api/bank/connect` (021): conectar un banco nuevo de la lista. */
+export const BankConnectRequest = z.strictObject({
+  client: BankAuthClient,
+  /** Nombre exacto del banco en la lista de Enable Banking. */
+  name: z.string().min(1).max(120),
+  country: z.string().regex(/^[A-Z]{2}$/),
+  /** De quién es (opcional), p. ej. «de mi pareja». */
+  label: z.string().trim().min(1).max(40).optional(),
+});
+export type BankConnectRequest = z.infer<typeof BankConnectRequest>;
+
+/** Un banco que ofrece Enable Banking en un país (`GET /api/bank/aspsps`). */
+export const BankAspsp = z.object({
+  name: z.string().min(1),
+  country: z.string().regex(/^[A-Z]{2}$/),
+  /** Logotipo que da Enable Banking (https), o `null`. */
+  logo: z.url({ protocol: /^https$/ }).nullable(),
+  /** Duración máxima del permiso, en días; `null` si no la dice. */
+  maxConsentDays: z.int().min(1).nullable(),
+  /** Enable Banking lo marca como «beta»: puede fallar más. */
+  beta: z.boolean(),
+});
+export type BankAspsp = z.infer<typeof BankAspsp>;
+
+/**
+ * Países en los que Enable Banking ofrece bancos, con su nombre en español. La lista de cada país
+ * se pide al servidor; España va primero porque es la de por defecto.
+ */
+export const BANK_COUNTRIES = [
+  { code: "ES", name: "España" },
+  { code: "PT", name: "Portugal" },
+  { code: "FR", name: "Francia" },
+  { code: "IT", name: "Italia" },
+  { code: "DE", name: "Alemania" },
+  { code: "NL", name: "Países Bajos" },
+  { code: "BE", name: "Bélgica" },
+  { code: "LU", name: "Luxemburgo" },
+  { code: "AT", name: "Austria" },
+  { code: "IE", name: "Irlanda" },
+  { code: "FI", name: "Finlandia" },
+  { code: "SE", name: "Suecia" },
+  { code: "DK", name: "Dinamarca" },
+  { code: "NO", name: "Noruega" },
+  { code: "PL", name: "Polonia" },
+  { code: "EE", name: "Estonia" },
+  { code: "LV", name: "Letonia" },
+  { code: "LT", name: "Lituania" },
+] as const;
+export const BankCountry = z.enum(BANK_COUNTRIES.map((c) => c.code) as [string, ...string[]]);
+export type BankCountry = z.infer<typeof BankCountry>;
+
+/** `GET /api/bank/aspsps?country=ES`: la lista de bancos, guardada un día en el servidor. */
+export const BankAspspsResponse = z.object({
+  country: z.string().regex(/^[A-Z]{2}$/),
+  aspsps: z.array(BankAspsp),
+  /** Cuándo se pidió a Enable Banking. */
+  fetchedAt: z.iso.datetime(),
+  /**
+   * `true` si Enable Banking no contestó y es la lista guardada de antes (de más de un día). Sin
+   * ninguna guardada, la ruta da error.
+   */
+  stale: z.boolean(),
+});
+export type BankAspspsResponse = z.infer<typeof BankAspspsResponse>;
+
+/**
+ * Cuerpo de `POST /api/bank/:aspsp/accounts/:ref/link` (021): asociar una cuenta del banco sin
+ * pareja a una del libro, o `null` para desasociarla.
+ */
+export const BankLinkRequest = z.strictObject({ accountId: Id.nullable() });
+export type BankLinkRequest = z.infer<typeof BankLinkRequest>;
 
 /** `POST /api/bank/:aspsp/authorize`: la URL del banco que hay que abrir (Custom Tabs o pestaña). */
 export const BankAuthorizeResponse = z.object({ url: z.url({ protocol: /^https$/ }) });

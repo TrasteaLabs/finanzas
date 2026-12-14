@@ -60,7 +60,7 @@ Cuando `docker compose -f infra/docker-compose.yml ps` diga `healthy`, abre http
 
 Lo que la app no sabe clasificar va a Revisión: cuando corriges uno, se crea una regla y los siguientes ya entran solos.
 
-Una vez terminado el asistente, las cuentas se llevan desde la zona «Cuentas» de Ajustes en la web. Se puede dar de alta una cuenta (pide su saldo y su fecha), cambiar su nombre, su IBAN o sus últimos dígitos, archivarla (solo si no tiene dinero dentro o no tiene movimientos) y recuperarla. Las reglas de una cuenta que ya no existe se pueden pasar a otra cuenta.
+Una vez terminado el asistente, las cuentas se llevan desde Ajustes → Cuentas en la web (la portada de Ajustes se explica en el apartado 4). Se puede dar de alta una cuenta (pide su saldo y su fecha), cambiar su nombre, su IBAN o sus últimos dígitos, archivarla (solo si no tiene dinero dentro o no tiene movimientos) y recuperarla. Las reglas de una cuenta que ya no existe se pueden pasar a otra cuenta.
 
 Al importar un extracto con «Detectar por el fichero», la cuenta se reconoce por el IBAN o los últimos dígitos que aparecen en el nombre del fichero, si los escribiste al darla de alta. Si no hay una coincidencia segura, te pregunta la cuenta.
 
@@ -120,7 +120,17 @@ Para que la web abra aunque el servidor no conteste, un service worker guarda la
 
 ## 4. La app de Android
 
-No se reparte compilada: se compila en tu PC. Los pasos están en [`apps/mobile/README.md`](../apps/mobile/README.md). En **Ajustes** de la app se ponen la dirección de Tailscale y el token.
+No se reparte compilada: se compila en tu PC. Los pasos están en [`apps/mobile/README.md`](../apps/mobile/README.md). En **Ajustes › Servidor** de la app, que es la última entrada de la portada, se ponen la dirección de Tailscale y el token.
+
+### Ajustes
+
+La portada de Ajustes (`#/ajustes` en la web) es corta y tiene tres grupos.
+
+- **Tu dinero**: Cuentas, Bancos e Importar un extracto.
+- **Tus movimientos**: Movimientos y Categorías y reglas.
+- **La app**: El mes y el techo, Avisos, Privacidad y Asistente.
+
+Cada entrada dice qué hay dentro y su estado (cuántas cuentas, qué bancos y hasta cuándo, cuántos movimientos esperan revisión, cuántos avisos están encendidos, si el modo privado está puesto) y abre su propia página, con «Volver a Ajustes». El móvil tiene la misma portada, con el mismo orden y los mismos nombres, y «Servidor» al final. Lo que vive en el PC (Cuentas, Importar, Movimientos, Categorías y reglas, Asistente) se abre en la web.
 
 ## 5. El banco, solo (opcional)
 
@@ -128,9 +138,31 @@ En vez de bajar extractos, la app puede traer los movimientos del banco cada ma�
 
 1. Crea una aplicación y su par de claves. La clave privada va en `.finanzas/enable-banking/<id-de-la-aplicación>.pem`, nunca en el repo.
 2. En el `.env`: `ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PRIVATE_KEY_PATH=/config/enable-banking/<id-de-la-aplicación>.pem` y, si entras por Tailscale, `ENABLE_BANKING_REDIRECT_URL=https://<equipo>.<tu-red>.ts.net/enable-banking/callback` (la misma que registres en su panel).
-3. `docker compose -f infra/docker-compose.yml up -d --force-recreate api` y, en la app de Android, **Ajustes › Banco › Conectar**.
+3. `docker compose -f infra/docker-compose.yml up -d --force-recreate api`.
+
+Después, en la web o en la app de Android, entra en **Ajustes → Bancos → Añadir un banco**:
+
+1. Elige el país y busca tu banco en la lista (es la de Enable Banking; se guarda un día y, si Enable Banking no contesta, se enseña la última con un aviso). Salen como mucho 12 a la vez, el resto escribiendo en el buscador.
+2. Al elegirlo, pon «De quién es» si quieres (opcional) y pulsa «Ir a» y el nombre del banco. Se abre la web del banco, donde autorizas. Al volver, la conexión queda hecha.
+3. Las cuentas del banco que no tienen pareja en el libro salen aparte. Cada una se puede asociar a una cuenta que ya tengas, dar de alta como cuenta nueva (pide su saldo, y eso se hace en la web) o dejar sin asociar. Una cuenta del libro solo puede estar asociada a una cuenta del banco, y lo que asociaste a mano se conserva al renovar el permiso.
+
+Puedes tener dos conexiones del mismo banco, por ejemplo la tuya y la de otra persona de la casa. Un banco que no esté en la lista no se puede conectar por aquí, y sus movimientos entran subiendo el extracto en Ajustes → Importar un extracto.
+
+**Modo restringido (el gratuito).** Enable Banking solo deja leer las cuentas que hayas vinculado antes en su [panel](https://enablebanking.com/cp/applications), con la persona que tiene la aplicación, y solo cuentas propias. Si al volver del banco falta una cuenta, vincúlala allí y conecta otra vez. Para el banco de otra persona hace falta un contrato con ellos. Conectar su banco aquí deja sus cuentas en el libro y nada más, sin llevar gastos compartidos.
 
 El permiso del banco caduca (con BBVA, a los 180 días); la app avisa antes y se renueva desde el móvil. Las notas de cómo funciona están en [`docs/investigacion/enable-banking.md`](investigacion/enable-banking.md).
+
+### La vivienda, al día sola (opcional)
+
+En la web, en `#/vivienda`, **Actualizar sola** pide el valor de partida (la compra o una tasación), su fecha y la comunidad autónoma. El servidor mira una vez al día (y al encender el servidor o al poner un valor a mano) el índice de precios de vivienda del INE, el general de tu comunidad, que sale por trimestres. Con cada trimestre nuevo apunta un valor estimado, que es el de partida multiplicado por el índice del último trimestre y dividido por el del trimestre de partida, redondeado al céntimo, con fecha del último día de ese trimestre.
+
+- Un valor puesto a mano después pasa a ser el nuevo punto de partida.
+- Si el INE no contesta, se queda el último valor y se prueba al día siguiente. Nunca apunta un cero ni un valor a medias.
+- Si el trimestre de partida aún no está publicado, vale lo que pusiste hasta que salga.
+- Se puede apagar cuando quieras.
+- En Patrimonio, la vivienda estimada dice «Estimado con el índice de precios de vivienda del INE» y el trimestre.
+
+Es una estimación del mercado de tu comunidad, no una tasación de tu casa. Necesita que el servidor salga a internet hacia `servicios.ine.es`. Es solo una conexión de salida, y el servidor sigue sin exponerse.
 
 ## 6. Que la inteligencia artificial clasifique (opcional)
 

@@ -290,6 +290,21 @@ export const Valuation = z.object({
 });
 export type Valuation = z.infer<typeof Valuation>;
 
+/** De dónde sale un valor: puesto a mano o estimado con el índice del INE (encargo 021). */
+export const ValuationSource = z.enum(["MANUAL", "ESTIMATED"]);
+export type ValuationSource = z.infer<typeof ValuationSource>;
+
+/** Un trimestre del INE: «2025T4». */
+export const Quarter = z.string().regex(/^\d{4}T[1-4]$/);
+export type Quarter = z.infer<typeof Quarter>;
+
+/** Un valor guardado, con su origen; los estimados llevan el trimestre del índice que usaron. */
+export const ValuationEntry = Valuation.extend({
+  source: ValuationSource.default("MANUAL"),
+  quarter: Quarter.nullable().default(null),
+});
+export type ValuationEntry = z.infer<typeof ValuationEntry>;
+
 /**
  * Lo que se sabe del valor de algo: el último valor (o, en una cuenta, ese valor más lo aportado
  * desde entonces; sin valor a mano, el saldo del libro con \`asOf: null\`), de cuándo es y si ya es
@@ -300,9 +315,76 @@ export const ValuationInfo = z.object({
   valueCents: Cents.nullable(),
   asOf: z.iso.date().nullable(),
   stale: z.boolean(),
-  history: z.array(Valuation),
+  history: z.array(ValuationEntry),
+  /** Origen del último valor (`null` sin valor o en una cuenta sin valor a mano). */
+  source: ValuationSource.nullable().default(null),
+  /** El trimestre del índice si el último valor es estimado. */
+  quarter: Quarter.nullable().default(null),
 });
 export type ValuationInfo = z.infer<typeof ValuationInfo>;
+
+// ---------------------------------------------------------------------------
+// Vivienda que se actualiza sola con el índice de precios de vivienda del INE (encargo 021)
+// ---------------------------------------------------------------------------
+
+/** Las comunidades autónomas (y Ceuta y Melilla) del índice de precios de vivienda del INE. */
+export const HOME_REGIONS = [
+  { id: "andalucia", name: "Andalucía" },
+  { id: "aragon", name: "Aragón" },
+  { id: "asturias", name: "Asturias" },
+  { id: "baleares", name: "Illes Balears" },
+  { id: "canarias", name: "Canarias" },
+  { id: "cantabria", name: "Cantabria" },
+  { id: "castilla-leon", name: "Castilla y León" },
+  { id: "castilla-la-mancha", name: "Castilla-La Mancha" },
+  { id: "cataluna", name: "Cataluña" },
+  { id: "valenciana", name: "Comunitat Valenciana" },
+  { id: "extremadura", name: "Extremadura" },
+  { id: "galicia", name: "Galicia" },
+  { id: "madrid", name: "Comunidad de Madrid" },
+  { id: "murcia", name: "Región de Murcia" },
+  { id: "navarra", name: "Navarra" },
+  { id: "pais-vasco", name: "País Vasco" },
+  { id: "rioja", name: "La Rioja" },
+  { id: "ceuta", name: "Ceuta" },
+  { id: "melilla", name: "Melilla" },
+] as const;
+export const HomeRegion = z.enum(
+  HOME_REGIONS.map((r) => r.id) as [HomeRegionId, ...HomeRegionId[]],
+);
+type HomeRegionId = (typeof HOME_REGIONS)[number]["id"];
+export type HomeRegion = z.infer<typeof HomeRegion>;
+
+/**
+ * `GET /api/home-estimate`: si la vivienda se actualiza sola. El punto de partida es siempre el
+ * último valor puesto a mano; cada trimestre nuevo del INE apunta un valor estimado.
+ */
+export const HomeEstimate = z.object({
+  enabled: z.boolean(),
+  region: HomeRegion.nullable(),
+  /** El último valor puesto a mano, que es el punto de partida (`null` si aún no hay ninguno). */
+  base: z.object({ valueCents: Cents, asOf: z.iso.date() }).nullable(),
+  /** El trimestre del último valor estimado, o `null` si aún no hay ninguno desde el punto de partida. */
+  quarter: Quarter.nullable(),
+  /** El trimestre del punto de partida aún no está publicado: hasta que salga, vale lo de partida. */
+  waitingBaseQuarter: z.boolean(),
+  /** La última consulta al INE: el día, si fue bien y, si no, por qué (en llano). */
+  lastCheck: z
+    .object({ date: z.iso.date(), ok: z.boolean(), error: z.string().nullable() })
+    .nullable(),
+});
+export type HomeEstimate = z.infer<typeof HomeEstimate>;
+
+/**
+ * `PUT /api/home-estimate`: encender o apagar. Para encender hace falta la comunidad y un punto de
+ * partida (el que se manda aquí, que se guarda como valor a mano, o el último que ya haya).
+ */
+export const PutHomeEstimate = z.strictObject({
+  enabled: z.boolean(),
+  region: HomeRegion.optional(),
+  base: z.object({ valueCents: Cents.min(1), asOf: z.iso.date() }).optional(),
+});
+export type PutHomeEstimate = z.infer<typeof PutHomeEstimate>;
 
 /** Una regla «concepto → cuenta»: lo que llega de BBVA con ese texto es una transferencia a esa cuenta. */
 export const TransferRule = z.object({
@@ -349,6 +431,8 @@ export const NetWorthItem = z.object({
   ownedPct: z.int().min(0).max(100).nullable().default(null),
   /** Qué falta para calcularlo: `VALUE` (sin valor), `PENDING` (una deuda sin saldo) o `LOAN` (sin deuda vinculada). */
   ownedMissing: z.enum(["VALUE", "PENDING", "LOAN"]).nullable().default(null),
+  /** Solo en la vivienda: el trimestre del índice del INE si su valor es estimado (encargo 021). */
+  estimatedQuarter: Quarter.nullable().default(null),
 });
 export type NetWorthItem = z.infer<typeof NetWorthItem>;
 

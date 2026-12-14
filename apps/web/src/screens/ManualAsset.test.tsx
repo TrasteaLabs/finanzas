@@ -205,9 +205,18 @@ describe("Vivienda", () => {
     history: [],
     ...over,
   });
+  const sola = (over: Record<string, unknown> = {}) => ({
+    enabled: false,
+    region: null,
+    base: { valueCents: 21_500_000, asOf: "2026-03-14" },
+    quarter: null,
+    waitingBaseQuarter: false,
+    lastCheck: null,
+    ...over,
+  });
 
   it("con valor: la cifra con su fecha y el formulario para cambiarla", async () => {
-    const { api } = fakeApi({ "GET /api/valuations": home() });
+    const { api } = fakeApi({ "GET /api/valuations": home(), "GET /api/home-estimate": sola() });
     renderWithApi(<Vivienda today={TODAY} />, api);
     expect(await screen.findByRole("heading", { name: "Valor de la vivienda" })).toBeTruthy();
     expect(screen.getByText(/valor del 14\/03\/2026 · lo escribiste tú/)).toBeTruthy();
@@ -216,7 +225,10 @@ describe("Vivienda", () => {
   });
 
   it("con más de 12 meses sale el aviso", async () => {
-    const { api } = fakeApi({ "GET /api/valuations": home({ asOf: "2025-10-09", stale: true }) });
+    const { api } = fakeApi({
+      "GET /api/valuations": home({ asOf: "2025-10-09", stale: true }),
+      "GET /api/home-estimate": sola(),
+    });
     renderWithApi(<Vivienda today={TODAY} />, api);
     expect(
       await screen.findByText(
@@ -230,6 +242,7 @@ describe("Vivienda", () => {
     let state: unknown = home({ valueCents: null, asOf: null });
     const { api, calls } = fakeApi({
       "GET /api/valuations": () => state,
+      "GET /api/home-estimate": sola({ base: null }),
       "PUT /api/valuations": () => {
         state = home({ valueCents: 21_500_000 });
         return state;
@@ -253,5 +266,98 @@ describe("Vivienda", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Valor de la vivienda" })).toBeTruthy(),
     );
+  });
+
+  it("estimada: dice de dónde sale la cifra y no avisa de valor viejo", async () => {
+    const { api } = fakeApi({
+      "GET /api/valuations": home({
+        valueCents: 23_000_000,
+        asOf: "2026-06-30",
+        source: "ESTIMATED",
+        quarter: "2026T2",
+      }),
+      "GET /api/home-estimate": sola({ enabled: true, region: "madrid", quarter: "2026T2" }),
+    });
+    renderWithApi(<Vivienda today={TODAY} />, api);
+    expect(
+      await screen.findByText(
+        "Estimado con el índice de precios de vivienda del INE, 2.º trimestre de 2026",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/más de 12 meses/)).toBeNull();
+    expect(await screen.findByText(/Comunidad de Madrid/)).toBeTruthy();
+    expect(screen.getByText("Último trimestre usado: 2.º trimestre de 2026.")).toBeTruthy();
+  });
+
+  it("«Actualizar sola»: pide comunidad, enciende con el valor de partida y dice qué pasó", async () => {
+    const user = userEvent.setup();
+    let estado = sola();
+    const { api, calls } = fakeApi({
+      "GET /api/valuations": home(),
+      "GET /api/home-estimate": () => estado,
+      "PUT /api/home-estimate": () => {
+        estado = sola({ enabled: true, region: "galicia", quarter: "2026T3" });
+        return estado;
+      },
+    });
+    renderWithApi(<Vivienda today={TODAY} />, api);
+    await user.click(await screen.findByRole("button", { name: "Actualizar sola" }));
+    // Viene relleno con el último valor a mano.
+    expect((screen.getByLabelText("Valor de partida (€)") as HTMLInputElement).value).toBe(
+      "215000,00",
+    );
+    expect((screen.getByLabelText("Con fecha de") as HTMLInputElement).value).toBe("2026-03-14");
+    await user.click(screen.getByRole("button", { name: "Encender" }));
+    expect(screen.getByRole("alert").textContent).toBe("Elige la comunidad autónoma.");
+    await user.selectOptions(screen.getByLabelText("Comunidad autónoma"), "galicia");
+    await user.click(screen.getByRole("button", { name: "Encender" }));
+    expect(
+      await screen.findByText("Encendida. Valor estimado con el 3.er trimestre de 2026."),
+    ).toBeTruthy();
+    // El valor de partida es el mismo que ya había: no se vuelve a guardar.
+    expect(calls.find((c) => c.key === "PUT /api/home-estimate")?.body).toEqual({
+      enabled: true,
+      region: "galicia",
+    });
+  });
+
+  it("con otro valor de partida, lo manda; y se puede apagar", async () => {
+    const user = userEvent.setup();
+    let estado = sola();
+    const { api, calls } = fakeApi({
+      "GET /api/valuations": home(),
+      "GET /api/home-estimate": () => estado,
+      "PUT /api/home-estimate": (body: unknown) => {
+        const on = (body as { enabled: boolean }).enabled;
+        estado = on
+          ? sola({
+              enabled: true,
+              region: "rioja",
+              lastCheck: { date: "2026-11-12", ok: false, error: "No se pudo hablar con el INE." },
+            })
+          : sola({ region: "rioja" });
+        return estado;
+      },
+    });
+    renderWithApi(<Vivienda today={TODAY} />, api);
+    await user.click(await screen.findByRole("button", { name: "Actualizar sola" }));
+    const valor = screen.getByLabelText("Valor de partida (€)");
+    await user.clear(valor);
+    await user.type(valor, "180000");
+    fireEvent.change(screen.getByLabelText("Con fecha de"), { target: { value: "2019-06-01" } });
+    await user.selectOptions(screen.getByLabelText("Comunidad autónoma"), "rioja");
+    await user.click(screen.getByRole("button", { name: "Encender" }));
+    expect(await screen.findByText(/El INE no ha contestado/)).toBeTruthy();
+    expect(calls.find((c) => c.key === "PUT /api/home-estimate")?.body).toEqual({
+      enabled: true,
+      region: "rioja",
+      base: { valueCents: 18_000_000, asOf: "2019-06-01" },
+    });
+    expect(await screen.findByText(/no se pudo actualizar/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Apagar" }));
+    expect(await screen.findByText("Apagada: el valor se queda como está.")).toBeTruthy();
+    expect(calls.filter((c) => c.key === "PUT /api/home-estimate").at(-1)?.body).toEqual({
+      enabled: false,
+    });
   });
 });

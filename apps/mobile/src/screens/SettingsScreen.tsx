@@ -1,6 +1,13 @@
-import { SELLO, versionTexto } from "@finanzas/panel";
+import {
+  type EntradaAjustesId,
+  estadoPrivacidad,
+  estadoRevision,
+  GRUPOS_AJUSTES,
+  SELLO,
+  versionTexto,
+} from "@finanzas/panel";
 import { type ReactNode, useEffect, useState } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, BackHandler, Linking, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import {
   BARRA_ALTO,
   BarraSuperior,
@@ -8,6 +15,7 @@ import {
   campo,
   FilaDato,
   HUECO,
+  type IconoName,
   Pildora,
   Texto as Text,
   texto,
@@ -23,44 +31,69 @@ import { maskToken, normalizeBaseUrl, testConnection } from "../sync/connection"
 import { permissionState } from "./alerts/AlertsCards";
 import { BankSection } from "./BankSection";
 
+/** Las entradas del móvil: las de la web y, al final, la conexión con el servidor. */
+export type EntradaMovil = EntradaAjustesId | "servidor";
+
+/** El estado de cada entrada, en una línea (lo que no se sabe, no sale). */
+export type EstadosAjustes = Partial<Record<EntradaMovil, string>>;
+
 type Props = {
   onChanged: () => void;
   periodo?: MesApi;
   techo?: TechoApi;
   plan?: PlanApi;
-  /** Abre una pantalla de la web del PC (Importar, Categorías, Movimientos, el asistente). */
+  /** Abre una pantalla de la web del PC (Cuentas, Importar, Categorías, Movimientos, el asistente). */
   abrirWeb?: (path: string) => void;
+  /** Lo que espera en Revisión: el estado de «Movimientos». */
+  pendientes?: number;
+  /** Los estados que hay que pedir al servidor (cuentas y bancos). */
+  cargarEstados?: () => Promise<EstadosAjustes>;
 };
 
-/** Una zona de Ajustes (013): su título y sus tarjetas. */
-function Zona({ titulo, children }: { titulo: string; children: ReactNode }) {
-  const tx = texto(useTema());
-  return (
-    <View style={styles.zona}>
-      <Text style={[tx.titulo, styles.zonaT]} accessibilityRole="header">
-        {titulo}
-      </Text>
-      {children}
-    </View>
-  );
-}
+/** Lo que vive en la web del PC y se abre allí desde la portada (021, como en la web). */
+export const EN_LA_WEB: Partial<Record<EntradaAjustesId, string>> = {
+  cuentas: "#/ajustes/cuentas",
+  importar: "#/importar",
+  movimientos: "#/movimientos",
+  categorias: "#/categorias",
+  asistente: "#/ajustes/asistente",
+};
 
-/** Lo que salió del raíl y vive en la web del PC: se abre desde «Datos» (013). */
-export const DATOS_WEB = [
-  { path: "#/importar", nombre: "Importar", sub: "Subir un extracto (CSV o Norma 43)." },
-  {
-    path: "#/categorias",
-    nombre: "Categorías y reglas",
-    sub: "Cómo se clasifica cada movimiento.",
-  },
-  { path: "#/movimientos", nombre: "Movimientos", sub: "Todos, con filtros." },
-] as const;
+/** La entrada que solo tiene el móvil, al final de «La app». */
+const SERVIDOR = {
+  id: "servidor" as const,
+  titulo: "Servidor",
+  icono: "settings" as IconoName,
+  texto: "La dirección y el token para hablar con tu servidor.",
+};
+
+/** La portada, como en la web (mismo orden y mismos nombres), con el servidor al final. */
+export const GRUPOS_MOVIL = GRUPOS_AJUSTES.map((g, i, todos) => ({
+  titulo: g.titulo,
+  entradas: [
+    ...g.entradas.map((e) => ({ ...e, icono: e.icono as IconoName })),
+    ...(i === todos.length - 1 ? [SERVIDOR] : []),
+  ],
+}));
+
+const TITULO: Record<EntradaMovil, string> = Object.fromEntries(
+  GRUPOS_MOVIL.flatMap((g) => g.entradas.map((e) => [e.id, e.titulo])),
+) as Record<EntradaMovil, string>;
 
 /**
- * Ajustes del móvil (013), por zonas como en la web: «Plan» (el mes, el techo y la cuenta común),
- * «Avisos», «Privacidad», «Datos» (el banco, lo que vive en la web y el servidor) y «Asistente».
+ * Ajustes del móvil (021): la portada con las mismas entradas que la web, cada una con su estado.
+ * Lo que vive en el PC se abre en la web; lo demás, en su página aquí, con «Volver a Ajustes» (y
+ * el botón atrás de Android).
  */
-export function SettingsScreen({ onChanged, periodo, techo, plan, abrirWeb }: Props) {
+export function SettingsScreen({
+  onChanged,
+  periodo,
+  techo,
+  plan,
+  abrirWeb,
+  pendientes,
+  cargarEstados,
+}: Props) {
   const privacidad = usePrivacy();
   const t = useTema();
   const tx = texto(t);
@@ -72,6 +105,29 @@ export function SettingsScreen({ onChanged, periodo, techo, plan, abrirWeb }: Pr
   const [testing, setTesting] = useState(false);
   const [permiso, setPermiso] = useState<{ granted: boolean; canAskAgain: boolean } | null>(null);
   const { fuera, alDesplazar } = useTituloFuera();
+  const [abierta, setAbierta] = useState<EntradaMovil | null>(null);
+  const [remotos, setRemotos] = useState<EstadosAjustes>({});
+
+  // Al enseñar la portada (también al volver de una página, p. ej. tras guardar el servidor).
+  useEffect(() => {
+    if (!cargarEstados || abierta !== null) return;
+    let vivo = true;
+    void cargarEstados()
+      .then((e) => vivo && setRemotos(e))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [cargarEstados, abierta]);
+
+  useEffect(() => {
+    if (abierta === null) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setAbierta(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [abierta]);
 
   useEffect(() => {
     void settingsStore.load().then((s) => {
@@ -110,36 +166,87 @@ export function SettingsScreen({ onChanged, periodo, techo, plan, abrirWeb }: Pr
     setResult(outcome.ok ? "Conectado. Todo en orden." : outcome.message);
   };
 
-  return (
-    <View style={styles.flex}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        onScroll={alDesplazar}
-        scrollEventThrottle={16}
-      >
-        <Text style={tx.pantalla} accessibilityRole="header">
-          Ajustes
-        </Text>
-        {(periodo || techo || plan) && (
-          <Zona titulo="Plan">
+  const notificaciones =
+    permiso === null
+      ? undefined
+      : `Notificaciones ${permissionState(permiso) === "granted" ? "activadas" : "apagadas"}`;
+  const estados: EstadosAjustes = {
+    ...remotos,
+    ...(pendientes === undefined ? {} : { movimientos: estadoRevision(pendientes) }),
+    ...(notificaciones === undefined ? {} : { avisos: notificaciones }),
+    privacidad: estadoPrivacidad(privacidad.hidden),
+    servidor: savedToken ? "Conectado con token guardado" : "Sin token guardado",
+  };
+  const hayPlan = Boolean(periodo || techo || plan);
+
+  const abrir = (id: EntradaMovil) => {
+    const web = id === "servidor" ? undefined : EN_LA_WEB[id];
+    if (web) abrirWeb?.(web);
+    else setAbierta(id);
+  };
+
+  const portada = (
+    <>
+      <Text style={tx.pantalla} accessibilityRole="header">
+        Ajustes
+      </Text>
+      {GRUPOS_MOVIL.map((g) => {
+        const entradas = g.entradas.filter((e) => {
+          if (e.id === "plan") return hayPlan;
+          if (e.id !== "servidor" && EN_LA_WEB[e.id]) return Boolean(abrirWeb);
+          return true;
+        });
+        if (entradas.length === 0) return null;
+        return (
+          <View key={g.titulo} style={styles.zona}>
+            <Text style={[tx.titulo, styles.zonaT]} accessibilityRole="header">
+              {g.titulo}
+            </Text>
+            <Cristal>
+              {entradas.map((e) => (
+                <FilaDato
+                  key={e.id}
+                  icono={e.icono}
+                  nombre={e.titulo}
+                  sub={estados[e.id] ?? e.texto}
+                  lineasSub={2}
+                  onPress={() => abrir(e.id)}
+                />
+              ))}
+            </Cristal>
+          </View>
+        );
+      })}
+      {/* Acerca de (016): la versión y el sello, al pie de Ajustes. */}
+      <View style={styles.acerca} accessible accessibilityLabel={`${versionTexto()}. ${SELLO}`}>
+        <Text style={tx.pie}>{versionTexto()}</Text>
+        <Text style={tx.pie}>{SELLO}</Text>
+      </View>
+    </>
+  );
+
+  const pagina = (id: EntradaMovil): ReactNode => {
+    switch (id) {
+      case "bancos":
+        return <BankSection onChanged={onChanged} />;
+      case "plan":
+        return (
+          <>
             {periodo && (
               <Cristal titulo="El mes empieza">
                 <MesEmpieza api={periodo} onChanged={onChanged} />
               </Cristal>
             )}
-
             {techo && (
               <Cristal titulo="Techo de gasto del mes">
                 <TechoAjuste api={techo} onChanged={onChanged} />
               </Cristal>
             )}
-
             {plan && <CuentaComunAjustes api={plan} />}
-          </Zona>
-        )}
-
-        <Zona titulo="Avisos">
+          </>
+        );
+      case "avisos":
+        return (
           <Cristal titulo="Notificaciones">
             <Text style={tx.sub}>
               La app avisa con una notificación cuando hay algo que mirar (un recibo que no llega,
@@ -174,11 +281,16 @@ export function SettingsScreen({ onChanged, periodo, techo, plan, abrirWeb }: Pr
                 />
               </View>
             )}
-            <Text style={tx.pie}>Los avisos se cambian en Ajustes de la web.</Text>
+            <Text style={tx.pie}>Qué te aviso y cuándo se cambia en Ajustes de la web.</Text>
+            {abrirWeb && (
+              <View style={styles.buttons}>
+                <Pildora label="Abrir en la web" onPress={() => abrirWeb("#/ajustes/avisos")} />
+              </View>
+            )}
           </Cristal>
-        </Zona>
-
-        <Zona titulo="Privacidad">
+        );
+      case "privacidad":
+        return (
           <Cristal titulo="Modo privado">
             <Text style={tx.sub}>
               Con el modo privado, los importes salen tapados en la app y en los widgets.
@@ -191,23 +303,10 @@ export function SettingsScreen({ onChanged, periodo, techo, plan, abrirWeb }: Pr
               />
             </View>
           </Cristal>
-        </Zona>
-
-        <Zona titulo="Datos">
-          <BankSection onChanged={onChanged} />
-          {abrirWeb && (
-            <Cristal titulo="En la web del PC">
-              {DATOS_WEB.map((d) => (
-                <FilaDato
-                  key={d.path}
-                  nombre={d.nombre}
-                  sub={d.sub}
-                  onPress={() => abrirWeb(d.path)}
-                />
-              ))}
-            </Cristal>
-          )}
-          <Cristal titulo="Servidor">
+        );
+      case "servidor":
+        return (
+          <Cristal>
             <Text style={tx.etiqueta}>Dirección (la de Tailscale)</Text>
             <TextInput
               {...input}
@@ -240,28 +339,35 @@ export function SettingsScreen({ onChanged, periodo, techo, plan, abrirWeb }: Pr
             </View>
             {result !== null && <Text style={tx.fuerte}>{result}</Text>}
           </Cristal>
-        </Zona>
+        );
+      default:
+        return null;
+    }
+  };
 
-        <Zona titulo="Asistente">
-          <Cristal titulo="Lo que sabe Claude de ti">
-            <Text style={tx.sub}>
-              Lo que le cuentas a Claude para que te entienda se escribe en Ajustes de la web.
-            </Text>
-            {abrirWeb && (
-              <View style={styles.buttons}>
-                <Pildora label="Abrir en la web" onPress={() => abrirWeb("#/ajustes")} />
-              </View>
-            )}
-          </Cristal>
-        </Zona>
-
-        {/* Acerca de (016): la versión y el sello, al pie de Ajustes. */}
-        <View style={styles.acerca} accessible accessibilityLabel={`${versionTexto()}. ${SELLO}`}>
-          <Text style={tx.pie}>{versionTexto()}</Text>
-          <Text style={tx.pie}>{SELLO}</Text>
-        </View>
+  return (
+    <View style={styles.flex}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        onScroll={alDesplazar}
+        scrollEventThrottle={16}
+      >
+        {abierta === null ? (
+          portada
+        ) : (
+          <>
+            <View style={styles.cabeza}>
+              <Pildora label="Volver a Ajustes" onPress={() => setAbierta(null)} />
+              <Text style={tx.pantalla} accessibilityRole="header">
+                {TITULO[abierta]}
+              </Text>
+            </View>
+            {pagina(abierta)}
+          </>
+        )}
       </ScrollView>
-      <BarraSuperior titulo="Ajustes" visible={fuera} />
+      <BarraSuperior titulo={abierta === null ? "Ajustes" : TITULO[abierta]} visible={fuera} />
     </View>
   );
 }
@@ -277,4 +383,5 @@ const styles = StyleSheet.create({
   zona: { gap: HUECO.entre },
   zonaT: { marginTop: 8 },
   acerca: { marginTop: 16 },
+  cabeza: { gap: 8, alignItems: "flex-start" },
 });

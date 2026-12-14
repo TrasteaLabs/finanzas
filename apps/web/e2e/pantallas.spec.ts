@@ -117,7 +117,7 @@ for (const modo of MODOS) {
 
     // Banco (en las pruebas no está configurado: lo dice).
     await page.goto("/#/banco");
-    await expect(page.getByRole("heading", { name: "Banco" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Bancos", level: 2 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sincronizar ahora" })).toBeVisible();
     await sinFallosDeAxe(page, "banco");
     await captura(page, `banco-${modo.name}`);

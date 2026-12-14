@@ -169,7 +169,7 @@ export function CuentasAjustes({ now = () => new Date() }: { now?: () => Date })
   return (
     <section ref={zona} className="cristal tarjeta ajuste-grupo" aria-label="Tus cuentas">
       <div className="t-cab">
-        <h4>Tus cuentas</h4>
+        <h3>Tus cuentas</h3>
       </div>
       <Status s={s} filas={3}>
         {(d) => {

@@ -7,7 +7,7 @@ import { rowCounts, TOKEN, testManifest } from "../server/test-support";
 import { BankConnectorError } from "./connector";
 import { EnableBankingConnector } from "./enable-banking";
 import { FakeEnableBanking } from "./fake-enable-banking";
-import { AUTH_TTL_MS, BankService } from "./service";
+import { AUTH_TTL_MS, accountRef, BankService } from "./service";
 
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const REDIRECT = "http://localhost:8787/enable-banking/callback";
@@ -107,7 +107,10 @@ describe("POST /api/bank/:aspsp/authorize", () => {
       aspsp: { name: "BBVA", country: "ES" },
       redirect_url: REDIRECT,
     });
-    expect((await t.status()).connections[0]?.authorizingSince).toBe(new Date(START).toISOString());
+    // Aún sin conexión: sale aparte, en `authorizing`.
+    expect((await t.status()).authorizing).toEqual([
+      { name: "BBVA", country: "ES", since: new Date(START).toISOString() },
+    ]);
   });
 
   it("dos authorize simultáneos al mismo banco: una sola llamada a /auth y el otro 409", async () => {
@@ -143,7 +146,7 @@ describe("POST /api/bank/:aspsp/authorize", () => {
     const res = await t.authorize();
     expect(res.status).toBe(502);
     expect(res.body.error).toMatch(/dirección de vuelta/);
-    expect((await t.status()).connections[0]?.authorizingSince).toBeNull();
+    expect((await t.status()).authorizing).toEqual([]);
     expect((await t.authorize()).status).toBe(200);
   });
 
@@ -180,6 +183,8 @@ describe("GET /enable-banking/callback", () => {
       {
         aspsp: "bbva",
         name: "BBVA",
+        country: "ES",
+        label: null,
         status: "ACTIVE",
         validUntil: "2027-05-04T07:00:00.000Z",
         daysLeft: 179,
@@ -187,8 +192,10 @@ describe("GET /enable-banking/callback", () => {
         lastSyncOk: null,
         lastError: null,
         authorizingSince: null,
-        accounts: [{ accountId: "a", name: "Cuenta A", ibanLast4: "1111" }],
-        unlinkedAccounts: [{ name: "Tarjeta", ibanLast4: null }],
+        accounts: [
+          { ref: accountRef("uid-personal"), accountId: "a", name: "Cuenta A", ibanLast4: "1111" },
+        ],
+        unlinkedAccounts: [{ ref: accountRef("uid-tarjeta"), name: "Tarjeta", ibanLast4: null }],
       },
     ]);
   });
@@ -255,7 +262,7 @@ describe("GET /enable-banking/callback", () => {
     const res = await t.callback({ state: t.lastState(), error: "access_denied" });
     expect(res.headers.get("location")).toBe("finanzas://banco?ok=0&motivo=CANCELLED");
     expect(t.api.callsTo("POST", "/sessions")).toHaveLength(0);
-    expect((await t.status()).connections[0]?.status).toBe("NOT_CONFIGURED");
+    expect((await t.status()).connections).toEqual([]);
   });
 
   it("error del banco que no es cancelar (server_error) → BANK_ERROR, no CANCELLED", async () => {
@@ -415,9 +422,7 @@ describe("GET /api/bank/status", () => {
     const t = setup({ configured: false });
     const status = await t.status();
     expect(status.configured).toBe(false);
-    expect(status.connections).toMatchObject([
-      { aspsp: "bbva", status: "NOT_CONFIGURED", validUntil: null },
-    ]);
+    expect(status.connections).toEqual([]);
     const res = await t.authorize();
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/no tiene configurado Enable Banking/);

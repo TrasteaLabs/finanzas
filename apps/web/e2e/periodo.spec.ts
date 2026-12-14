@@ -36,6 +36,11 @@ test("cambiar a «El día que cobro» pone el rango en Ajustes y en el detalle d
   await ajustes.focus();
   await expect(ajustes).toBeFocused();
   await page.keyboard.press("Enter");
+  // La portada de Ajustes (021): «El mes empieza» está en «El mes y el techo».
+  const plan = page.getByRole("link", { name: /^El mes y el techo/ });
+  await plan.focus();
+  await expect(plan).toBeFocused();
+  await page.keyboard.press("Enter");
   const grupo = page.getByRole("region", { name: "El mes empieza" });
   await expect(grupo).toBeVisible();
   await expect(grupo.getByTestId("mes-resultante")).toHaveText("Ahora: Noviembre");

@@ -1,5 +1,18 @@
 export { SELLO, VERSION_APP, versionTexto } from "./acerca";
 export {
+  type ConexionEstado,
+  ENTRADAS_AJUSTES,
+  type EntradaAjustes,
+  type EntradaAjustesId,
+  estadoAvisos,
+  estadoBancos,
+  estadoCuentas,
+  estadoPrivacidad,
+  estadoRevision,
+  GRUPOS_AJUSTES,
+  type GrupoAjustes,
+} from "./ajustes";
+export {
   ALERT_TEXTS,
   type AlertFactsText,
   type AlertTarget,
@@ -17,6 +30,15 @@ export {
   weekLines,
   weekNotificationText,
 } from "./alerts";
+export {
+  buscarBancos,
+  conexionesDe,
+  ESTADO_CONEXION,
+  nombreConexion,
+  PANEL_ENABLE_BANKING,
+  plegar,
+  TEXTOS_BANCOS,
+} from "./bancos";
 export {
   amountText,
   BILL_TEXTS,
@@ -218,4 +240,10 @@ export {
   TEXTS,
   type WorthCardView,
 } from "./view";
+export {
+  type FilaTengoDatos,
+  subTengo,
+  textoEstimacionVivienda,
+  trimestreEnPalabras,
+} from "./vivienda";
 export { sinComentarios, VOZ_PROHIBIDA, vozProhibida } from "./voz";

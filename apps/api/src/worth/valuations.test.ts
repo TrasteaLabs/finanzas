@@ -56,6 +56,8 @@ describe("sin valor: null, nunca 0 €", () => {
       asOf: null,
       stale: false,
       history: [],
+      source: null,
+      quarter: null,
     });
   });
 
@@ -96,6 +98,8 @@ describe("valor a mano + aportaciones posteriores", () => {
       target: "home",
       valueCents: 21_500_000,
       asOf: "2026-06-01",
+      source: "MANUAL",
+      quarter: null,
     });
     put("home", 21_700_000, "2026-06-01");
     expect(latestValuation(db, "home")?.valueCents).toBe(21_700_000);

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   AspspId,
+  BANK_COUNTRIES,
   BankAppReturn,
+  BankAspspsResponse,
   BankAuthorizeRequest,
   BankAuthorizeResponse,
   BankCallbackQuery,
   BankConnection,
+  BankConnectRequest,
+  BankCountry,
+  BankLinkRequest,
   BankStatusResponse,
   BankSyncResponse,
   type BankSyncRun,
@@ -14,6 +19,8 @@ import {
 const connection = {
   aspsp: "bbva",
   name: "BBVA",
+  country: "ES",
+  label: null,
   status: "ACTIVE",
   validUntil: "2027-05-04T07:00:00.000Z",
   daysLeft: 180,
@@ -21,8 +28,11 @@ const connection = {
   lastSyncOk: true,
   lastError: null,
   authorizingSince: null,
-  accounts: [{ accountId: "bbva-personal", name: "BBVA personal", ibanLast4: "1234" }],
-  unlinkedAccounts: [{ name: "Tarjeta", ibanLast4: null }],
+  accounts: [
+    { ref: "r1", accountId: "bbva-personal", name: "BBVA personal", ibanLast4: "1234" },
+    { ref: "r3", accountId: "bbva-tarjeta", name: "Tarjeta BBVA", ibanLast4: null },
+  ],
+  unlinkedAccounts: [{ ref: "r2", name: "Tarjeta", ibanLast4: null }],
 };
 
 const run: BankSyncRun = {
@@ -55,6 +65,7 @@ const run: BankSyncRun = {
 const status = {
   configured: true,
   connections: [connection],
+  authorizing: [{ name: "Mock ASPSP", country: "ES", since: "2026-11-05T07:00:00.000Z" }],
   mismatches: [
     {
       accountId: "bbva-personal",
@@ -101,9 +112,11 @@ describe("contratos de /api/bank", () => {
       { ...connection, daysLeft: 1.5 },
       { ...connection, validUntil: "2027-05-04" },
       { ...connection, lastError: "" },
-      { ...connection, accounts: [{ accountId: "x", name: "X", ibanLast4: "ES12345" }] },
-      { ...connection, unlinkedAccounts: [{ name: "", ibanLast4: null }] },
+      { ...connection, accounts: [{ ref: "r", accountId: "x", name: "X", ibanLast4: "ES12345" }] },
+      { ...connection, accounts: [{ accountId: "x", name: "X", ibanLast4: null }] },
+      { ...connection, unlinkedAccounts: [{ ref: "r", name: "", ibanLast4: null }] },
       { ...connection, aspsp: "BBVA" },
+      { ...connection, country: "España" },
     ];
     for (const b of bad) expect(BankConnection.safeParse(b).success).toBe(false);
     const { authorizingSince: _, ...missing } = connection;
@@ -116,6 +129,7 @@ describe("contratos de /api/bank", () => {
       BankStatusResponse.parse({
         configured: false,
         connections: [],
+        authorizing: [],
         mismatches: [],
         recentRuns: [],
       }).configured,
@@ -125,6 +139,41 @@ describe("contratos de /api/bank", () => {
     const decimal = { ...status.mismatches[0], bankBalanceCents: 1234.56 };
     expect(BankStatusResponse.safeParse({ ...status, mismatches: [decimal] }).success).toBe(false);
     expect(BankStatusResponse.safeParse({ ...status, configured: "sí" }).success).toBe(false);
+  });
+
+  it("021: conectar un banco de la lista, su lista y asociar una cuenta", () => {
+    expect(BankConnectRequest.parse({ client: "WEB", name: "BBVA", country: "ES" }).name).toBe(
+      "BBVA",
+    );
+    expect(
+      BankConnectRequest.parse({ client: "WEB", name: "BBVA", country: "ES", label: " de Noa " })
+        .label,
+    ).toBe("de Noa");
+    for (const bad of [
+      { client: "WEB", name: "", country: "ES" },
+      { client: "WEB", name: "BBVA", country: "es" },
+      { client: "WEB", name: "BBVA", country: "ES", label: "" },
+      { client: "WEB", name: "BBVA", country: "ES", otro: 1 },
+    ])
+      expect(BankConnectRequest.safeParse(bad).success).toBe(false);
+    const list = {
+      country: "ES",
+      aspsps: [{ name: "BBVA", country: "ES", logo: null, maxConsentDays: 180, beta: false }],
+      fetchedAt: "2026-11-05T07:00:00.000Z",
+      stale: false,
+    };
+    expect(BankAspspsResponse.parse(list)).toEqual(list);
+    expect(
+      BankAspspsResponse.safeParse({
+        ...list,
+        aspsps: [{ ...list.aspsps[0], logo: "http://inseguro.example/x.png" }],
+      }).success,
+    ).toBe(false);
+    expect(BankCountry.parse("ES")).toBe("ES");
+    expect(BankCountry.safeParse("XX").success).toBe(false);
+    expect(BANK_COUNTRIES[0]?.code).toBe("ES");
+    expect(BankLinkRequest.parse({ accountId: null }).accountId).toBeNull();
+    expect(BankLinkRequest.safeParse({ accountId: "" }).success).toBe(false);
   });
 
   it("autorizar pide desde dónde y devuelve una URL https", () => {

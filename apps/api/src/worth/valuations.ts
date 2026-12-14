@@ -4,16 +4,18 @@
  * ningún asiento (ni ingreso ni gasto del mes). Cada cifra va con su fecha y, si ya es vieja
  * (vivienda: más de 12 meses; cuenta: más de 35 días), se dice.
  *
- * - **Vivienda** (`home`): su valor es el último guardado; sin ninguno, `null` (nunca 0 €).
+ * - **Vivienda** (`home`): su valor es el último guardado; sin ninguno, `null` (nunca 0 €). Puede
+ *   ser estimado con el índice del INE (encargo 021, `home-estimate.ts`): cada fila dice su origen.
  * - **Cuenta** (`account:<id>`, los PIAS): último valor a mano + lo aportado desde esa fecha (el
  *   saldo del libro de hoy menos el de aquel día). Sin valor a mano, el saldo del libro.
  */
 import { daysBetween } from "@finanzas/ledger-engine";
-import type { Valuation, ValuationInfo, ValuationTarget } from "@finanzas/schema";
+import type { Valuation, ValuationEntry, ValuationInfo, ValuationTarget } from "@finanzas/schema";
 import { invalid, notFound } from "../books/errors";
 import type { Db } from "../db/db";
 import { computeBalances, getAccount } from "../import/ledger";
 import { loanAccountIds } from "../loans/store";
+import { quarterOf } from "./ipv";
 
 /** La cuenta de los PIAS (sale del manifiesto). */
 export const PIAS_ACCOUNT_ID = "bbva-pias";
@@ -34,7 +36,11 @@ export interface ValuationContext {
 const accountOf = (target: ValuationTarget): string | undefined =>
   target.startsWith("account:") ? target.slice("account:".length) : undefined;
 
-/** Un valor se guarda como cualquier otro: sin tocar el libro. */
+/**
+ * Un valor se guarda como cualquier otro: sin tocar el libro. Lo que entra por aquí es siempre a
+ * mano. En la vivienda, si es el último valor a mano, pasa a ser el punto de partida de la
+ * estimación: las estimaciones de su trimestre en adelante salieron de otro punto y se descartan.
+ */
 export function putValuation(db: Db, v: Valuation, ctx: ValuationContext): void {
   if (v.asOf > ctx.today) throw invalid("La fecha del valor no puede ser de mañana.");
   const id = accountOf(v.target);
@@ -45,24 +51,57 @@ export function putValuation(db: Db, v: Valuation, ctx: ValuationContext): void 
     }
   }
   db.prepare(
-    "INSERT INTO valuations (id, target, value_cents, as_of, created_at) VALUES (?, ?, ?, ?, ?)",
+    `INSERT INTO valuations (id, target, value_cents, as_of, created_at, source)
+     VALUES (?, ?, ?, ?, ?, 'MANUAL')`,
   ).run(ctx.newId(), v.target, v.valueCents, v.asOf, ctx.now);
+  if (v.target === "home" && latestManualValuation(db, "home")?.asOf === v.asOf) {
+    db.prepare(
+      "DELETE FROM valuations WHERE target = 'home' AND source = 'ESTIMATED' AND quarter >= ?",
+    ).run(quarterOf(v.asOf));
+  }
 }
+
+interface ValuationRow {
+  target: string;
+  value_cents: number;
+  as_of: string;
+  source: ValuationEntry["source"];
+  quarter: string | null;
+}
+
+const toEntry = (r: ValuationRow): ValuationEntry => ({
+  target: r.target,
+  valueCents: r.value_cents,
+  asOf: r.as_of,
+  source: r.source,
+  quarter: r.quarter,
+});
 
 /** Los valores de un objetivo, del más reciente (por su fecha y, a igual fecha, el último escrito). */
-export function valuationHistory(db: Db, target: ValuationTarget, limit = 10): Valuation[] {
+export function valuationHistory(db: Db, target: ValuationTarget, limit = 10): ValuationEntry[] {
   const rows = db
     .prepare(
-      `SELECT target, value_cents, as_of FROM valuations WHERE target = ?
+      `SELECT target, value_cents, as_of, source, quarter FROM valuations WHERE target = ?
        ORDER BY as_of DESC, rowid DESC LIMIT ?`,
     )
-    .all(target, limit) as Array<{ target: string; value_cents: number; as_of: string }>;
-  return rows.map((r) => ({ target: r.target, valueCents: r.value_cents, asOf: r.as_of }));
+    .all(target, limit) as unknown as ValuationRow[];
+  return rows.map(toEntry);
 }
 
-/** El último valor puesto a mano, o `undefined` si no hay ninguno. */
-export function latestValuation(db: Db, target: ValuationTarget): Valuation | undefined {
+/** El último valor guardado (a mano o estimado), o `undefined` si no hay ninguno. */
+export function latestValuation(db: Db, target: ValuationTarget): ValuationEntry | undefined {
   return valuationHistory(db, target, 1)[0];
+}
+
+/** El último valor puesto a mano: el punto de partida de la estimación de la vivienda. */
+export function latestManualValuation(db: Db, target: ValuationTarget): ValuationEntry | undefined {
+  const row = db
+    .prepare(
+      `SELECT target, value_cents, as_of, source, quarter FROM valuations
+        WHERE target = ? AND source = 'MANUAL' ORDER BY as_of DESC, rowid DESC LIMIT 1`,
+    )
+    .get(target) as unknown as ValuationRow | undefined;
+  return row === undefined ? undefined : toEntry(row);
 }
 
 /** `iso` más `months` meses (el mismo día; un 29-31 que no existe pasa al último del mes). */
@@ -124,9 +163,19 @@ export function valuationInfo(db: Db, target: ValuationTarget, today: string): V
       asOf: latest?.asOf ?? null,
       stale: latest ? isStale("home", latest.asOf, today) : false,
       history,
+      source: latest?.source ?? null,
+      quarter: latest?.source === "ESTIMATED" ? latest.quarter : null,
     };
   }
   const value = accountValue(db, id, today);
   if (!value) throw notFound(`No existe la cuenta ${id}.`);
-  return { target, valueCents: value.valueCents, asOf: value.asOf, stale: value.stale, history };
+  return {
+    target,
+    valueCents: value.valueCents,
+    asOf: value.asOf,
+    stale: value.stale,
+    history,
+    source: value.asOf === null ? null : "MANUAL",
+    quarter: null,
+  };
 }

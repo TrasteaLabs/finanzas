@@ -61,6 +61,7 @@ test("modo privado, mes de nómina, objetivo, techo y CSV en una pasada", async 
 
   // 2. Mes de nómina, en Ajustes: «Ahora» pasa a llevar el rango.
   await pulsar(page, "Ajustes", "link");
+  await pulsar(page, /^El mes y el techo/, "link");
   const grupo = page.getByRole("region", { name: "El mes empieza" });
   const cobro = grupo.getByRole("radio", { name: "El día que cobro" });
   await expect(grupo).toBeVisible();

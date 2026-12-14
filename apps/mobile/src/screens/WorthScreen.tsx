@@ -6,6 +6,7 @@ import {
   shiftMonth,
   shortDate,
   spoken,
+  subTengo,
   TEXTS,
 } from "@finanzas/panel";
 import type { LoanSummary, NetWorthItem, NetWorthResponse } from "@finanzas/schema";
@@ -233,17 +234,13 @@ function FilaTengo({
   loans: readonly LoanSummary[];
   onFicha: (id: string) => void;
 }) {
-  const sub =
-    item.valueCents === null
-      ? TEXTS.noValue
-      : item.asOf
-        ? `${loanTexts.valueOf(item.asOf)}${item.stale ? " · ya es viejo" : ""}`
-        : (item.note ?? (item.kind === "ACCOUNTS" ? "saldo de hoy" : "precio del día"));
+  const sub = subTengo(item);
   const fila = (
     <FilaDato
       icono={item.kind === "FUND" ? "monitoring" : "account_balance"}
       nombre={item.name}
       sub={sub}
+      lineasSub={item.estimatedQuarter ? 3 : 1}
       {...(item.valueCents === null ? {} : { importe: plus(item.valueCents) })}
     />
   );

@@ -44,7 +44,13 @@ function factoryWith(validToken: string) {
           throw new ApiRequestError(401, "El token no es válido.");
         }
         if (path === "/api/bank/status")
-          return { configured: false, connections: [], mismatches: [], recentRuns: [] };
+          return {
+            configured: false,
+            connections: [],
+            authorizing: [],
+            mismatches: [],
+            recentRuns: [],
+          };
         if (path === "/api/review")
           return {
             uncategorized: [],
@@ -310,12 +316,18 @@ describe("App", () => {
     );
   });
 
-  it("lo que salió del raíl se abre y enciende la sección de la que cuelga (013)", async () => {
+  it("lo que salió del raíl y las páginas de Ajustes se abren y encienden la sección de la que cuelgan (013, 021)", async () => {
     tokenStore.set("bueno");
     for (const [hash, title, parent] of [
       ["#/movimientos", "Movimientos", "Ajustes"],
       ["#/importar", "Importar", "Ajustes"],
-      ["#/banco", "Banco", "Ajustes"],
+      ["#/banco", "Bancos", "Ajustes"],
+      ["#/categorias", "Categorías y reglas", "Ajustes"],
+      ["#/ajustes/cuentas", "Cuentas", "Ajustes"],
+      ["#/ajustes/plan", "El mes y el techo", "Ajustes"],
+      ["#/ajustes/avisos", "Avisos", "Ajustes"],
+      ["#/ajustes/privacidad", "Privacidad", "Ajustes"],
+      ["#/ajustes/asistente", "Asistente", "Ajustes"],
       ["#/mes", "Gasto del mes", "Inicio"],
     ] as const) {
       window.location.hash = hash;

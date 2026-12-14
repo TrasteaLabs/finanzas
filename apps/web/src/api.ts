@@ -25,6 +25,7 @@ import {
   type GoalInput,
   type GoalPatch,
   GoalView,
+  HomeEstimate,
   LoanDetail,
   type LoanInput,
   LoanPreview,
@@ -33,6 +34,7 @@ import {
   Period,
   PlanResponse,
   type PutContributionRule,
+  type PutHomeEstimate,
   type PutTransferRule,
   type RateChangeRequest,
   RateChangeResult,
@@ -320,6 +322,16 @@ export function getValuations(api: Api, target: ValuationTarget) {
 /** Pone un valor a mano (`PUT /api/valuations`): no crea ningún asiento. */
 export function putValuation(api: Api, valuation: Valuation) {
   return api.send("PUT", "/api/valuations", ValuationInfo, valuation);
+}
+
+/** Si la vivienda se actualiza sola con el índice del INE (`GET /api/home-estimate`, encargo 021). */
+export function getHomeEstimate(api: Api) {
+  return api.get("/api/home-estimate", HomeEstimate);
+}
+
+/** Enciende o apaga la estimación; al encender, contesta tras consultar al INE. */
+export function putHomeEstimate(api: Api, change: PutHomeEstimate) {
+  return api.send("PUT", "/api/home-estimate", HomeEstimate, change);
 }
 
 /** Marca o desmarca un préstamo como la deuda de la vivienda (`POST /api/loans/:id/home`, P9). */
