@@ -16,10 +16,7 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [pc] El servidor ya está en el libro nuevo, vacío y con las reglas de antes. Abre la web y sigue el asistente, que pide elegir «de cero», la fecha de corte, el saldo de cada cuenta a ese día y conectar el banco. Después, da de alta otra vez préstamos, participaciones del fondo y recibos · 018 · 2026-12-10
-- [pc] Acepta por grupos en Revisión las propuestas de la inteligencia artificial · 014 · 2026-11-19
 - [fuera] Para cerrar la prueba de Enable Banking, baja el extracto de la cuenta personal y renueva el permiso del banco desde el móvil · 4g · 2026-11-18
-- [pc] Activa en Docker Desktop «Start Docker Desktop when you sign in», que hoy no arranca solo y deja el servidor apagado · 4g · 2026-11-26
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
 - [pc] Hacia el 31 de enero, revisa en la web el tipo de los préstamos de tipo revisable · 006 · 2026-11-15
 
