@@ -3,7 +3,7 @@
 Actualizado: 2026-12-14 (021 en construcción).
 
 ## Encargo en curso
-021-bancos-vivienda-ajustes · fase: construcción (bloque 6 de 7) · [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md).
+021-bancos-vivienda-ajustes · fase: construcción (bloque 7 de 7) · [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md).
 El 020 está entregado y probado por quien usa la app ([entrega](docs/encargos/020-movimientos-coherentes/entrega.md)).
 Los encargos anteriores al 018 no son públicos.
 

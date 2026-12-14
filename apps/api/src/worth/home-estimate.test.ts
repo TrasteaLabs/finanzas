@@ -125,6 +125,23 @@ describe("la consulta al INE", () => {
     });
   });
 
+  it("sin trimestre nuevo del INE, un valor de más de 12 meses no avisa mientras la consulta vaya bien", async () => {
+    enable({ valueCents: 20_000_000, asOf: "2025-10-15" });
+    expect(home().stale).toBe(true);
+    source.points = index(["2025T3", 180_000], ["2025T4", 184_000]);
+    expect((await job.run("CHANGED"))?.result).toBe("UNCHANGED");
+    expect(home()).toMatchObject({ valueCents: 20_000_000, stale: false });
+    // Si el INE deja de contestar más de una semana, ya no está al día y vuelve el aviso.
+    source.fail = new IpvSourceError("No se pudo hablar con el INE.");
+    nowMs += 8 * 86_400_000;
+    await job.run("DAILY");
+    const later = new Date(nowMs).toISOString().slice(0, 10);
+    expect(valuationInfo(db, "home", later).stale).toBe(true);
+    // Apagada, tampoco: el valor es el que es.
+    setHomeEstimate(db, { enabled: false }, ctx());
+    expect(valuationInfo(db, "home", TODAY).stale).toBe(true);
+  });
+
   it("el mismo trimestre otra vez no añade filas; una revisión del INE corrige la suya", async () => {
     enable({ valueCents: 20_000_000, asOf: "2024-05-15" });
     source.points = index(["2024T2", 160_000], ["2026T2", 184_000]);

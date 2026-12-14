@@ -206,7 +206,7 @@ export function Grupo({
   return (
     <section className="cristal tarjeta ajuste-grupo" aria-label={titulo}>
       <div className="t-cab">
-        <h4>{titulo}</h4>
+        <h3>{titulo}</h3>
         <Pildora
           variante="sec"
           mini
@@ -408,7 +408,7 @@ function TechoGrupo() {
   return (
     <section className="cristal tarjeta ajuste-grupo" aria-label="Techo de gasto del mes">
       <div className="t-cab">
-        <h4>Techo de gasto del mes</h4>
+        <h3>Techo de gasto del mes</h3>
       </div>
       <p className="pie">
         Lo que no quieres pasar de gasto corriente en el mes. Te aviso al 90 % y al pasarte.
@@ -436,7 +436,7 @@ function Privacidad() {
   return (
     <section className="cristal tarjeta ajuste-grupo" aria-label="Modo privado">
       <div className="t-cab">
-        <h4>Modo privado</h4>
+        <h3>Modo privado</h3>
       </div>
       <p className="pie">
         Tapa los importes de todas las pantallas; se recuerda en este navegador.
@@ -570,7 +570,7 @@ export function AjustesPlan() {
     <PaginaAjustes titulo="El mes y el techo">
       <section className="cristal tarjeta ajuste-grupo" aria-label="El mes empieza">
         <div className="t-cab">
-          <h4>El mes empieza</h4>
+          <h3>El mes empieza</h3>
         </div>
         <p className="pie">
           Con «el día que cobro», Inicio cuenta el mes de nómina a nómina, no del 1 al 30.
