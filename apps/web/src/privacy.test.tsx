@@ -519,6 +519,8 @@ describe("Banco con el modo puesto", () => {
           {
             aspsp: "bbva",
             name: "BBVA",
+            country: "ES",
+            label: null,
             status: "ACTIVE",
             validUntil: "2027-05-01T00:00:00Z",
             daysLeft: 177,
@@ -526,10 +528,13 @@ describe("Banco con el modo puesto", () => {
             lastSyncOk: true,
             lastError: null,
             authorizingSince: null,
-            accounts: [{ accountId: "bbva-personal", name: "BBVA personal", ibanLast4: "1234" }],
+            accounts: [
+              { ref: "r1", accountId: "bbva-personal", name: "BBVA personal", ibanLast4: "1234" },
+            ],
             unlinkedAccounts: [],
           },
         ],
+        authorizing: [],
         mismatches: [
           {
             accountId: "bbva-personal",
@@ -542,6 +547,13 @@ describe("Banco con el modo puesto", () => {
         ],
         recentRuns: [],
       },
+      "GET /api/bank/aspsps": {
+        country: "ES",
+        aspsps: [],
+        fetchedAt: "2026-11-05T06:00:00Z",
+        stale: false,
+      },
+      "GET /api/setup": { state: "DONE", start: null, accounts: [], archived: [] },
     });
     show(<Bank />, api);
     await screen.findByText(/el banco dice/);

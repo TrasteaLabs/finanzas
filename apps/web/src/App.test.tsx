@@ -44,7 +44,13 @@ function factoryWith(validToken: string) {
           throw new ApiRequestError(401, "El token no es válido.");
         }
         if (path === "/api/bank/status")
-          return { configured: false, connections: [], mismatches: [], recentRuns: [] };
+          return {
+            configured: false,
+            connections: [],
+            authorizing: [],
+            mismatches: [],
+            recentRuns: [],
+          };
         if (path === "/api/review")
           return {
             uncategorized: [],
@@ -315,7 +321,7 @@ describe("App", () => {
     for (const [hash, title, parent] of [
       ["#/movimientos", "Movimientos", "Ajustes"],
       ["#/importar", "Importar", "Ajustes"],
-      ["#/banco", "Banco", "Ajustes"],
+      ["#/banco", "Bancos", "Ajustes"],
       ["#/mes", "Gasto del mes", "Inicio"],
     ] as const) {
       window.location.hash = hash;

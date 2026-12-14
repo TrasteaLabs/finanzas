@@ -33,26 +33,19 @@ const conHistorial = (accounts: AccountSummary[] = []): SetupResponse => ({
   accounts,
 });
 
-const bancoSin = { configured: false, connections: [], mismatches: [], recentRuns: [] };
-const bancoCon = {
-  configured: true,
-  connections: [
-    {
-      aspsp: "bbva",
-      name: "BBVA",
-      status: "NOT_CONFIGURED",
-      validUntil: null,
-      daysLeft: null,
-      lastSyncAt: null,
-      lastSyncOk: null,
-      lastError: null,
-      authorizingSince: null,
-      accounts: [],
-      unlinkedAccounts: [],
-    },
-  ],
+const bancoSin = {
+  configured: false,
+  connections: [],
+  authorizing: [],
   mismatches: [],
   recentRuns: [],
+};
+const bancoCon = { ...bancoSin, configured: true };
+const LISTA = {
+  country: "ES",
+  aspsps: [{ name: "BBVA", country: "ES", logo: null, maxConsentDays: 180, beta: false }],
+  fetchedAt: "2026-11-20T09:00:00.000Z",
+  stale: false,
 };
 
 describe("ayudas", () => {
@@ -274,12 +267,14 @@ describe("paso 3: tus movimientos", () => {
     expect(screen.getByLabelText(/Fichero/)).toBeTruthy();
   });
 
-  it("conectar abre la web del banco; si falla, lo dice con la salida", async () => {
+  it("conectar: se elige el banco de la lista y se abre su web", async () => {
     const ok = await irAlPaso3({
       "GET /api/bank/status": bancoCon,
-      "POST /api/bank/bbva/authorize": { url: "https://banco.example/permiso" },
+      "GET /api/bank/aspsps": LISTA,
+      "POST /api/bank/connect": { url: "https://banco.example/permiso" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Conectar con BBVA" }));
+    fireEvent.click(await screen.findByRole("button", { name: "BBVA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ir a BBVA" }));
     await waitFor(() => expect(ok.open).toHaveBeenCalledWith("https://banco.example/permiso"));
     expect(screen.getByRole("button", { name: "Ya he vuelto" })).toBeTruthy();
   });
@@ -287,12 +282,12 @@ describe("paso 3: tus movimientos", () => {
   it("un fallo del banco se explica y deja seguir", async () => {
     await irAlPaso3({
       "GET /api/bank/status": bancoCon,
-      "POST /api/bank/bbva/authorize": new Error("El banco no responde."),
+      "GET /api/bank/aspsps": LISTA,
+      "POST /api/bank/connect": new Error("El banco no responde."),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Conectar con BBVA" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "El banco no responde. Puedes subir un extracto o dejarlo para luego.",
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "BBVA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ir a BBVA" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("El banco no responde.");
     expect(
       (screen.getByRole("button", { name: "Ir al panel" }) as HTMLButtonElement).disabled,
     ).toBe(false);

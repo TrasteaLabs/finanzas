@@ -96,10 +96,34 @@ export function createBankController(deps: BankDeps) {
     });
   }
 
-  async function connect(aspsp: string): Promise<void> {
+  /** Renovar una conexión que ya hay (o conectar un banco conocido por su id). */
+  function connect(aspsp: string): Promise<void> {
+    return authorize(() => deps.api.authorize(aspsp));
+  }
+
+  /** Conectar un banco nuevo de la lista (021), aunque ya haya otro del mismo banco. */
+  function connectNew(bank: { name: string; country: string; label?: string }): Promise<void> {
+    return authorize(() => deps.api.connectNew(bank));
+  }
+
+  /** Asociar (o con `null`, desasociar) una cuenta del banco a una del libro (021). */
+  async function link(aspsp: string, ref: string, accountId: string | null): Promise<void> {
     if (!canAct(state)) return;
     set({ busy: true, message: null, error: null });
-    const auth = await deps.api.authorize(aspsp);
+    const result = await deps.api.link(aspsp, ref, accountId);
+    if (!result.ok) {
+      // Aquí un 409 es «esa cuenta ya está asociada», no una autorización en marcha.
+      set({ busy: false, error: result.error.message });
+      return;
+    }
+    set({ message: accountId === null ? "Cuenta desasociada." : "Cuenta asociada." });
+    await load(true);
+  }
+
+  async function authorize(start: () => ReturnType<BankApi["authorize"]>): Promise<void> {
+    if (!canAct(state)) return;
+    set({ busy: true, message: null, error: null });
+    const auth = await start();
     if (!auth.ok) {
       set({ busy: false, error: failureText(auth.error) });
       return;
@@ -115,7 +139,7 @@ export function createBankController(deps: BankDeps) {
       set({
         busy: false,
         message:
-          "Cerraste el navegador antes de terminar. Si ya aprobaste el aviso en la app de BBVA, pulsa «Actualizar».",
+          "Cerraste el navegador antes de terminar. Si ya aprobaste el aviso en la app del banco, pulsa «Actualizar».",
       });
       return;
     }
@@ -158,7 +182,13 @@ export function createBankController(deps: BankDeps) {
     },
     load: () => load(),
     connect,
+    connectNew,
+    link,
     sync,
+    /** La lista de bancos de un país (no se guarda en el estado: la pide «Añadir un banco»). */
+    listBanks: (country: string) => deps.api.aspsps(country),
+    /** Las cuentas del libro, para asociar una del banco. */
+    listAccounts: () => deps.api.accounts(),
   };
 }
 

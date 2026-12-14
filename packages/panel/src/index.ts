@@ -18,6 +18,15 @@ export {
   weekNotificationText,
 } from "./alerts";
 export {
+  buscarBancos,
+  conexionesDe,
+  ESTADO_CONEXION,
+  nombreConexion,
+  PANEL_ENABLE_BANKING,
+  plegar,
+  TEXTOS_BANCOS,
+} from "./bancos";
+export {
   amountText,
   BILL_TEXTS,
   type BillRowText,

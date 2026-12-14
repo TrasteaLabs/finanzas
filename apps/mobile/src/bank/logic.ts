@@ -1,6 +1,6 @@
 // Lógica pura de la sección «Banco» (fase 4e): qué avisar, cuándo notificar y cómo leer la vuelta
 // de la autorización. Sin red ni reloj propios: todo llega por parámetro.
-import { formatCents } from "@finanzas/panel";
+import { formatCents, nombreConexion } from "@finanzas/panel";
 import { BankAppReturn, type BankConnection, type BankStatusResponse } from "@finanzas/schema/api";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,27 +49,28 @@ export function bankNotices(status: BankStatusResponse | null, now: number): Ban
   const notices: BankNotice[] = [];
   for (const connection of status.connections) {
     if (neverConnected(connection)) continue;
-    const { name, aspsp } = connection;
+    const { aspsp } = connection;
+    const name = nombreConexion(connection);
     const days = daysLeftAt(connection, now);
 
     if (connection.status === "REVOKED") {
       notices.push({
         id: `BANK_REVOKED_${aspsp}`,
         level: "error",
-        text: `${name} sin conexión: el permiso se retiró. Vuelve a conectarlo en «Ajustes» → Banco.`,
+        text: `${name} sin conexión: el permiso se retiró. Vuelve a conectarlo en «Ajustes» → Bancos.`,
       });
     } else if (connection.status === "EXPIRED" || (days !== null && days < 0)) {
       notices.push({
         id: `BANK_EXPIRED_${aspsp}`,
         level: "error",
-        text: `${name} sin conexión: el permiso caducó. Renuévalo en «Ajustes» → Banco.`,
+        text: `${name} sin conexión: el permiso caducó. Renuévalo en «Ajustes» → Bancos.`,
       });
     } else {
       if (days !== null && days <= WARN_DAYS) {
         notices.push({
           id: `BANK_EXPIRING_${aspsp}`,
           level: "warning",
-          text: `Renovar ${name} ${daysText(days)}. Hazlo en «Ajustes» → Banco.`,
+          text: `Renovar ${name} ${daysText(days)}. Hazlo en «Ajustes» → Bancos.`,
         });
       }
       const good = lastGoodSyncAt(status, connection);
@@ -128,7 +129,7 @@ export function expiryAlerts(
           key: key1,
           threshold: 1,
           title: `Renueva ${connection.name} ya`,
-          body: `El permiso de ${connection.name} caduca ${days <= 0 ? "hoy" : "mañana"}. Renuévalo desde Ajustes → Banco.`,
+          body: `El permiso de ${nombreConexion(connection)} caduca ${days <= 0 ? "hoy" : "mañana"}. Renuévalo desde Ajustes → Bancos.`,
         });
         if (!sent.has(key7)) markSent.push(key7);
       }
@@ -137,7 +138,7 @@ export function expiryAlerts(
         key: key7,
         threshold: 7,
         title: `Renueva ${connection.name}`,
-        body: `El permiso de ${connection.name} caduca en ${days} días. Renuévalo desde Ajustes → Banco.`,
+        body: `El permiso de ${nombreConexion(connection)} caduca en ${days} días. Renuévalo desde Ajustes → Bancos.`,
       });
     }
   }

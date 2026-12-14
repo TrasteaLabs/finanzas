@@ -3,7 +3,7 @@
  * terminó. Tres pasos: cómo empezar (de cero o con el historial), tus cuentas (una a una, con su
  * saldo) y traer movimientos (conectar el banco o subir un extracto; se puede dejar para luego).
  */
-import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { formatCents, nombreConexion, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   ACCOUNT_TEMPLATES,
   type AccountTemplate,
@@ -13,7 +13,7 @@ import {
   type StartMode,
 } from "@finanzas/schema";
 import {
-  type AccountSummary,
+  AccountSummary,
   BankAuthorizeResponse,
   BankStatusResponse,
   ImportResponse,
@@ -27,6 +27,7 @@ import { Cristal, Marca, Pildora } from "../cristal";
 import { formatLongDate } from "../format";
 import { Status } from "../ui";
 import { useLoad } from "../useLoad";
+import { AnadirBanco } from "./Bank";
 import { ImportReport } from "./Import";
 import { parseMoney } from "./LoanNew";
 
@@ -456,14 +457,18 @@ export function CuentaForm({
   onCancel,
   onSaved,
   despues = false,
+  nombreInicial,
 }: {
   data: SetupResponse;
   today: string;
   cuenta?: AccountSummary;
   plantillas: readonly AccountTemplate[];
   onCancel: (() => void) | undefined;
-  onSaved: () => void;
+  /** Con la cuenta nueva, su id (para asociarla a la del banco, 021). */
+  onSaved: (id?: string) => void;
   despues?: boolean;
+  /** Nombre con el que empieza una cuenta nueva (el que da el banco, 021). */
+  nombreInicial?: string;
 }) {
   const api = useApi();
   const editing = cuenta !== undefined;
@@ -473,8 +478,8 @@ export function CuentaForm({
     cuenta?.setup?.template ?? (plantillas[0]?.id as AccountTemplateId),
   );
   const template = accountTemplate(templateId);
-  const [name, setName] = useState(cuenta?.name ?? template?.defaultName ?? "");
-  const [nameTouched, setNameTouched] = useState(editing);
+  const [name, setName] = useState(cuenta?.name ?? nombreInicial ?? template?.defaultName ?? "");
+  const [nameTouched, setNameTouched] = useState(editing || nombreInicial !== undefined);
   const [iban, setIban] = useState(cuenta?.iban ?? cuenta?.setup?.digits ?? "");
   const [saldo, setSaldo] = useState(
     cuenta && !cuenta.setup?.pending
@@ -526,13 +531,15 @@ export function CuentaForm({
           ...(sendOpening ? { opening } : {}),
         });
       } else {
-        await api.send("POST", "/api/accounts", z.unknown(), {
+        const created = await api.send("POST", "/api/accounts", AccountSummary, {
           template: templateId,
           name: name.trim(),
           ...(conNumero && numero.iban !== null ? { iban: numero.iban } : {}),
           ...(conNumero && numero.digits !== null ? { digits: numero.digits } : {}),
           opening,
         });
+        onSaved(created.id);
+        return;
       }
       onSaved();
     });
@@ -737,13 +744,10 @@ function Movimientos({
 function Banco({ open }: { open: (url: string) => void }) {
   const api = useApi();
   const s = useLoad(() => api.get("/api/bank/status", BankStatusResponse), "arranque-banco");
-  const { busy, error, act } = useAccion();
-  const [abierto, setAbierto] = useState(false);
   if (s.error)
     return <p className="muted">No se pudo saber si el banco está configurado: {s.error}</p>;
   if (!s.data) return null;
-  const bbva = s.data.connections.find((c) => c.aspsp === "bbva");
-  if (!s.data.configured || bbva === undefined)
+  if (!s.data.configured)
     return (
       <div className="zona-arranque">
         <h3>Conectar el banco</h3>
@@ -753,50 +757,20 @@ function Banco({ open }: { open: (url: string) => void }) {
         </p>
       </div>
     );
-  const conectado = bbva.validUntil !== null && bbva.status === "ACTIVE";
+  const conectados = s.data.connections.filter((c) => c.status === "ACTIVE");
+  const sinPareja = s.data.connections.some((c) => c.unlinkedAccounts.length > 0);
   return (
     <div className="zona-arranque">
-      <h3>Conectar el banco</h3>
-      {conectado ? (
+      {conectados.length > 0 && (
         <p>
-          {bbva.name} conectado. Los movimientos llegarán solos cada mañana.
-          {bbva.unlinkedAccounts.length > 0 &&
-            " Alguna cuenta del banco no se ha emparejado. Revisa su IBAN en el paso anterior."}
+          {conectados.map((c) => nombreConexion(c)).join(", ")}{" "}
+          {conectados.length === 1 ? "conectado" : "conectados"}. Los movimientos llegarán solos
+          cada mañana.
+          {sinPareja &&
+            " Alguna cuenta del banco no tiene pareja: asóciala o dala de alta en Ajustes → Bancos."}
         </p>
-      ) : (
-        <>
-          <p className="muted">
-            Se abre la web de {bbva.name} para dar permiso. Cuando termines, vuelve a esta pestaña.
-          </p>
-          <div>
-            <Pildora
-              icono="sync"
-              escribe
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  const r = await api.send(
-                    "POST",
-                    `/api/bank/${bbva.aspsp}/authorize`,
-                    BankAuthorizeResponse,
-                    { client: "WEB" },
-                  );
-                  open(r.url);
-                  setAbierto(true);
-                })
-              }
-            >
-              Conectar con {bbva.name}
-            </Pildora>{" "}
-            {abierto && (
-              <Pildora icono="refresh" onClick={s.reload}>
-                Ya he vuelto
-              </Pildora>
-            )}
-          </div>
-        </>
       )}
-      {error && <Fallo>{error} Puedes subir un extracto o dejarlo para luego.</Fallo>}
+      <AnadirBanco conexiones={s.data.connections} open={open} onReturned={s.reload} />
     </div>
   );
 }
