@@ -16,9 +16,7 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [fuera] Para cerrar la prueba de Enable Banking, baja el extracto de la cuenta personal y renueva el permiso del banco desde el móvil · 4g · 2026-11-18
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
-- [pc] Hacia el 31 de enero, revisa en la web el tipo de los préstamos de tipo revisable · 006 · 2026-11-15
 
 ## Pendiente
 - Encargo por hacer: llevar los gastos compartidos con otra persona (una cuenta a medias). Se lanza con «quiero…». El asistente dentro de la app, descartado: sigue solo en el chat de Claude.
