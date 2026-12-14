@@ -84,6 +84,21 @@ describe("encender", () => {
     enable();
     expect(homeEstimate(db).base).toEqual({ valueCents: 18_000_000, asOf: "2023-02-01" });
   });
+
+  it("un valor de partida más antiguo que el último a mano se rechaza sin tocar nada", () => {
+    putValuation(db, { target: "home", valueCents: 18_000_000, asOf: "2023-02-01" }, ctx());
+    expect(() => enable({ valueCents: 15_000_000, asOf: "2019-03-15" })).toThrow(
+      /a mano del 01\/02\/2023/,
+    );
+    expect(homeEstimate(db)).toMatchObject({
+      enabled: false,
+      base: { valueCents: 18_000_000, asOf: "2023-02-01" },
+    });
+    expect(valuationHistory(db, "home")).toHaveLength(1);
+    // Con la misma fecha, sí: sustituye ese valor.
+    enable({ valueCents: 18_500_000, asOf: "2023-02-01" });
+    expect(homeEstimate(db).base).toEqual({ valueCents: 18_500_000, asOf: "2023-02-01" });
+  });
 });
 
 describe("la consulta al INE", () => {

@@ -108,8 +108,9 @@ export function SettingsScreen({
   const [abierta, setAbierta] = useState<EntradaMovil | null>(null);
   const [remotos, setRemotos] = useState<EstadosAjustes>({});
 
+  // Al enseñar la portada (también al volver de una página, p. ej. tras guardar el servidor).
   useEffect(() => {
-    if (!cargarEstados) return;
+    if (!cargarEstados || abierta !== null) return;
     let vivo = true;
     void cargarEstados()
       .then((e) => vivo && setRemotos(e))
@@ -117,7 +118,7 @@ export function SettingsScreen({
     return () => {
       vivo = false;
     };
-  }, [cargarEstados]);
+  }, [cargarEstados, abierta]);
 
   useEffect(() => {
     if (abierta === null) return;
@@ -305,7 +306,7 @@ export function SettingsScreen({
         );
       case "servidor":
         return (
-          <Cristal titulo="Servidor">
+          <Cristal>
             <Text style={tx.etiqueta}>Dirección (la de Tailscale)</Text>
             <TextInput
               {...input}

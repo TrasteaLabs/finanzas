@@ -159,6 +159,22 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
     expect(abrirWeb).toHaveBeenLastCalledWith("#/ajustes/avisos");
   });
 
+  it("al volver a la portada (p. ej. tras guardar el servidor) vuelve a pedir los estados", async () => {
+    let n = 0;
+    const cargar = vi.fn(async () => ({ cuentas: `${++n} cuentas` }));
+    render(
+      <SettingsScreen
+        onChanged={() => undefined}
+        abrirWeb={() => undefined}
+        cargarEstados={cargar}
+      />,
+    );
+    expect(await screen.findByText("1 cuentas")).toBeTruthy();
+    await entrar("Servidor");
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Ajustes" }));
+    expect(await screen.findByText("2 cuentas")).toBeTruthy();
+  });
+
   it("sin web ni plan, no ofrece lo que no puede abrir; si pedir estados falla, quedan los textos", async () => {
     render(
       <SettingsScreen

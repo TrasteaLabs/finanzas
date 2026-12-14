@@ -196,6 +196,14 @@ export function setHomeEstimate(db: Db, change: PutHomeEstimate, ctx: ValuationC
     }
   }
   if (change.base !== undefined) {
+    // El punto de partida es siempre el último valor puesto a mano: uno más antiguo no lo sería.
+    const latest = latestManualValuation(db, "home");
+    if (latest !== undefined && change.base.asOf < latest.asOf) {
+      const [y, m, d] = latest.asOf.split("-");
+      throw invalid(
+        `Ya hay un valor de la vivienda puesto a mano del ${d}/${m}/${y}, más reciente: ese es el punto de partida. Pon el de partida con esa fecha o una posterior.`,
+      );
+    }
     putValuation(db, { target: "home", ...change.base }, ctx);
   }
   db.prepare(

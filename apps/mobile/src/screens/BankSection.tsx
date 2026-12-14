@@ -98,7 +98,7 @@ export function BankSection({ onChanged }: { onChanged: () => void }) {
   const actionable = canAct(state);
 
   return (
-    <Cristal titulo="Bancos">
+    <Cristal titulo="Tus bancos">
       {state.phase === "LOADING" && !status && (
         <View style={styles.cargando}>
           <Esqueleto alto={18} ancho="60%" />
