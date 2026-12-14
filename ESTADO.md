@@ -1,10 +1,10 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-11 (020 entregado).
+Actualizado: 2026-12-14 (021 en construcción).
 
 ## Encargo en curso
-020-movimientos-coherentes · fase: entregado · [entrega](docs/encargos/020-movimientos-coherentes/entrega.md).
-Después va el 021-bancos-vivienda-ajustes, con el [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md) ya escrito y sin aprobar: se lanza cuando quien usa la app haya probado el 020.
+021-bancos-vivienda-ajustes · fase: construcción · [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md).
+El 020 está entregado y probado por quien usa la app ([entrega](docs/encargos/020-movimientos-coherentes/entrega.md)).
 Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
@@ -16,7 +16,6 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [pc] En la web de casa, ordena tus cuentas en Ajustes > Cuentas, deja fuera del análisis lo que no es gasto de verdad y ata una devolución. ¿Sale como esperabas? · Sí / No · recomiendo Sí · 020 · 2026-12-11
 - [oppo] La app del 020 ya está en el móvil. Abre un movimiento y mira la lista de categorías, «Atar con otro movimiento» y «Análisis». ¿Sale como en la web? · Sí / No · recomiendo Sí · 020 · 2026-12-11
 - [oppo] La app nueva ya está en el móvil. Enciende Tailscale y ábrela para que cargue cada pantalla. Después apaga el servidor y abre la web y la app: ¿sale lo último con la banda amarilla y su hora? · Sí / No · recomiendo Sí · 019 · 2026-12-11
 - [pc] El servidor ya está en el libro nuevo, vacío y con las reglas de antes. Abre la web y sigue el asistente, que pide elegir «de cero», la fecha de corte, el saldo de cada cuenta a ese día y conectar el banco. Después, da de alta otra vez préstamos, participaciones del fondo y recibos · 018 · 2026-12-10

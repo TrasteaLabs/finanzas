@@ -1,6 +1,6 @@
 # 021 · Bancos a elegir, vivienda al día y Ajustes
 
-Aprobado: pendiente · Uso semanal al empezar: pendiente
+Aprobado: 2026-12-14 · Uso semanal al empezar: 2 %
 
 Va después del 020. Antes de construir, lee su entrega: Ajustes ya tendrá el orden de las cuentas.
 
@@ -69,6 +69,7 @@ Impeccable `audit` sobre Ajustes y Bancos antes de la revisión. Modern Web Guid
 - Una segunda conexión no puede pisar la sesión ni las cuentas de la primera.
 - El servidor no se expone a internet: la consulta al INE es de salida y no cambia eso. Sin red, la app sigue igual.
 - Cifras que salen del libro: probar el patrimonio con la copia real, no solo con los datos inventados.
+- Los importes, fechas y nombres del libro real no pasan a los tests ni a los commits, tampoco como ejemplo: en el 020 se colaron dos importes y quedaron en el historial público.
 - Reordenar Ajustes cambia rutas y textos que nombran tests y documentos: inventario antes.
 
 ## Del usuario
