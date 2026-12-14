@@ -34,6 +34,10 @@ describe("subTengo", () => {
     expect(subTengo({ ...fila, estimatedQuarter: "2026T3" })).toBe(
       "Estimado con el índice de precios de vivienda del INE, 3.er trimestre de 2026",
     );
+    // Si la serie se para y la estimación se queda vieja, también lo dice.
+    expect(subTengo({ ...fila, stale: true, estimatedQuarter: "2025T3" })).toBe(
+      "Estimado con el índice de precios de vivienda del INE, 3.er trimestre de 2025 · ya es viejo",
+    );
   });
 
   it("con fecha, de cuándo es y si ya es viejo", () => {

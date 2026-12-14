@@ -101,6 +101,8 @@ export const StoredBankAccount = z.object({
   hash: z.string().min(1).nullable().optional(),
   /** Asociada a mano (021): se conserva al renovar aunque no haya IBAN. */
   manual: z.boolean().optional(),
+  /** Desasociada a mano (021): no se vuelve a asociar sola por IBAN, ni al renovar. */
+  unlinked: z.boolean().optional(),
 });
 export type StoredBankAccount = z.infer<typeof StoredBankAccount>;
 
@@ -192,7 +194,7 @@ export function linkBankAccountByIban(db: Db, accountId: string, iban: string): 
     .all() as unknown as Array<{ aspsp: string; accounts_json: string }>;
   const candidates = rows.flatMap((r) =>
     parseStoredAccounts(r.accounts_json)
-      .filter((a) => a.accountId === null && a.ibanLast4 === last4)
+      .filter((a) => a.accountId === null && a.unlinked !== true && a.ibanLast4 === last4)
       .map((a) => ({ aspsp: r.aspsp, uid: a.uid, all: parseStoredAccounts(r.accounts_json) })),
   );
   const [only] = candidates;
@@ -368,7 +370,11 @@ export class BankService {
   /** `bbva`, o `bbva-2`, `bbva-3`… si ya hay una conexión o una autorización en marcha con ese. */
   private newConnectionId(bankName: string): string {
     const base = bankSlug(bankName);
-    const since = new Date(Date.parse(this.deps.now()) - AUTH_TTL_MS).toISOString();
+    const nowMs = Date.parse(this.deps.now());
+    const since = new Date(nowMs - AUTH_TTL_MS).toISOString();
+    const justUsed = new Date(nowMs - 2 * 60 * 1000).toISOString();
+    // También las usadas hace poco: entre usar la vuelta del banco y guardar la conexión hay una
+    // espera a Enable Banking, y otra alta del mismo banco no puede llevarse ese identificador.
     const taken = new Set([
       ...(
         this.deps.db.prepare("SELECT aspsp FROM bank_connections").all() as Array<{
@@ -377,8 +383,11 @@ export class BankService {
       ).map((r) => r.aspsp),
       ...(
         this.deps.db
-          .prepare("SELECT aspsp FROM bank_auth_requests WHERE used_at IS NULL AND created_at > ?")
-          .all(since) as Array<{ aspsp: string }>
+          .prepare(
+            `SELECT aspsp FROM bank_auth_requests
+             WHERE created_at > ? AND (used_at IS NULL OR used_at > ?)`,
+          )
+          .all(since, justUsed) as Array<{ aspsp: string }>
       ).map((r) => r.aspsp),
     ]);
     if (!taken.has(base)) return base;
@@ -541,9 +550,14 @@ export class BankService {
         const kept = before.find(
           (b) => b.accountId !== null && (b.uid === a.uid || (hash !== null && b.hash === hash)),
         );
+        const unlinked = before.some(
+          (b) => b.unlinked === true && (b.uid === a.uid || (hash !== null && b.hash === hash)),
+        );
         let accountId: string | null = null;
         let manual = false;
-        if (kept?.accountId && !elsewhere.has(kept.accountId) && !used.has(kept.accountId)) {
+        if (unlinked) {
+          // Desasociada a mano: se queda así aunque su IBAN coincida con una cuenta del libro.
+        } else if (kept?.accountId && !elsewhere.has(kept.accountId) && !used.has(kept.accountId)) {
           accountId = kept.accountId;
           manual = kept.manual === true;
         } else if (a.iban) {
@@ -559,6 +573,7 @@ export class BankService {
           name: a.name,
           hash,
           ...(manual ? { manual: true } : {}),
+          ...(unlinked ? { unlinked: true } : {}),
         };
       });
       db.prepare(
@@ -614,7 +629,9 @@ export class BankService {
       }
       const next = stored.map((a) =>
         a.uid === target.uid
-          ? { ...a, accountId, ...(accountId === null ? { manual: false } : { manual: true }) }
+          ? accountId === null
+            ? { ...a, accountId, manual: false, unlinked: true }
+            : { ...a, accountId, manual: true, unlinked: false }
           : a,
       );
       db.prepare(

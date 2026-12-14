@@ -35,7 +35,9 @@ export interface FilaTengoDatos {
  */
 export function subTengo(item: FilaTengoDatos): string {
   if (item.valueCents === null) return TEXTS.noValue;
-  if (item.estimatedQuarter) return textoEstimacionVivienda(item.estimatedQuarter);
+  if (item.estimatedQuarter) {
+    return `${textoEstimacionVivienda(item.estimatedQuarter)}${item.stale ? " · ya es viejo" : ""}`;
+  }
   if (item.asOf) return `${loanTexts.valueOf(item.asOf)}${item.stale ? " · ya es viejo" : ""}`;
   return item.note ?? (item.kind === "ACCOUNTS" ? "saldo de hoy" : "precio del día");
 }

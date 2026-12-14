@@ -4,13 +4,13 @@
  */
 import { generateKeyPairSync } from "node:crypto";
 import { BankAspspsResponse, BankStatusResponse } from "@finanzas/schema/api";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openDb } from "../db/db";
 import { createApp } from "../server/app";
 import { TOKEN, testManifest } from "../server/test-support";
 import { EnableBankingConnector } from "./enable-banking";
 import { FakeEnableBanking } from "./fake-enable-banking";
-import { ASPSP_CACHE_MS, accountRef, BankService } from "./service";
+import { ASPSP_CACHE_MS, accountRef, BankService, linkBankAccountByIban } from "./service";
 
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const REDIRECT = "http://localhost:8787/enable-banking/callback";
@@ -228,6 +228,34 @@ describe("POST /api/bank/connect", () => {
     expect((await t.call("POST", "/api/bank/connect", body)).status).toBe(200);
   });
 
+  it("otra alta del mismo banco mientras se espera a Enable Banking no pisa la que está volviendo", async () => {
+    const t = setup();
+    await t.connect("BBVA");
+    const body = { client: "WEB", name: "BBVA", country: "ES" };
+    expect((await t.call("POST", "/api/bank/connect", { ...body, label: "de Noa" })).status).toBe(
+      200,
+    );
+    let release = () => {};
+    t.api.sessionGate = new Promise<void>((r) => {
+      release = r;
+    });
+    const volviendo = t.callback();
+    await vi.waitFor(() => expect(t.api.callsTo("POST", "/sessions")).toHaveLength(2));
+    // La vuelta ya está usada y Enable Banking aún no ha contestado: la nueva lleva otro nombre.
+    expect((await t.call("POST", "/api/bank/connect", body)).status).toBe(200);
+    t.api.sessionGate = null;
+    release();
+    expect((await volviendo).status).toBe(200);
+    expect((await t.callback()).status).toBe(200);
+    const { connections } = await t.status();
+    expect(connections.map((c) => [c.aspsp, c.label])).toEqual([
+      ["bbva", null],
+      ["bbva-2", "de Noa"],
+      ["bbva-3", null],
+    ]);
+    expect(t.api.callsTo("DELETE", /^\/sessions\//)).toHaveLength(0);
+  });
+
   it("renovar la segunda conexión conserva su nombre y no toca la primera", async () => {
     const t = setup();
     await t.connect("BBVA");
@@ -274,6 +302,24 @@ describe("POST /api/bank/:aspsp/accounts/:ref/link", () => {
     expect((await link(null, newRef)).status).toBe(200);
     [c] = (await t.status()).connections;
     expect(c?.unlinkedAccounts).toEqual([{ ref: newRef, name: "Tarjeta", ibanLast4: null }]);
+  });
+
+  it("una cuenta desasociada a mano no se vuelve a asociar sola por IBAN, ni al renovar", async () => {
+    const t = setup();
+    await t.connect("BBVA");
+    const personal = accountRef("uid-personal");
+    const link = (accountId: string | null) =>
+      t.call("POST", `/api/bank/bbva/accounts/${personal}/link`, { accountId });
+    expect((await link(null)).status).toBe(200);
+    expect((await t.call("POST", "/api/bank/bbva/authorize", { client: "WEB" })).status).toBe(200);
+    expect((await t.callback()).status).toBe(200);
+    let [c] = (await t.status()).connections;
+    expect(c?.accounts.find((a) => a.ref === personal)).toBeUndefined();
+    expect(linkBankAccountByIban(t.db, "b", "ES0000000000000000001111")).toBe(false);
+    // Asociada otra vez a mano, vuelve a ser como cualquiera.
+    expect((await link("a")).status).toBe(200);
+    [c] = (await t.status()).connections;
+    expect(c?.accounts.find((a) => a.ref === personal)?.accountId).toBe("a");
   });
 
   it("una cuenta del libro solo con una del banco; cuenta o referencia desconocidas, 404", async () => {

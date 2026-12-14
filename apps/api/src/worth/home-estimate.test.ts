@@ -2,7 +2,7 @@
  * La vivienda que se actualiza sola (encargo 021): encender, consultar el INE (un doble), fallos,
  * valor a mano posterior, apagar y encender. Cifras e índices inventados.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Db, openDb } from "../db/db";
 import { addBank, counter, NOW, TODAY } from "../loans/test-support";
 import {
@@ -107,7 +107,7 @@ describe("la consulta al INE", () => {
     source.points = index(["2024T2", 160_000], ["2026T2", 184_000]);
     const run = await job.run("CHANGED");
     expect(run).toEqual({ result: "ESTIMATED", quarter: "2026T2", error: null });
-    expect(source.calls).toEqual(["IPV730"]);
+    expect(source.calls).toEqual(["IPV1437"]);
     expect(home()).toMatchObject({
       valueCents: 23_000_000,
       asOf: "2026-06-30",
@@ -140,21 +140,13 @@ describe("la consulta al INE", () => {
     });
   });
 
-  it("sin trimestre nuevo del INE, un valor de más de 12 meses no avisa mientras la consulta vaya bien", async () => {
+  it("una serie del INE que se queda parada no esconde que el valor es viejo", async () => {
+    // Pasó de verdad: la serie de la base anterior se quedó en 2025T4. El valor sigue siendo el de
+    // partida y, pasados 12 meses, avisa como cualquier otro.
     enable({ valueCents: 20_000_000, asOf: "2025-10-15" });
-    expect(home().stale).toBe(true);
     source.points = index(["2025T3", 180_000], ["2025T4", 184_000]);
     expect((await job.run("CHANGED"))?.result).toBe("UNCHANGED");
-    expect(home()).toMatchObject({ valueCents: 20_000_000, stale: false });
-    // Si el INE deja de contestar más de una semana, ya no está al día y vuelve el aviso.
-    source.fail = new IpvSourceError("No se pudo hablar con el INE.");
-    nowMs += 8 * 86_400_000;
-    await job.run("DAILY");
-    const later = new Date(nowMs).toISOString().slice(0, 10);
-    expect(valuationInfo(db, "home", later).stale).toBe(true);
-    // Apagada, tampoco: el valor es el que es.
-    setHomeEstimate(db, { enabled: false }, ctx());
-    expect(valuationInfo(db, "home", TODAY).stale).toBe(true);
+    expect(home()).toMatchObject({ valueCents: 20_000_000, source: "MANUAL", stale: true });
   });
 
   it("el mismo trimestre otra vez no añade filas; una revisión del INE corrige la suya", async () => {
@@ -291,10 +283,38 @@ describe("valor a mano posterior, apagar y encender", () => {
     expect(await pending).toBeNull();
     expect(valuationHistory(db, "home")).toHaveLength(1);
   });
+
+  it("si cambian la comunidad mientras se espera al INE, se consulta otra vez con la nueva", async () => {
+    enable({ valueCents: 20_000_000, asOf: "2024-05-15" });
+    source.points = index(["2024T2", 160_000], ["2026T2", 184_000]);
+    await job.run("CHANGED");
+    expect(home()).toMatchObject({ valueCents: 23_000_000, source: "ESTIMATED" });
+    const releases: Array<(points: IndexPoint[]) => void> = [];
+    const calls: string[] = [];
+    const slow: IpvSource = {
+      fetchIndex: (series) => {
+        calls.push(series);
+        return new Promise((resolve) => releases.push(resolve));
+      },
+    };
+    const slowJob = new HomeEstimateJob({ db, source: slow, nowMs: () => nowMs, newId });
+    const first = slowJob.run("DAILY");
+    // Otra comunidad: lo estimado con la de antes se descarta y se pide la nueva.
+    setHomeEstimate(db, { enabled: true, region: "andalucia" }, ctx());
+    expect(valuationHistory(db, "home").map((v) => v.source)).toEqual(["MANUAL"]);
+    const again = slowJob.run("CHANGED");
+    releases[0]?.(index(["2024T2", 160_000], ["2026T2", 184_000]));
+    expect(await first).toBeNull();
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    releases[1]?.(index(["2024T2", 100_000], ["2026T2", 110_000]));
+    expect(await again).toMatchObject({ result: "ESTIMATED", quarter: "2026T2" });
+    expect(calls).toEqual(["IPV1437", "IPV1623"]);
+    expect(home()).toMatchObject({ valueCents: 22_000_000, source: "ESTIMATED" });
+  });
 });
 
 describe("leer la respuesta del INE", () => {
-  const body = (data: unknown[], cod = "IPV730") => ({ COD: cod, Nombre: "x", Data: data });
+  const body = (data: unknown[], cod = "IPV1437") => ({ COD: cod, Nombre: "x", Data: data });
 
   it("lee año y trimestre, y deja fuera lo que no se entiende", () => {
     const points = parseIneSeries(
@@ -306,7 +326,7 @@ describe("leer la respuesta del INE", () => {
         { Anyo: 2024, T3_Periodo: "T1", Valor: null },
         { Anyo: 2024, T3_Periodo: "T2", Valor: 150, Secreto: true },
       ]),
-      "IPV730",
+      "IPV1437",
     );
     expect(points).toEqual([
       { quarter: "2025T3", valueE3: 183_389 },
@@ -315,12 +335,12 @@ describe("leer la respuesta del INE", () => {
   });
 
   it("otra serie, sin datos o algo raro: falla con una frase nuestra", () => {
-    expect(() => parseIneSeries(body([], "IPV730"), "IPV730")).toThrow(IpvSourceError);
+    expect(() => parseIneSeries(body([], "IPV1437"), "IPV1437")).toThrow(IpvSourceError);
     expect(() =>
-      parseIneSeries(body([{ Anyo: 2025, T3_Periodo: "T1", Valor: 1 }], "IPV766"), "IPV730"),
+      parseIneSeries(body([{ Anyo: 2025, T3_Periodo: "T1", Valor: 1 }], "IPV1623"), "IPV1437"),
     ).toThrow(/no es la serie/);
-    expect(() => parseIneSeries(null, "IPV730")).toThrow(IpvSourceError);
-    expect(() => parseIneSeries("<html>", "IPV730")).toThrow(IpvSourceError);
+    expect(() => parseIneSeries(null, "IPV1437")).toThrow(IpvSourceError);
+    expect(() => parseIneSeries("<html>", "IPV1437")).toThrow(IpvSourceError);
   });
 
   it("el cliente pide la serie al INE y cuenta los fallos en llano", async () => {
@@ -329,20 +349,20 @@ describe("leer la respuesta del INE", () => {
       urls.push(url);
       return new Response(JSON.stringify(body([{ Anyo: 2025, T3_Periodo: "T4", Valor: 207.668 }])));
     }) as typeof fetch);
-    expect(await ok.fetchIndex("IPV730")).toEqual([{ quarter: "2025T4", valueE3: 207_668 }]);
+    expect(await ok.fetchIndex("IPV1437")).toEqual([{ quarter: "2025T4", valueE3: 207_668 }]);
     expect(urls[0]).toMatch(
-      /^https:\/\/servicios\.ine\.es\/wstempus\/js\/ES\/DATOS_SERIE\/IPV730\?/,
+      /^https:\/\/servicios\.ine\.es\/wstempus\/js\/ES\/DATOS_SERIE\/IPV1437\?/,
     );
     const down = new IneIpvSource((async () => {
       throw new TypeError("fetch failed");
     }) as typeof fetch);
-    await expect(down.fetchIndex("IPV730")).rejects.toThrow("No se pudo hablar con el INE.");
+    await expect(down.fetchIndex("IPV1437")).rejects.toThrow("No se pudo hablar con el INE.");
     const error = new IneIpvSource(
       (async () => new Response("x", { status: 503 })) as typeof fetch,
     );
-    await expect(error.fetchIndex("IPV730")).rejects.toThrow("(503)");
+    await expect(error.fetchIndex("IPV1437")).rejects.toThrow("(503)");
     const garbage = new IneIpvSource((async () => new Response("<html>")) as typeof fetch);
-    await expect(garbage.fetchIndex("IPV730")).rejects.toThrow("No se pudo hablar con el INE.");
+    await expect(garbage.fetchIndex("IPV1437")).rejects.toThrow("No se pudo hablar con el INE.");
   });
 
   it("el índice inventado llega hasta el trimestre anterior a hoy", async () => {

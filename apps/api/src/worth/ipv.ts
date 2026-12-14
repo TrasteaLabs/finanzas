@@ -16,6 +16,35 @@
  *   es un entero positivo), no se estima nada: nunca un cero ni un valor a medias.
  */
 
+import type { HomeRegion } from "@finanzas/schema";
+
+/**
+ * La serie del índice general de cada comunidad en el INE: tabla 80270, «Índices por CCAA: general,
+ * vivienda nueva y de segunda mano. Trimestrales», la de la base nueva. La de antes (tabla 25171,
+ * IPV712 a IPV766) se quedó en 2025T4. Comprobados uno a uno con el `Nombre` de cada serie.
+ */
+export const REGION_SERIES: Record<HomeRegion, string> = {
+  andalucia: "IPV1623",
+  aragon: "IPV1638",
+  asturias: "IPV1653",
+  baleares: "IPV1668",
+  canarias: "IPV1534",
+  cantabria: "IPV1549",
+  "castilla-leon": "IPV1564",
+  "castilla-la-mancha": "IPV1579",
+  cataluna: "IPV1594",
+  valenciana: "IPV1392",
+  extremadura: "IPV1407",
+  galicia: "IPV1422",
+  madrid: "IPV1437",
+  murcia: "IPV1452",
+  navarra: "IPV1467",
+  "pais-vasco": "IPV1482",
+  rioja: "IPV1497",
+  ceuta: "IPV1512",
+  melilla: "IPV1517",
+};
+
 /** Un dato del índice: el trimestre («2025T4») y su valor en milésimas. */
 export interface IndexPoint {
   quarter: string;

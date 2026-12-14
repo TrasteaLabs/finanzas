@@ -124,29 +124,6 @@ export function isStale(kind: "home" | "account", asOf: string, today: string): 
     : daysBetween(asOf, today) > ACCOUNT_STALE_DAYS;
 }
 
-/** Días que vale una consulta buena al INE para dar la estimación de la vivienda por al día. */
-export const HOME_ESTIMATE_FRESH_DAYS = 7;
-
-/**
- * ¿Está al día la estimación de la vivienda (encargo 021)? Encendida y con una consulta buena al
- * INE hace como mucho 7 días: el valor es el del último trimestre publicado, aunque la fecha del
- * valor tenga más de 12 meses porque el INE aún no ha sacado uno nuevo.
- */
-export function homeEstimateCurrent(db: Db, today: string): boolean {
-  const row = db
-    .prepare("SELECT enabled, last_check_ok, last_check_date FROM home_estimate WHERE id = 1")
-    .get() as
-    | { enabled: number; last_check_ok: number | null; last_check_date: string | null }
-    | undefined;
-  return (
-    row !== undefined &&
-    row.enabled === 1 &&
-    row.last_check_ok === 1 &&
-    row.last_check_date !== null &&
-    daysBetween(row.last_check_date, today) <= HOME_ESTIMATE_FRESH_DAYS
-  );
-}
-
 /**
  * El valor de una cuenta valorada a mano: último valor + lo aportado desde su fecha. Sin valor a
  * mano, el saldo del libro (con `asOf: null`). `null` si la cuenta no existe o está archivada (los
@@ -184,9 +161,7 @@ export function valuationInfo(db: Db, target: ValuationTarget, today: string): V
       target,
       valueCents: latest?.valueCents ?? null,
       asOf: latest?.asOf ?? null,
-      stale: latest
-        ? isStale("home", latest.asOf, today) && !homeEstimateCurrent(db, today)
-        : false,
+      stale: latest ? isStale("home", latest.asOf, today) : false,
       history,
       source: latest?.source ?? null,
       quarter: latest?.source === "ESTIMATED" ? latest.quarter : null,

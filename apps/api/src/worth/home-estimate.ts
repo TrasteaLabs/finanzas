@@ -18,31 +18,15 @@ import { localDate } from "@finanzas/panel";
 import type { HomeEstimate, HomeRegion, PutHomeEstimate } from "@finanzas/schema";
 import { invalid } from "../books/errors";
 import { type Db, inTransaction } from "../db/db";
-import { estimateHomeValue, type IndexPoint, indexE3, previousQuarter, quarterOf } from "./ipv";
+import {
+  estimateHomeValue,
+  type IndexPoint,
+  indexE3,
+  previousQuarter,
+  quarterOf,
+  REGION_SERIES,
+} from "./ipv";
 import { latestManualValuation, putValuation, type ValuationContext } from "./valuations";
-
-/** La serie del índice general de cada comunidad en el INE (tabla 25171). */
-export const REGION_SERIES: Record<HomeRegion, string> = {
-  andalucia: "IPV766",
-  aragon: "IPV763",
-  asturias: "IPV760",
-  baleares: "IPV757",
-  canarias: "IPV754",
-  cantabria: "IPV751",
-  "castilla-leon": "IPV748",
-  "castilla-la-mancha": "IPV745",
-  cataluna: "IPV742",
-  valenciana: "IPV739",
-  extremadura: "IPV736",
-  galicia: "IPV733",
-  madrid: "IPV730",
-  murcia: "IPV727",
-  navarra: "IPV724",
-  "pais-vasco": "IPV721",
-  rioja: "IPV718",
-  ceuta: "IPV715",
-  melilla: "IPV712",
-};
 
 /** De dónde sale el índice. El de verdad es el INE; en los tests y en e2e, uno inventado. */
 export interface IpvSource {
@@ -206,6 +190,10 @@ export function setHomeEstimate(db: Db, change: PutHomeEstimate, ctx: ValuationC
     }
     putValuation(db, { target: "home", ...change.base }, ctx);
   }
+  if (current.region !== null && region !== current.region) {
+    // Las estimaciones salieron del índice de otra comunidad: se recalculan con el de la nueva.
+    db.prepare("DELETE FROM valuations WHERE target = 'home' AND source = 'ESTIMATED'").run();
+  }
   db.prepare(
     `INSERT INTO home_estimate (id, enabled, region, updated_at) VALUES (1, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, region = excluded.region,
@@ -256,8 +244,14 @@ export class HomeEstimateJob {
     return s.enabled === 1 && s.region !== null && s.last_check_date !== this.today();
   }
 
-  /** Una consulta. Si ya hay una en marcha, espera a esa. */
+  /**
+   * Una consulta. Si ya hay una en marcha, espera a esa; tras un cambio de datos (`CHANGED`), la
+   * que está en marcha puede ser de la comunidad o del valor de antes: espera y consulta otra vez.
+   */
   run(trigger: HomeEstimateTrigger): Promise<HomeEstimateRun | null> {
+    if (this.running !== null && trigger === "CHANGED") {
+      return this.running.then(() => this.run(trigger));
+    }
     if (this.running === null) {
       this.running = this.runOnce(trigger)
         .catch((error: unknown) => {
