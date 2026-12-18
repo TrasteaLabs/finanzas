@@ -17,7 +17,6 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [pc] En Patrimonio > Vivienda, enciende «Actualizar sola» con el valor de partida (compra o tasación), su fecha y tu comunidad. ¿La cifra que sale te cuadra? · Sí / No · recomiendo Sí · 021 · 2026-12-14
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
 
 ## Pendiente
