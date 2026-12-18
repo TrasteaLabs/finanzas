@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -34,6 +36,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
+      // Cada pase escribe en su propia carpeta temporal: dos `pnpm check` a la vez no se pisan.
+      reportsDirectory: join(tmpdir(), `finanzas-coverage-${process.pid}`),
       include: [
         "packages/ledger-engine/src/**",
         "packages/categorizer/src/**",

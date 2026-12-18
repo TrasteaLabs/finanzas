@@ -61,7 +61,7 @@ Seguridad y datos
 - Móvil, hojas nativas (`cristal/Hoja.tsx`): dentro van las tintas del tema oscuro; calcula `texto(useTema())` en un hijo de la hoja (`ConTinta` en `BillsScreen`), no en quien la abre. Los tests de react-native-web no lo ven: lo que añade campos o botones a una hoja o capa se mira en el emulador.
 - Filas de dos columnas en el móvil: una etiqueta de más de ~14 caracteres sale cortada («…») solo en el dispositivo (volcado de `uiautomator`).
 - `scripts/medir-movil.ts` toca las pestañas por proporción de pantalla: si cambia su número, ajusta `PESTANAS`. Se lanza con `npx tsx scripts/medir-movil.ts <transición>` (con `pnpm run … --` falla).
-- Dos `pnpm check` a la vez en la misma carpeta chocan por `coverage/` («already in use by another Vitest process»): espera y repite.
+- La cobertura de cada pase se escribe en una carpeta temporal propia (`vitest.config.ts`), así que dos `pnpm check` a la vez ya no chocan por `coverage/`.
 - `pnpm e2e` deja capturas en `apps/web/e2e/capturas/` (fuera de git): se miran, no se versionan.
 - Cifras que salen del libro (aportado, ganancia, saldos): el libro puede no tener todo el historial. Pruébalas también con datos reales en local (API desde el contenedor, sin copiarlos al repo) antes de entregar. Un préstamo o cuenta dado de alta con el saldo de hoy deja su historial sin asignar a las cuotas: prueba el alta con historial incluido.
 - Un botón flotante en una esquina (el ojo del modo privado) tapa lo de debajo: deja sitio a su lado en las bandas de aviso y míralo con un aviso real.
