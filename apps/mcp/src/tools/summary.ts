@@ -72,7 +72,7 @@ export const summaryTools: readonly ToolSpec[] = [
     name: "get_net_worth",
     title: "Patrimonio neto",
     description:
-      "El patrimonio neto: lo que tengo (cuentas, fondo, PIAS y mi parte de la vivienda, cada uno con su fecha y si está desactualizado), lo que debo (mi parte de cada préstamo), el neto y el del cierre del mes pasado (null si falta el precio o el valor de entonces).",
+      "El patrimonio neto: lo que tengo (cuentas, fondo, PIAS y mi parte de la vivienda, cada uno con su fecha y si está desactualizado), lo que debo (mi parte de cada préstamo), el neto y el del cierre del mes pasado (null si falta algo de entonces: un precio, un valor o el saldo de una cuenta que empieza después).",
     input: z.strictObject({}),
     readOnly: true,
     run: async (api) => {

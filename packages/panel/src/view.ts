@@ -803,7 +803,7 @@ function ready(panel: PanelData): ReadyView {
       label:
         h === lastHistory
           ? `Hoy, ${shortDate(h.date)}`
-          : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}${h.incomplete ? ", sin las cuentas que añadiste después" : ""}`,
+          : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}${h.incomplete ? ", sin alguna cuenta que empieza después" : ""}`,
     })),
     historyLabel: "Saldo total al cierre de cada mes",
     reviewBanner:

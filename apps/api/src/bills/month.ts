@@ -16,6 +16,7 @@ import {
   LATE_AFTER_DAYS,
   linkCharges,
   nextPayday,
+  windowDays,
 } from "@finanzas/ledger-engine";
 import type {
   BillProposal,
@@ -284,18 +285,16 @@ export function paydayCobros(ctx: BillsContext): Cobro[] {
 }
 
 /**
- * Lo del mes pasado que sigue sin cobrarse (022): una cuota que vencía a fin de mes no deja de
- * deberse el día 1. Un recibo ya cobrado o parado este mes se da por saltado, no por pendiente.
+ * Lo del mes pasado que sigue sin cobrarse (022): lo que vencía a fin de mes no deja de deberse el
+ * día 1. Una cuota se debe hasta que se paga. Un recibo, mientras su cargo aún se reconocería: si
+ * llega más tarde no se enlaza, y se restaría algo ya cobrado.
  */
 function overdueRows(ctx: BillsContext, month: string): BillRow[] {
-  const before = rowsFor(ctx, monthOf(monthIdx(`${month}-01`) - 1));
-  const { bills, own } = rowsFor(ctx, month);
-  const done = new Set(
-    [...bills, ...own]
-      .filter((r) => r.status === "PAID" || r.status === "STOPPED")
-      .map((r) => r.id),
+  const { bills, own, loans } = rowsFor(ctx, monthOf(monthIdx(`${month}-01`) - 1));
+  const awaited = [...bills, ...own].filter(
+    (r) => r.dueOn !== null && daysBetween(r.dueOn, ctx.today) <= windowDays(r.period),
   );
-  return [...[...before.bills, ...before.own].filter((r) => !done.has(r.id)), ...before.loans];
+  return [...awaited, ...loans];
 }
 
 /** «Libre hasta la nómina», de lo pendiente o retrasado en la cuenta de la nómina. */

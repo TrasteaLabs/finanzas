@@ -543,7 +543,7 @@ export function explainFree(
     dates: payday.late
       ? `La nómina se retrasa: esperaba cobrarla el ${dayName(payday.on)}.`
       : `De hoy al ${dayName(payday.on)}, cuando espero que cobres según tus últimos cobros de ${payday.name}.`,
-    includes: `Lo que hay hoy en ${where}, menos lo que se va a cobrar ahí antes de la nómina. También lo que quedó sin cobrar del mes pasado.`,
+    includes: `Lo que hay hoy en ${where}, menos lo que se va a cobrar ahí antes de la nómina. También lo del mes pasado que aún no se ha cobrado.`,
     excludes: "Tus otras cuentas y el gasto del día a día (súper, gasolina, ocio).",
     parts: freeLines(free)
       .filter((l) => l.key !== "FREE")

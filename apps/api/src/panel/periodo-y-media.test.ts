@@ -118,6 +118,42 @@ describe("el mes de nómina", () => {
     );
   });
 
+  it("medio mes natural antes de la primera nómina no es un mes entero", () => {
+    const mid = openBillsDb();
+    for (const d of ["2026-08-18", "2026-09-18", "2026-10-19"]) {
+      movement(mid, d, 200_000, "TRANSFERENCIA DE EMPRESA GAMMA SL NOMINA", { category: "nomina" });
+    }
+    putAppSettings(mid, { monthStart: "PAYDAY" }, NOW);
+    // 100 en la primera mitad de agosto; 1000 y 2000 en los dos periodos de nómina acabados.
+    for (const [d, c] of [
+      ["2026-08-01", 100],
+      ["2026-09-01", 1000],
+      ["2026-10-01", 2000],
+    ] as const) {
+      movement(mid, d, -c, `GASTO DEL ${d}`, { category: "compras" });
+    }
+    const s = buildPanel(mid, NOW).spending;
+    expect(s?.normalMonths?.map((m) => m.cents)).toEqual([1000, 2000]);
+    expect(s?.normalCents).toBe(1500);
+    mid.close();
+  });
+
+  it("un mes sin nómina no hace contar días dos veces en la media de un rango", () => {
+    const gap = openBillsDb();
+    for (const d of ["2026-03-31", "2026-04-30", "2026-05-29", "2026-07-31", "2026-08-31"]) {
+      movement(gap, d, 200_000, "TRANSFERENCIA DE EMPRESA GAMMA SL NOMINA", { category: "nomina" });
+    }
+    for (const d of ["2026-09-30", "2026-10-30"]) {
+      movement(gap, d, 200_000, "TRANSFERENCIA DE EMPRESA GAMMA SL NOMINA", { category: "nomina" });
+    }
+    putAppSettings(gap, { monthStart: "PAYDAY" }, NOW);
+    const r = results(gap, { from: "2026-09", to: "2026-10", compare: "avg3" }, TODAY);
+    const ranges = r.compare?.periods ?? [];
+    expect(ranges.length).toBeGreaterThan(0);
+    expect(ranges.every((p, i) => p.to < (ranges[i - 1]?.from ?? r.from))).toBe(true);
+    gap.close();
+  });
+
   it("un mes acabado va entero, y la media de 3 sale de los mismos periodos que «lo normal»", () => {
     expect(results(db, { from: "2026-10", compare: "previous" }, TODAY)).toMatchObject({
       from: "2026-09-30",

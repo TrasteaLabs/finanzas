@@ -78,14 +78,20 @@ function comparePeriods(
   to: string,
   elapsed: number | null,
   periodOf: (month: string) => MonthPeriod,
-): (Period & { month: string })[] {
+): (Period & { month: string; kind?: MonthPeriod["kind"] })[] {
   const n = monthsBetween(from, to);
   const offsets = mode === "previous" ? [n] : mode === "last_year" ? [12] : [n, 2 * n, 3 * n];
   return offsets.map((offset) => {
     const start = periodOf(shiftMonth(from, -offset));
     const end = periodOf(shiftMonth(to, -offset));
     const cut = elapsed === null ? end.to : addDays(end.from, elapsed);
-    return { month: start.month, from: start.from, to: cut < end.to ? cut : end.to };
+    return {
+      month: start.month,
+      from: start.from,
+      to: cut < end.to ? cut : end.to,
+      // Un solo mes entero se mide como tal, igual que en «lo normal»: medio mes no cuenta.
+      ...(elapsed === null && from === to ? { kind: start.kind } : {}),
+    };
   });
 }
 
@@ -107,25 +113,22 @@ export function results(db: Db, query: ResultsQuery, today: string): ResultsResp
     return { ...base, totals, groups: [], compare: null, note: "Aún no hay movimientos." };
   }
 
-  const wanted = comparePeriods(
+  const asked = comparePeriods(
     query.compare,
     fromMonth,
     toMonth,
     partial ? daysBetween(last.from, today) : null,
     periodOf,
   );
-  // Un mes sin nómina cae dentro del periodo de otro: ese no se compara dos veces ni consigo mismo.
-  const usable = wanted.filter(
-    (p, i) =>
-      isWhole(p, dataFrom) &&
-      p.to < period.from &&
-      wanted.findIndex((other) => other.from === p.from) === i,
-  );
+  // Un mes sin nómina cae dentro del periodo de otro: ningún día se compara dos veces, ni consigo.
+  const wanted: typeof asked = [];
+  for (const p of asked) if (p.to < (wanted.at(-1) ?? period).from) wanted.push(p);
+  const usable = wanted.filter((p) => isWhole(p, dataFrom));
   const sums = usable.map((p) => spending(db, p.from, p.to));
 
   let note: string | null = null;
   if (usable.length === 0) {
-    const { month } = wanted[0] as { month: string };
+    const { month } = asked[0] as { month: string };
     note = `No hay datos de ${monthName(month)} de ${month.slice(0, 4)} para comparar.`;
   } else if (usable.length < wanted.length) {
     note = `Solo hay datos de ${usable.length} de los ${wanted.length} periodos de comparación.`;

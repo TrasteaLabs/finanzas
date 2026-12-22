@@ -168,7 +168,8 @@ function byDate(a: { date: string }, b: { date: string }): number {
   return a.date.localeCompare(b.date);
 }
 
-function windowDays(period: BillPeriod): number {
+/** Cuántos días antes o después de su fecha se reconoce un cargo como el de ese periodo. */
+export function windowDays(period: BillPeriod): number {
   return period === "MONTHLY" ? LINK_WINDOW_DAYS : Math.floor(PERIOD_DAYS[period] / 2);
 }
 

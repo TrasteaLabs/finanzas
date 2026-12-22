@@ -917,7 +917,7 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     );
     expect(v.balanceLine[0]).toBe("sin dato del mes pasado");
     expect(v.history[0]?.label).toContain("por lo aportado");
-    expect(v.history[0]?.label).toContain("sin las cuentas que añadiste después");
+    expect(v.history[0]?.label).toContain("sin alguna cuenta que empieza después");
     expect(v.history.at(-1)?.label).toMatch(/^Hoy, /);
   });
 

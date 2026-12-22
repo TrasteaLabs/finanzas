@@ -75,7 +75,7 @@ export function monthlyCloses(
     let closeCents = notImported
       .filter((a) => a.openingDate <= date)
       .reduce((n, a) => n + a.openingBalanceCents, 0);
-    // Una cuenta dada de alta después, con dinero dentro, ya existía: a este cierre le falta.
+    // Una cuenta que empieza después con dinero dentro ya existía: a este cierre le falta.
     const incomplete = [...accounts, ...notImported].some(
       (a) => a.openingDate > date && a.openingBalanceCents !== 0,
     );

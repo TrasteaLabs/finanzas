@@ -3,7 +3,8 @@
  * menos el 90 % de sus días), hasta 3, y se divide entre los que haya: con un mes de historia, ese
  * mes; sin ninguno, no hay media (nunca un 0 que parezca una cifra). La usan el panel, el detalle del mes, las categorías y los resultados.
  */
-import { daysBetween } from "@finanzas/ledger-engine";
+import { calendarPeriod, daysBetween } from "@finanzas/ledger-engine";
+import type { Period } from "@finanzas/schema";
 import type { Db } from "../db/db";
 
 /** Cuántos meses entran como mucho en la media. */
@@ -23,21 +24,28 @@ export function bookStartOf(db: Db): string | null {
 /** Fracción mínima de los días de un periodo que el libro tiene que cubrir para compararse con él. */
 const MIN_COVERAGE = 0.9;
 
+/** Un rango y, si es un mes natural, su nombre: el de antes del primer cobro llega recortado. */
+export interface CandidateRange {
+  from: string;
+  to: string;
+  month?: string;
+  kind?: Period["kind"];
+}
+
 /**
  * Si el libro, que empieza en `start`, cubre `p` lo bastante para tomarlo por entero. Un primer mes
- * con cuatro días de datos daría un «normal» ridículo.
+ * con cuatro días de datos, o medio mes natural antes de la primera nómina, darían un «normal»
+ * ridículo.
  */
-export function isWhole(p: { from: string; to: string }, start: string | null): boolean {
+export function isWhole(p: CandidateRange, start: string | null): boolean {
   if (start === null || p.to < start) return false;
   const first = p.from > start ? p.from : start;
-  return daysBetween(first, p.to) + 1 >= MIN_COVERAGE * (daysBetween(p.from, p.to) + 1);
+  const full = p.kind === "CALENDAR" && p.month !== undefined ? calendarPeriod(p.month) : p;
+  return daysBetween(first, p.to) + 1 >= MIN_COVERAGE * (daysBetween(full.from, full.to) + 1);
 }
 
 /** Los rangos de `previous` (del más viejo al más reciente) que cuentan para la media. */
-export function normalRanges<T extends { from: string; to: string }>(
-  db: Db,
-  previous: readonly T[],
-): T[] {
+export function normalRanges<T extends CandidateRange>(db: Db, previous: readonly T[]): T[] {
   const start = bookStartOf(db);
   return previous.filter((p) => isWhole(p, start)).slice(-NORMAL_MONTHS);
 }

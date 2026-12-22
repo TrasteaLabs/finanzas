@@ -249,7 +249,7 @@ describe("la nómina y «libre» (H8)", () => {
     });
   });
 
-  it("un recibo del mes pasado sin cargo cuenta hasta que llega el de este: entonces se da por saltado (022)", () => {
+  it("un recibo del mes pasado sin cargo cuenta mientras aún puede llegar, no más (022)", () => {
     const free = (on: string) => billsMonth(db, on.slice(0, 7), on, null).free;
     expect(free("2026-11-01")?.billsCents).toBe(0);
     db.prepare(
@@ -258,9 +258,10 @@ describe("la nómina y «libre» (H8)", () => {
     db.prepare("DELETE FROM journal_entries WHERE settled_date = '2026-10-26'").run();
     // La nómina se espera el 6 de noviembre: solo el teléfono de octubre, por lo que costaba.
     expect(free("2026-11-01")).toMatchObject({ billsCents: 3990, counts: { bills: 1 } });
-    movement(db, "2026-11-26", -3990, "RECIBO MOVITEL TELECOM SA");
-    // Con el de noviembre pagado, solo queda el gimnasio del 1 de diciembre.
-    expect(free("2026-11-27")).toMatchObject({ billsCents: 3500, counts: { bills: 1 } });
+    expect(free("2026-11-02")?.billsCents).toBe(3990);
+    // Cobrado con 10 días de retraso no se enlaza: seguir restándolo sería contarlo dos veces.
+    movement(db, "2026-11-05", -3990, "RECIBO MOVITEL TELECOM SA");
+    expect(month().free).toMatchObject({ billsCents: 3990 + 3500, counts: { bills: 2 } });
   });
 
   it("los traspasos a otras cuentas propias que caen antes de cobrar restan como «a tus cuentas»", () => {
