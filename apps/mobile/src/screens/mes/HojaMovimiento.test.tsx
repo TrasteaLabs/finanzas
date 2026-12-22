@@ -379,7 +379,7 @@ describe("la hoja de un movimiento (015)", () => {
     const a = api({ getTransferCandidates: vi.fn(async () => ok({ candidates: [otra] })) });
     abrir(a);
     fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
-    expect(await screen.findByText(/Cuál es la otra pata/)).toBeTruthy();
+    expect(await screen.findByText(/Cuál es el otro movimiento/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Marcar los dos: este y TRASPASO INVENTADO"));
     await waitFor(() => expect(a.markTransfer).toHaveBeenCalledWith("e1", "e5"));
     expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(

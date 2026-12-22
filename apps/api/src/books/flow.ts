@@ -116,7 +116,7 @@ export function flow(db: Db, today: string, month?: string): FlowResponse {
   }
   if (other > 0) drafts.push({ id: "other", label: "Otros", cents: other, kind: "OTHER" });
   if (loans > 0) {
-    drafts.push({ id: "loans", label: "Cuotas de préstamo", cents: loans, kind: "LOANS" });
+    drafts.push({ id: "loans", label: "Préstamos", cents: loans, kind: "LOANS" });
   }
 
   const net = ownTransfersNet(db, period.from, period.to);

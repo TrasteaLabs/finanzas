@@ -16,6 +16,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+private val november = PeriodData("2026-11", "2026-11-01", "2026-11-30", false)
+
 /** Cifrado de juguete: invierte los bytes. Basta para comprobar que el token no queda en claro. */
 class FakeCipher : TokenCipher {
   override fun encrypt(plain: ByteArray) = plain.reversedArray()
@@ -81,8 +83,6 @@ class RefresherTest {
     spent: Long = 123456,
   ) =
     """{"period":$period,"balance":{"totalCents":275000},"accounts":[{"name":"BBVA","balanceCents":1,"inTotalCents":250000},{"name":"Fondo","balanceCents":2,"inTotalCents":25000}],"spending":{"totalCents":$spent,"normalCents":150000}}"""
-
-  private val november = PeriodData("2026-11", "2026-11-01", "2026-11-30", false)
 
   @Test
   fun `exito - guarda las dos instantaneas con su hora y las peticiones llevan el token`() {
@@ -196,7 +196,7 @@ class RefresherTest {
   fun `un servidor lento corta el refresco a los 20 segundos sin pisar lo guardado`() {
     refresher.refresh()
     val before = snapshots.spend()
-    // El panel tarda 25 s: ya no se hacen ni los borradores ni las cuentas.
+    // El panel tarda 25 s: ya no se piden ni los borradores ni el banco. Las cuentas venían en él (022).
     transport.routes["/api/panel"] = {
       now += 25_000
       HttpResult(200, panel(spent = 9))
@@ -204,7 +204,8 @@ class RefresherTest {
     val callsBefore = transport.calls.size
     val result = refresher.refresh()
     assertEquals(Outcome.UNEXPECTED, result[Kind.SPEND])
-    assertEquals(Outcome.UNEXPECTED, result[Kind.ACCOUNTS])
+    assertEquals(Outcome.OK, result[Kind.ACCOUNTS])
+    assertEquals(Outcome.UNEXPECTED, result[Kind.BANK])
     assertEquals(before, snapshots.spend())
     assertEquals(1, transport.calls.size - callsBefore)
   }
@@ -337,7 +338,7 @@ class CredentialStoreTest {
     val credentials =
       CredentialStore(context.getSharedPreferences("creds", Context.MODE_PRIVATE), cipher) { snapshots.clear() }
     credentials.save("https://pc.example.ts.net", "abc")
-    snapshots.saveSpend(Snapshot(SpendData("2026-11", 1, 2, 3, 4), 5))
+    snapshots.saveSpend(Snapshot(SpendData(november, 1, 2, 3, 4), 5))
     snapshots.saveStatus(Kind.SPEND, Status(Outcome.OK, 5))
     return credentials to snapshots
   }

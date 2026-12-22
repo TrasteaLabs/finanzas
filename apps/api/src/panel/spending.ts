@@ -23,7 +23,7 @@ export const LOANS_CATEGORY_ID = "prestamos";
 
 /**
  * La serie de 12 periodos: el gasto neto de cada uno por categoría de primer nivel (una de
- * detalle suma en su grupo; lo que no tiene categoría, en «Sin clasificar»). Una sola consulta.
+ * detalle suma en su grupo; lo que no tiene categoría, en «Sin categoría»). Una sola consulta.
  */
 /**
  * La categoría de primer nivel de cada id (la propia si no tiene madre) y si un asiento cuenta como
@@ -74,14 +74,14 @@ export function yearSeries(db: Db, periods: readonly Period[]): PanelSpending["y
       const c = s.categoryId === null ? undefined : categories.get(s.categoryId);
       return {
         categoryId: s.categoryId,
-        name: c?.name ?? "Sin clasificar",
+        name: c?.name ?? "Sin categoría",
         color: c?.color ?? null,
         cents: s.cents,
       };
     })
     .sort((a, b) => {
       const total = (x: { cents: number[] }) => x.cents.reduce((n, v) => n + v, 0);
-      // «Sin clasificar» siempre al final: es lo que falta por revisar, no una categoría más.
+      // «Sin categoría» siempre al final: es lo que falta por revisar, no una categoría más.
       return (
         Number(a.categoryId === null) - Number(b.categoryId === null) ||
         total(b) - total(a) ||

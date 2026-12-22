@@ -195,6 +195,21 @@ describe("Ajustes de avisos", () => {
     expect(saved(put?.body).idle.minCents).toBe(750_050);
   });
 
+  it("«7.500» en un importe de Avisos son 7500 €, no 7,50 €", async () => {
+    const { api, calls } = fakeApi({
+      ...ASSISTANT,
+      ...PERIODO,
+      "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
+      "PUT /api/alerts/settings": (b: unknown) => b,
+    });
+    renderWithApi(<AjustesAvisos />, api);
+    const amount = await screen.findByLabelText(/Importe mínimo/);
+    fireEvent.change(amount, { target: { value: "7.500" } });
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const put = calls.find((c) => c.key === "PUT /api/alerts/settings");
+    expect(saved(put?.body).idle.minCents).toBe(750_000);
+  });
+
   it("«Volver al valor por defecto» de un grupo solo toca ese grupo", async () => {
     const custom = mine({ maxPerDay: 3, idle: { minCents: 900_000, days: 30 } });
     const { api } = fakeApi({
@@ -501,6 +516,21 @@ describe("Ajustes: «Techo de gasto del mes» (010 P3, H14)", () => {
     await waitFor(() =>
       expect(calls.find((c) => c.key === "PUT /api/settings/app")?.body).toEqual({
         spendCap: { on: true, cents: 45_050 },
+      }),
+    );
+  });
+
+  it("«7.500» en el techo son 7500 €", async () => {
+    const { api, calls } = fakeApi({
+      ...routes,
+      "PUT /api/settings/app": PERIODO["GET /api/settings/app"],
+    });
+    renderWithApi(<AjustesPlan />, api);
+    await userEvent.type(await screen.findByLabelText("Importe del techo (€)"), "7.500");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar techo" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "PUT /api/settings/app")?.body).toEqual({
+        spendCap: { on: true, cents: 750_000 },
       }),
     );
   });

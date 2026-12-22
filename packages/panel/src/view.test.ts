@@ -708,14 +708,14 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.spend.split).toMatchObject({
       currentTitle: "Gastos corrientes",
       current: eur("1.768"),
-      loansTitle: "Cuotas de préstamo",
+      loansTitle: "Préstamos",
       loans: eur("742"),
       totalTitle: "Total del mes",
       total: eur("2.511"),
     });
     const split = v.spend.split;
     expect((split?.currentPart ?? 0) + (split?.loansPart ?? 0)).toBeCloseTo(1, 5);
-    expect(v.loans).toMatchObject({ title: "Cuotas de préstamo", total: eur("742") });
+    expect(v.loans).toMatchObject({ title: "Préstamos", total: eur("742") });
     expect(v.loans?.rows[0]).toMatchObject({
       name: "Hipoteca",
       value: eur("742"),
@@ -921,7 +921,7 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
   });
 
   it("las frases de préstamos llevan su cifra y su palabra (no solo color)", () => {
-    expect(loanTexts.paid(15)).toBe(`Pagado 15${NNBSP}%`);
+    expect(loanTexts.paid(15)).toBe(`Devuelto el 15${NNBSP}%`);
     expect(loanTexts.left(254)).toBe("Quedan 254 cuotas");
     expect(loanTexts.left(1)).toBe("Quedan 1 cuota");
     expect(loanTexts.ends("2048-01-31")).toBe("acaba el 31 ene 2048");

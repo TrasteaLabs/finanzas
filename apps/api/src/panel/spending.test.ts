@@ -39,7 +39,7 @@ describe("la gráfica del año", () => {
     expect(year.series.map((s) => [s.categoryId, s.name, s.cents[10], s.cents[11]])).toEqual([
       ["compras", "Compras", 10000, 0],
       ["comida", "Comida", 0, 5000],
-      [null, "Sin clasificar", 0, 700],
+      [null, "Sin categoría", 0, 700],
     ]);
     // El último mes suma lo mismo que la cifra del mes y que el dashboard.
     const last = year.series.reduce((n, s) => n + (s.cents[11] ?? 0), 0);

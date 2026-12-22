@@ -20,10 +20,10 @@ export const CSV_HEADER = [
 ] as const;
 
 const STATUS_TEXT: Record<string, string> = {
-  DRAFT: "Borrador",
+  DRAFT: "Sin confirmar",
   PENDING_REVIEW: "Por revisar",
-  POSTED: "Asentado",
-  RECONCILED: "Conciliado",
+  POSTED: "Confirmado",
+  RECONCILED: "Comprobado con el banco",
 };
 
 /** Céntimos → «-12,50» (sin miles, coma decimal). Solo enteros, sin pasar por `number` decimal. */

@@ -99,7 +99,7 @@ describe("descuadre de saldo", () => {
       {
         id: "BANK_MISMATCH_acc-personal",
         level: "error",
-        text: "BBVA personal: el banco dice 1.234,56 €, el libro 1.200,00 €.",
+        text: "BBVA personal: el banco dice 1.234,56 €, la app 1.200,00 €.",
       },
     ]);
   });

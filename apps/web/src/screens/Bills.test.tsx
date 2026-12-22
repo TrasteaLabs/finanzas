@@ -130,7 +130,7 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
         bills: [row({ id: "old", name: "Antigua", status: "STOPPED" }), paid()],
       }),
     });
-    expect(await screen.findByRole("region", { name: "Cuotas de préstamo" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Préstamos" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "A tus cuentas" })).toBeTruthy();
     expect(screen.getByText(/No es gasto: es dinero que pasa a otra cuenta tuya/)).toBeTruthy();
     expect(screen.getByText(/Parados y que no tocan este mes \(1\)/)).toBeTruthy();

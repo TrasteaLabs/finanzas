@@ -1,7 +1,7 @@
 /**
  * Los colores de las series de la gráfica anual del gasto (encargo 014, validados con la skill
  * `dataviz` contra el cristal claro y oscuro): cinco tonos en orden fijo (azul, naranja, violeta,
- * amarillo, magenta), «Otras» en tinta suave y «Sin clasificar» en gris (rayado donde se pueda).
+ * amarillo, magenta), «Otras» en tinta suave y «Sin categoría» en gris (rayado donde se pueda).
  * Ni verde (es el dinero que entra) ni rojo. La web los copia en `theme/cristal.css`
  * (`--serie-0..4`, `--serie-otras`, `--serie-sin`; un test lo comprueba) y el móvil los lee de aquí.
  */
@@ -13,7 +13,7 @@ export interface SeriesPalette {
   slots: readonly [string, string, string, string, string];
   /** «Otras». */
   other: string;
-  /** «Sin clasificar». */
+  /** «Sin categoría». */
   none: string;
 }
 

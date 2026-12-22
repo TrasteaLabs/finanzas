@@ -1,11 +1,10 @@
-import { formatCents, formatEuros, loanTexts, TEXTS } from "@finanzas/panel";
+import { formatCents, formatEuros, loanTexts, parseMoney, TEXTS } from "@finanzas/panel";
 import type { LoanDetail, SimulateResult } from "@finanzas/schema";
 import { useEffect, useState } from "react";
 import { useApi } from "../../ApiContext";
 import { simulateLoan } from "../../api";
 import { Banda, Cristal, Icono } from "../../cristal";
 import { formatDate } from "../../format";
-import { parseMoney } from "../LoanNew";
 
 /** Dos opciones excluyentes; la elegida lleva check y está marcada (no solo color). */
 function SelectorDos({

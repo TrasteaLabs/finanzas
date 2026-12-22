@@ -24,7 +24,7 @@ function Candidatos({ onPick }: { onPick: (key: string) => void }) {
       {(r) => (
         <div role="toolbar" aria-label="Elegir mi nómina" className="cargos-l">
           {r.candidates.length === 0 && (
-            <p className="nota">Todavía no hay ingresos en el libro entre los que elegir.</p>
+            <p className="nota">Todavía no hay ingresos entre los que elegir.</p>
           )}
           {[...r.candidates]
             .sort((a, b) => Number(b.payroll) - Number(a.payroll))

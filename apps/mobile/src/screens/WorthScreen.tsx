@@ -70,7 +70,7 @@ export const plus = (cents: number) => (cents < 0 ? formatEuros(cents) : `+${for
 export const minus = (cents: number) =>
   cents === 0 ? formatEuros(0) : `${MINUS}${formatEuros(cents)}`;
 
-/** Barra «Pagado 15 %»: lo pagado liso y lo que queda rayado, con su texto y su `content-desc`. */
+/** Barra «Devuelto el 15 %»: lo pagado liso y lo que queda rayado, con su texto y su `content-desc`. */
 export function BarraPagado({
   pct,
   frase = loanTexts.paid(pct),

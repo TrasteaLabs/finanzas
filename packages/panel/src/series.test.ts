@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SERIES, seriesColor } from "./index";
 
 describe("colores de la gráfica anual", () => {
-  it("cinco tonos por modo, «Otras» y «Sin clasificar» aparte", () => {
+  it("cinco tonos por modo, «Otras» y «Sin categoría» aparte", () => {
     expect(seriesColor(0, "light")).toBe("#2a78d6");
     expect(seriesColor(4, "dark")).toBe("#d55181");
     expect(seriesColor("OTHER", "light")).toBe(SERIES.light.other);

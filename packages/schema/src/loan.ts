@@ -486,7 +486,7 @@ export const PanelNetWorth = z.object({
 });
 export type PanelNetWorth = z.infer<typeof PanelNetWorth>;
 
-/** Una cuota del mes en «Cuotas de préstamo»: lo que cuesta, lo que devuelve la otra persona y si ya se cobró. */
+/** Una cuota del mes en «Préstamos»: lo que cuesta, lo que devuelve la otra persona y si ya se cobró. */
 export const PanelLoanPayment = z.object({
   loanId: z.string().min(1),
   name: z.string(),

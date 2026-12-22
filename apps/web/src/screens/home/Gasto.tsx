@@ -20,7 +20,7 @@ export const SPENDING_HREF: Record<SpendingTarget, string> = {
   MONTH: "#/mes",
 };
 
-/** La clase de color de un tramo: `s0`…`s4` las categorías, `so` «Otras», `sn` «Sin clasificar». */
+/** La clase de color de un tramo: `s0`…`s4` las categorías, `so` «Otras», `sn` «Sin categoría». */
 export const slotClass = (slot: ChartSlot) =>
   slot === "OTHER" ? "so" : slot === "NONE" ? "sn" : `s${slot}`;
 

@@ -158,7 +158,7 @@ describe("LoanScreen: la ficha en el móvil (H9, H15)", () => {
       0,
     );
     expect(plain(screen.getByTestId("barra-pagado").getAttribute("aria-label"))).toBe(
-      "Pagado 30 %",
+      "Devuelto el 30 %",
     );
     expect(hasText("Intereses pagados").length).toBeGreaterThan(0);
     expect(hasText("2,35 %").length).toBeGreaterThan(0);
@@ -244,7 +244,7 @@ describe("LoanScreen: la ficha en el móvil (H9, H15)", () => {
     await waitFor(() => hasText("Lo que debías"));
     expect(hasPart("Pagado el 05/11/2026").length).toBeGreaterThan(0);
     expect(plain(screen.getByTestId("barra-pagado").getAttribute("aria-label"))).toBe(
-      "Pagado 100 %",
+      "Devuelto el 100 %",
     );
     expect(hasPart("ya no aparece en Debo").length).toBeGreaterThan(0);
     expect(screen.queryByText("¿Y si amortizo?")).toBeNull();

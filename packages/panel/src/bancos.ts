@@ -91,7 +91,7 @@ export const TEXTOS_BANCOS = {
   yaConectado: (nombres: readonly string[]) =>
     `Ya tienes ${nombres.join(" y ")}. Para renovarlo, usa «Renovar» en su tarjeta; añadir otro es para otro usuario del mismo banco.`,
   /** Cuenta del banco sin pareja en el libro. */
-  sinPareja: "Sin pareja en el libro: no se sincroniza hasta que la asocies o la des de alta.",
+  sinPareja: "Sin pareja en la app: no se sincroniza hasta que la asocies o la des de alta.",
   /** Lista de bancos vieja (Enable Banking no contestó). */
   listaVieja: (cuando: string) => `Enable Banking no contesta: es la lista guardada el ${cuando}.`,
 } as const;

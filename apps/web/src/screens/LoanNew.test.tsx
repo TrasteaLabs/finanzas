@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fakeApi, renderWithApi } from "../testUtils";
-import { LoanNew, parseMoney, parsePercentE6 } from "./LoanNew";
+import { LoanNew, parsePercentE6 } from "./LoanNew";
 
 const TODAY = new Date("2026-11-02T10:00:00Z");
 
@@ -65,34 +65,6 @@ describe("parsePercentE6", () => {
     expect(parsePercentE6("")).toBeNull();
     expect(parsePercentE6("-1")).toBeNull();
     expect(parsePercentE6("tres")).toBeNull();
-  });
-});
-
-describe("parseMoney", () => {
-  it("a la española, con o sin miles, y sin confundir 12.000 con 12,000", () => {
-    expect(parseMoney("12000")).toBe(1_200_000);
-    expect(parseMoney("12.000")).toBe(1_200_000);
-    expect(parseMoney("12.000,50")).toBe(1_200_050);
-    expect(parseMoney("12000,5")).toBe(1_200_050);
-    expect(parseMoney("1.234.567,89")).toBe(123_456_789);
-    expect(parseMoney("12000.50")).toBe(1_200_050);
-    expect(parseMoney("0,05")).toBe(5);
-  });
-
-  it("lo que no se entiende no se adivina", () => {
-    for (const bad of [
-      "",
-      "abc",
-      "12,000,50",
-      "1.2.3",
-      "12.0000",
-      "12,555",
-      "12.5000,00",
-      "-5",
-      "1,2,3",
-    ]) {
-      expect(parseMoney(bad)).toBeNull();
-    }
   });
 });
 

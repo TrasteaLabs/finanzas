@@ -15,10 +15,10 @@ import { Cabecera, Empty, Money, Status } from "../ui";
 import { useLoad } from "../useLoad";
 
 const STATUS_LABEL: Record<EntrySummary["status"], string> = {
-  DRAFT: "Borrador",
+  DRAFT: "Sin confirmar",
   PENDING_REVIEW: "En revisión",
-  POSTED: "Contabilizado",
-  RECONCILED: "Conciliado",
+  POSTED: "Confirmado",
+  RECONCILED: "Comprobado con el banco",
 };
 
 const NO_FILTERS = {

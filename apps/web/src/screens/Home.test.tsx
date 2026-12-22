@@ -407,7 +407,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
           cents: [...at(9, 50000)].map((v, j) => (j === 10 ? 60000 : j === 11 ? 120000 : v)),
         },
         { categoryId: "suscripciones", name: "Suscripciones", color: null, cents: at(11, 56840) },
-        { categoryId: null, name: "Sin clasificar", color: null, cents: at(10, 4000) },
+        { categoryId: null, name: "Sin categoría", color: null, cents: at(10, 4000) },
       ],
     },
   };
@@ -529,7 +529,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
         .getAllByRole("listitem")
         .map((l) => l.textContent)
         .slice(0, 3),
-    ).toEqual(["Casa", "Suscripciones", "Sin clasificar"]);
+    ).toEqual(["Casa", "Suscripciones", "Sin categoría"]);
     // Antes de septiembre no hay barra que pulsar: no es un cero.
     const barras = within(anual).getAllByRole("button");
     expect(barras).toHaveLength(3);
@@ -543,7 +543,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     // Con el teclado, igual.
     const oct = within(anual).getByRole("button", { name: /^octubre de 2026/ });
     oct.focus();
-    expect((await within(anual).findByTestId("anual-tip")).textContent).toContain("Sin clasificar");
+    expect((await within(anual).findByTestId("anual-tip")).textContent).toContain("Sin categoría");
     await user.click(oct);
     expect(window.location.hash).toBe("#/mes?mes=2026-10");
     // Una tabla para el lector repite las cifras.
@@ -564,7 +564,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
       "LLuz inventada",
     ]);
     expect(filas[0]?.textContent).toContain("Retrasado");
-    expect(filas[2]?.textContent).toContain("Pasado");
+    expect(filas[2]?.textContent).toContain("Pagado");
     expect(within(tabla).getByRole("link", { name: "Ver todos" }).getAttribute("href")).toBe(
       "#/recibos",
     );

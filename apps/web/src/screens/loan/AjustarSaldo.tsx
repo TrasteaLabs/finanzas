@@ -1,10 +1,9 @@
-import { formatCents, loanTexts } from "@finanzas/panel";
+import { formatCents, loanTexts, parseMoney } from "@finanzas/panel";
 import type { LoanDetail, LoanPreview } from "@finanzas/schema";
 import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { setLoanBalance } from "../../api";
 import { Hoja, Pildora } from "../../cristal";
-import { parseMoney } from "../LoanNew";
 
 /** «Ajustar el saldo» (H1): «la app calculaba X; tú dices Y». */
 export function AjustarSaldo({

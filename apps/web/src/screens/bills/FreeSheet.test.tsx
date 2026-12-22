@@ -111,7 +111,7 @@ describe("libre hasta la nómina: el desglose (H8)", () => {
 
   it("sin ingresos en el libro, la elección dice que no hay entre qué elegir", async () => {
     open({ free: null, payday: null }, { "GET /api/bills/payday-candidates": { candidates: [] } });
-    expect(await screen.findByText(/Todavía no hay ingresos en el libro/)).toBeTruthy();
+    expect(await screen.findByText(/Todavía no hay ingresos entre los que elegir/)).toBeTruthy();
   });
 
   it("sin nómina: sin cifra y directo a elegirla; un error se enseña", async () => {

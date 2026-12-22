@@ -184,6 +184,7 @@ export {
   sharedText,
 } from "./goals";
 export { ICON_VIEWBOX, ICONS, type IconName, type IconPaths } from "./icons";
+export { parseMoney, parsePositiveMoney } from "./importe";
 export { type Marca, marcaDe, palabrasDe } from "./logos/casar";
 export {
   type MonthCategoryRow,

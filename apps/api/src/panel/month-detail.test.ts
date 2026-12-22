@@ -51,7 +51,7 @@ describe("el detalle del mes", () => {
       { name: "BAR INVENTADO", totalCents: 2000, count: 1 },
     ]);
     expect(comida?.entries.map((e) => e.date)).toEqual(["2026-11-05", "2026-11-03", "2026-11-02"]);
-    expect(d.categories[2]?.name).toBe("Sin clasificar");
+    expect(d.categories[2]?.name).toBe("Sin categoría");
     // La nómina no es gasto.
     expect(d.incomeCents).toBe(150000);
   });

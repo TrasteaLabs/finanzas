@@ -94,7 +94,7 @@ describe("Worth: Patrimonio", () => {
     expect(screen.getByText(/datos de las 07:02/)).toBeTruthy();
     const card = screen.getByRole("button", { name: /Hipoteca de prueba/ });
     expect(within(card).getByText(`−142.518${NB}€`)).toBeTruthy();
-    expect(within(card).getByRole("progressbar", { name: /^Pagado 15/ })).toBeTruthy();
+    expect(within(card).getByRole("progressbar", { name: /^Devuelto el 15/ })).toBeTruthy();
     expect(within(card).getByText("Quedan 254 cuotas · acaba el 31 ene 2048")).toBeTruthy();
     expect(screen.getByText("valor del 14 mar")).toBeTruthy();
     expect(screen.getByText(/valor del 2 oct · ya es viejo/)).toBeTruthy();

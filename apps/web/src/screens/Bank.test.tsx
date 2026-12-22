@@ -161,7 +161,7 @@ describe("Pantalla Bancos", () => {
     renderWithApi(<Bank now={NOW} />, api);
     expect(await screen.findByText(/BBVA personal · ···1234/)).toBeTruthy();
     expect(screen.getByText("Conectado")).toBeTruthy();
-    expect(screen.getByText(/Sin pareja en el libro/)).toBeTruthy();
+    expect(screen.getByText(/Sin pareja en la app/)).toBeTruthy();
     expect(screen.queryByText("ACTIVE")).toBeNull();
   });
 
@@ -298,6 +298,28 @@ describe("Pantalla Bancos", () => {
     );
     renderWithApi(<Bank now={NOW} />, api);
     expect(await screen.findByText("Parcial")).toBeTruthy();
+  });
+
+  it("la hora es la de Madrid, también cuando allí ya es el día siguiente", async () => {
+    const { api } = fakeApi(
+      rutas({
+        "GET /api/bank/status": status({
+          recentRuns: [
+            {
+              id: "r1",
+              trigger: "SCHEDULED",
+              startedAt: "2026-11-04T23:30:00Z",
+              finishedAt: "2026-11-04T23:30:09Z",
+              result: "OK",
+              accounts: [],
+              error: null,
+            },
+          ],
+        }),
+      }),
+    );
+    renderWithApi(<Bank now={NOW} />, api);
+    expect(await screen.findByRole("cell", { name: "05/11/2026 00:30" })).toBeTruthy();
   });
 });
 

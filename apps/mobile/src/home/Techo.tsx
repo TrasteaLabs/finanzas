@@ -1,4 +1,11 @@
-import { capText, type Explanation, explainCap, formatCents, GOAL_TEXTS } from "@finanzas/panel";
+import {
+  capText,
+  type Explanation,
+  explainCap,
+  formatCents,
+  GOAL_TEXTS,
+  parsePositiveMoney,
+} from "@finanzas/panel";
 import type { SpendCapView } from "@finanzas/schema";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
@@ -7,14 +14,6 @@ import { CifraTocable, HojaExplica } from "../explica";
 import type { PanelApi } from "./client";
 
 export type TechoApi = Pick<PanelApi, "getPlan" | "putAppSettings">;
-
-/** «450» o «450,50» → céntimos; `null` si no es un importe mayor que 0. */
-export function eurosToCents(text: string): number | null {
-  const t = text.trim().replace(/\s/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const cents = Math.round(Number(t) * 100);
-  return cents > 0 ? cents : null;
-}
 
 const euros = (cents: number) =>
   cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(".", ",");
@@ -79,7 +78,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
           label="Techo activado"
           elegida={cap.on}
           onPress={() => {
-            const cents = cap.cents ?? eurosToCents(text) ?? cap.suggestedCents;
+            const cents = cap.cents ?? parsePositiveMoney(text) ?? cap.suggestedCents;
             if (cap.on) void save(false, cap.cents);
             else if (cents === null) setError("Escribe primero el importe del techo.");
             else void save(true, cents);
@@ -103,7 +102,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
           escribe
           label="Guardar techo"
           onPress={() => {
-            const cents = eurosToCents(text);
+            const cents = parsePositiveMoney(text);
             if (cents === null) setError("Escribe un importe mayor que 0, por ejemplo 800.");
             else void save(true, cents);
           }}

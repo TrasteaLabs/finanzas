@@ -2,7 +2,7 @@
  * La vista del gasto del panel de escritorio (encargo 014): la tarjeta «Gasto de <mes>» con sus
  * tres fichas y la gráfica apilada de 12 meses. Solo textos y números ya decididos; la web (y el
  * móvil, después) los pinta. Los colores los pone el cliente por `slot` (paleta de categorías de
- * Cristal en claro y oscuro); «Sin clasificar» va en gris y «Otras» agrupa lo que no cabe.
+ * Cristal en claro y oscuro); «Sin categoría» va en gris y «Otras» agrupa lo que no cabe.
  */
 import { formatCents, formatEuros, monthName, shortMonth } from "./format";
 import { type PeriodData, periodRange } from "./period";
@@ -73,13 +73,13 @@ export interface SpendingCardView {
 /** Categorías con color propio en la gráfica; las demás van juntas en «Otras». */
 export const CHART_SLOTS = 5;
 
-/** Un tramo de una barra: `slot` 0..4 son las categorías, `OTHER` las demás y `NONE` sin clasificar. */
+/** Un tramo de una barra: `slot` 0..4 son las categorías, `OTHER` las demás y `NONE` sin categoría. */
 export type ChartSlot = number | "OTHER" | "NONE";
 
 export interface ChartLegendItem {
   slot: ChartSlot;
   name: string;
-  /** El id de la categoría (`null` en «Otras» y «Sin clasificar»). */
+  /** El id de la categoría (`null` en «Otras» y «Sin categoría»). */
   categoryId: string | null;
 }
 
@@ -202,7 +202,7 @@ export function axisTicks(maxCents: number): number[] {
 /** Lo que ocupa un tramo al pintarlo: uno en negativo no se pinta (la barra mide el gasto real). */
 export const segmentGrow = (s: { cents: number }): number => Math.max(0, s.cents);
 
-/** La gráfica: las `CHART_SLOTS` categorías que más pesan en el año, «Otras» y «Sin clasificar». */
+/** La gráfica: las `CHART_SLOTS` categorías que más pesan en el año, «Otras» y «Sin categoría». */
 export function yearChart(year: SpendingData["year"]): YearChartView {
   const total = (cents: readonly number[]) => cents.reduce((a, b) => a + b, 0);
   const classified = year.series.filter((s) => s.categoryId !== null);
@@ -213,7 +213,7 @@ export function yearChart(year: SpendingData["year"]): YearChartView {
   const legend: ChartLegendItem[] = [
     ...named.map((s, i) => ({ slot: i, name: s.name, categoryId: s.categoryId })),
     ...(others.length > 0 ? [{ slot: "OTHER" as const, name: "Otras", categoryId: null }] : []),
-    ...(none ? [{ slot: "NONE" as const, name: "Sin clasificar", categoryId: null }] : []),
+    ...(none ? [{ slot: "NONE" as const, name: "Sin categoría", categoryId: null }] : []),
   ];
   const firstAt =
     year.firstMonth === null ? year.months.length : year.months.indexOf(year.firstMonth);
@@ -222,7 +222,7 @@ export function yearChart(year: SpendingData["year"]): YearChartView {
     const segments = [
       ...named.map((s, slot) => ({ slot, name: s.name, cents: s.cents[i] ?? 0 })),
       { slot: "OTHER" as const, name: "Otras", cents: total(others.map((s) => s.cents[i] ?? 0)) },
-      { slot: "NONE" as const, name: "Sin clasificar", cents: none?.cents[i] ?? 0 },
+      { slot: "NONE" as const, name: "Sin categoría", cents: none?.cents[i] ?? 0 },
     ]
       .filter((s) => s.cents !== 0)
       .map((s) => ({ ...s, text: formatEuros(s.cents) }));

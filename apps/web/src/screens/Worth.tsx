@@ -43,7 +43,7 @@ const madridTime = (iso: string): string =>
     minute: "2-digit",
   }).format(new Date(iso));
 
-/** Lo pagado liso y lo que queda rayado, con su texto: «Pagado 15 %» (no depende del color). */
+/** Lo pagado liso y lo que queda rayado, con su texto: «Devuelto el 15 %» (no depende del color). */
 export function BarraPagado({ pct, label }: { pct: number; label?: string }) {
   const text = label ?? loanTexts.paid(pct);
   return (

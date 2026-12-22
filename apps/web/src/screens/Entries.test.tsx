@@ -133,11 +133,11 @@ describe("Movimientos: borradores", () => {
     renderWithApi(<Entries />, api);
     await screen.findByText("COMPRA SUPER");
     const draftRow = screen.getByText("HAKUNA MATATA").closest("button");
-    expect(draftRow?.textContent).toContain("Borrador");
+    expect(draftRow?.textContent).toContain("Sin confirmar");
     expect(draftRow?.textContent).toContain("del móvil");
-    // Lo normal (contabilizado) no se repite en cada fila.
+    // Lo normal (confirmado) no se repite en cada fila.
     expect(screen.getByText("COMPRA SUPER").closest("button")?.textContent).not.toContain(
-      "Borrador",
+      "Sin confirmar",
     );
 
     fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "DRAFT" } });

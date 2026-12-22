@@ -1,4 +1,4 @@
-import { formatCents } from "@finanzas/panel";
+import { formatCents, parseMoney } from "@finanzas/panel";
 import type { FeeTier, LoanDetail, LoanInput, LoanPreview } from "@finanzas/schema";
 import { AccountsResponse } from "@finanzas/schema/api";
 import { useState } from "react";
@@ -7,28 +7,12 @@ import { createLoan, previewLoan } from "../api";
 import { Aviso, Banda, Cristal, Pildora } from "../cristal";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
-import { parseEuros } from "./Investment";
 
 /** «2,35» o «2.35» → 23 500 (millonésimas, hasta 4 decimales del porcentaje). `null` si no es un tipo. */
 export function parsePercentE6(text: string): number | null {
   const m = /^(\d{1,3})(?:[.,](\d{1,4}))?$/.exec(text.trim());
   if (!m) return null;
   return Number(m[1]) * 10_000 + Number((m[2] ?? "").padEnd(4, "0"));
-}
-
-/**
- * Un importe escrito a la española en céntimos, sin pasar por decimales: «12000», «12.000», «12.000,50»
- * o «12000,5»; también «12000.50» (punto decimal con 1 o 2 cifras). `null` si no se entiende: un
- * punto seguido de 3 cifras es de miles, nunca un decimal.
- */
-export function parseMoney(text: string): number | null {
-  const t = text.trim();
-  if (t.includes(","))
-    return /^\d{1,3}(\.\d{3})*,\d{1,2}$|^\d+,\d{1,2}$/.test(t)
-      ? parseEuros(t.replaceAll(".", ""))
-      : null;
-  if (/^\d{1,3}(\.\d{3})+$/.test(t)) return parseEuros(t.replaceAll(".", ""));
-  return parseEuros(t);
 }
 
 /** Hoy en Madrid (YYYY-MM-DD): de noche, el día anterior en UTC no vale. */

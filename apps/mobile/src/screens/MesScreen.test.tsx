@@ -51,7 +51,7 @@ describe("el detalle del mes (015)", () => {
     expect(cifra).toContain("Entraron 2.000 €");
     expect(screen.getAllByTestId("mes-categoria").map((c) => plain(c.textContent))).toEqual([
       "Comida300,00 €",
-      "Sin clasificar200,00 €",
+      "Sin categoría200,00 €",
     ]);
     expect(screen.getByLabelText("Comida: 300,00 €, 100 € más que lo normal")).toBeTruthy();
   });

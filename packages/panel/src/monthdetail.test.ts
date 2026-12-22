@@ -51,6 +51,20 @@ describe("monthDetailView", () => {
     expect(payday.range).toBe("del 27 oct al 26 nov");
   });
 
+  it("«nuevo este mes» dice los meses que hay de verdad, y en el primero no lo dice", () => {
+    const compare = (over: object) =>
+      monthDetailView({
+        ...base,
+        ...over,
+        categories: [cat({ totalCents: 3000, normalCents: 0 })],
+      }).rows[0]?.compare;
+    expect(compare({ normalMonths: [1, 2] })).toBe(
+      "nuevo este mes: sin gasto en los 2 meses anteriores",
+    );
+    expect(compare({ normalMonths: [1] })).toBe("nuevo este mes: sin gasto en el mes anterior");
+    expect(compare({ normalCents: null })).toBe("es el primer mes con datos");
+  });
+
   it("cada categoría con su barra, su marca y la comparación con lo normal", () => {
     const v = monthDetailView({
       ...base,
@@ -62,13 +76,13 @@ describe("monthDetailView", () => {
         cat({ categoryId: "ropa", name: "Ropa", totalCents: 2000, normalCents: 8000 }),
         cat({ categoryId: "x", name: "X", totalCents: 0, normalCents: 0 }),
         cat({ categoryId: "y", name: "Y", totalCents: 10300, normalCents: 10000 }),
-        cat({ categoryId: null, name: "Sin clasificar", totalCents: -500, normalCents: 0 }),
+        cat({ categoryId: null, name: "Sin categoría", totalCents: -500, normalCents: 0 }),
       ],
     });
     expect(v.rows.map((r) => [r.key, r.part, r.mark, r.compare])).toEqual([
       ["casa", 1, 0.5, `${formatEuros(20000)} más que lo normal`],
       ["comida", 0.25, 10500 / 40000, "como siempre"],
-      ["ocio", 3000 / 40000, null, "nuevo este mes"],
+      ["ocio", 3000 / 40000, null, "nuevo este mes: sin gasto en los 3 meses anteriores"],
       ["ropa", 2000 / 40000, 0.2, `${formatEuros(6000)} menos que lo normal`],
       ["x", 0, null, "como siempre"],
       ["y", 10300 / 40000, 0.25, "como siempre"],
@@ -91,7 +105,7 @@ describe("monthDetailView", () => {
       `${formatEuros(20000)} más que lo normal`,
       `lo normal en un mes entero: ${formatEuros(8000)}`,
       `lo normal en un mes entero: ${formatEuros(10000)}`,
-      "nuevo este mes",
+      "nuevo este mes: sin gasto en los 3 meses anteriores",
     ]);
   });
 

@@ -1,4 +1,9 @@
-import { formatPercent, textoEstimacionVivienda, trimestreEnPalabras } from "@finanzas/panel";
+import {
+  formatPercent,
+  parseMoney,
+  textoEstimacionVivienda,
+  trimestreEnPalabras,
+} from "@finanzas/panel";
 import {
   HOME_REGIONS,
   type HomeEstimate,
@@ -23,7 +28,6 @@ import { Aviso, Banda, Cifra, Cristal, Pildora } from "../cristal";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Money, Status } from "../ui";
 import { useLoad } from "../useLoad";
-import { parseMoney } from "./LoanNew";
 
 /** La cuenta de los PIAS y la regla que la sube sola con cada aportación. */
 const PIAS_TARGET = "account:bbva-pias";

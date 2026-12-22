@@ -91,7 +91,7 @@ describe("ayudas de Patrimonio", () => {
   it("el content-desc de una tarjeta de préstamo la lee entera; sin saldo, lo dice", () => {
     const frase = plain(loanLabel(prestamo() as never));
     expect(frase).toContain("Hipoteca de prueba, debes 142.518 €");
-    expect(frase).toContain("Pagado 15 %");
+    expect(frase).toContain("Devuelto el 15 %");
     expect(frase).toContain("Quedan 254 cuotas");
     expect(frase).toContain("acaba el 31 ene 2048");
     expect(loanLabel(prestamo({ pendingCents: null }) as never)).toContain("No cuenta en Debo");
@@ -132,7 +132,7 @@ describe("WorthScreen: Patrimonio en el móvil (H13, H15)", () => {
     await pintar(async () => ok(patrimonio()));
     await waitFor(() => screen.getByTestId("barra-pagado"));
     const barra = screen.getByTestId("barra-pagado");
-    expect(plain(barra.getAttribute("aria-label"))).toBe("Pagado 15 %");
+    expect(plain(barra.getAttribute("aria-label"))).toBe("Devuelto el 15 %");
     expect(barra.getAttribute("role")).toBe("progressbar");
   });
 
@@ -304,7 +304,7 @@ describe("WorthScreen: la vivienda y su hipoteca (P9)", () => {
     expect(barra.getAttribute("role")).toBe("progressbar");
     // La barra de la deuda sigue siendo una sola y distinta.
     expect(plain(screen.getByTestId("barra-pagado").getAttribute("aria-label"))).toBe(
-      "Pagado 15 %",
+      "Devuelto el 15 %",
     );
   });
 

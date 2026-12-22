@@ -1066,12 +1066,12 @@ export const PanelGroup = z.object({
   averagePrevious3Cents: Cents.nullable(),
   isNew: z.boolean(),
   details: z.array(PanelGroupDetail),
-  /** «Cuotas de préstamo» (`LOANS`) va aparte de los gastos corrientes (H5); sin él, es corriente. */
+  /** «Préstamos» (`LOANS`) va aparte de los gastos corrientes (H5); sin él, es corriente. */
   section: z.enum(["CURRENT", "LOANS"]).optional(),
 });
 export type PanelGroup = z.infer<typeof PanelGroup>;
 
-/** Una categoría de primer nivel en la gráfica del año (`categoryId: null` = «Sin clasificar»). */
+/** Una categoría de primer nivel en la gráfica del año (`categoryId: null` = «Sin categoría»). */
 export const PanelSpendingSeries = z.object({
   categoryId: Id.nullable(),
   name: z.string().min(1),
@@ -1203,7 +1203,7 @@ export const MonthDetailResponse = z.object({
   /** Los meses que entran en `normalCents` (022). Opcional: un servidor de antes no lo manda. */
   normalMonths: z.array(NormalMonth).optional(),
   incomeCents: Cents,
-  /** Solo gasto, de mayor a menor; «Sin clasificar» al final. */
+  /** Solo gasto, de mayor a menor; «Sin categoría» al final. */
   categories: z.array(MonthCategory),
   /** Los del periodo fuera del análisis (020), del más reciente al más antiguo. Opcional: un servidor de antes no lo manda. */
   excluded: z.array(MonthExcludedEntry).optional(),

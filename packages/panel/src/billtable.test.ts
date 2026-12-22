@@ -35,8 +35,8 @@ describe("billTable", () => {
       ["Retrasado", "late", "8 nov"],
       ["Pendiente", "pending", "20 nov"],
       ["Pendiente", "pending", "28 nov"],
-      ["Pasado", "paid", "10 nov"],
-      ["Pasado", "paid", "3 nov"],
+      ["Pagado", "paid", "10 nov"],
+      ["Pagado", "paid", "3 nov"],
       ["No toca este mes", "later", "—"],
     ]);
     expect(view.rows[3]?.amount).toBe(formatCents(600));

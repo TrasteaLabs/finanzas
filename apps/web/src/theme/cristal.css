@@ -2305,7 +2305,7 @@ a.ficha {
 /* ---------- Panel de escritorio (014) ---------- */
 /* Colores de las categorías en la gráfica: cinco tonos en orden fijo (azul, naranja, violeta,
    amarillo, magenta; validados con la skill dataviz contra el cristal claro y oscuro), «Otras» en
-   tinta suave y «Sin clasificar» en gris rayado. Ni verde (es el dinero que entra) ni rojo. */
+   tinta suave y «Sin categoría» en gris rayado. Ni verde (es el dinero que entra) ni rojo. */
 :root {
   --serie-0: #2a78d6;
   --serie-1: #eb6834;

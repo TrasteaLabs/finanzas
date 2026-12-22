@@ -215,7 +215,8 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
       }),
     );
     await screen.findByText("Queda por pagar");
-    expect(hasPart("Cuotas de préstamo")).toHaveLength(1);
+    // Dos: la pestaña y el título del apartado se llaman igual.
+    expect(hasPart("Préstamos")).toHaveLength(2);
     expect(hasText("Las cuotas se gestionan en Patrimonio.")).toHaveLength(1);
     expect(hasText("No es gasto: es dinero que pasa a otra cuenta tuya.")).toHaveLength(1);
     expect(screen.getByLabelText(/Gimnasio viejo: Parado/)).toBeTruthy();

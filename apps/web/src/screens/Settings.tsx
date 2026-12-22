@@ -20,6 +20,7 @@ import {
   explainCap,
   GOAL_TEXTS,
   GRUPOS_AJUSTES,
+  parseMoney,
   SELLO,
   versionTexto,
 } from "@finanzas/panel";
@@ -86,10 +87,9 @@ function toForm(s: AlertSettings): Form {
   };
 }
 
-/** «7500,50» o «7500.5» → céntimos; `NaN` si no es un número (el esquema lo rechaza). */
+/** `parseMoney`, con `NaN` si no es un importe (el esquema lo rechaza). */
 function cents(text: string): number {
-  const n = Number(text.trim().replace(",", "."));
-  return text.trim() === "" ? Number.NaN : Math.round(n * 100);
+  return parseMoney(text) ?? Number.NaN;
 }
 
 const toNumber = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));

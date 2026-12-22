@@ -1,18 +1,10 @@
-import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { formatCents, parsePositiveMoney, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { SpendCapView } from "@finanzas/schema";
 import { useId, useState } from "react";
 import { useApi } from "../../ApiContext";
 import { putAppSettings } from "../../api";
 import { useSinServidor } from "../../conexion";
 import { Pildora } from "../../cristal";
-
-/** «450» o «450,50» → céntimos; `null` si no es un importe mayor que 0. */
-export function eurosToCents(text: string): number | null {
-  const t = text.trim().replace(/\s/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const cents = Math.round(Number(t) * 100);
-  return cents > 0 ? cents : null;
-}
 
 const euros = (cents: number) =>
   cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(".", ",");
@@ -44,7 +36,7 @@ export function TechoAjuste({ cap, onChanged }: { cap: SpendCapView; onChanged: 
   }
 
   function saveAmount() {
-    const cents = eurosToCents(text);
+    const cents = parsePositiveMoney(text);
     if (cents === null) {
       setError("Escribe un importe mayor que 0, por ejemplo 800.");
       return;
@@ -64,7 +56,7 @@ export function TechoAjuste({ cap, onChanged }: { cap: SpendCapView; onChanged: 
         onClick={() => {
           if (cap.on) void save(false, cap.cents);
           else {
-            const cents = cap.cents ?? eurosToCents(text) ?? cap.suggestedCents;
+            const cents = cap.cents ?? parsePositiveMoney(text) ?? cap.suggestedCents;
             if (cents === null) setError("Escribe primero el importe del techo.");
             else void save(true, cents);
           }

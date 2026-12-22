@@ -13,6 +13,8 @@ export interface MonthDetailData {
   months: readonly string[];
   totalCents: number;
   normalCents: number | null;
+  /** Los meses enteros que entran en «lo normal» (022); un servidor de antes no los manda. */
+  normalMonths?: readonly unknown[] | undefined;
   incomeCents: number;
   categories: readonly {
     categoryId: string | null;
@@ -62,7 +64,8 @@ export interface MonthCategoryRow {
   part: number;
   mark: number | null;
   /**
-   * «12 € más que lo normal», «como siempre», «nuevo este mes»; en el mes en curso, mientras no se
+   * «12 € más que lo normal», «como siempre», «nuevo este mes: sin gasto en
+   * los 3 meses anteriores»; en el mes en curso, mientras no se
    * pase, «lo normal en un mes entero: 120 €»: a medias no se puede decir que vaya por debajo (022).
    */
   compare: string;
@@ -87,9 +90,16 @@ export interface MonthDetailView {
   excluded: MonthEntryRow[];
 }
 
+/** Lo que se dice de una categoría sin gasto antes, según los meses que hay para mirar (022). */
+function newText(d: Pick<MonthDetailData, "normalCents" | "normalMonths">): string {
+  if (d.normalCents === null) return "es el primer mes con datos";
+  const n = d.normalMonths?.length ?? 3;
+  return `nuevo este mes: sin gasto en ${n === 1 ? "el mes anterior" : `los ${n} meses anteriores`}`;
+}
+
 /** Menos de un 10 % de diferencia (o menos de 5 €) es «como siempre». */
-function compareText(total: number, normal: number, running: boolean): string {
-  if (normal <= 0) return total > 0 ? "nuevo este mes" : "como siempre";
+function compareText(total: number, normal: number, running: boolean, news: string): string {
+  if (normal <= 0) return total > 0 ? news : "como siempre";
   const diff = total - normal;
   if (running && (diff * 10 < normal || diff < 500)) {
     return `lo normal en un mes entero: ${formatEuros(normal)}`;
@@ -104,6 +114,7 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
   const top = Math.max(0, ...d.categories.map((c) => Math.max(c.totalCents, c.normalCents)));
   const at = d.months.indexOf(d.month);
   const running = at === d.months.length - 1;
+  const news = newText(d);
   return {
     title: `Gasto de ${monthName(d.month)}`,
     range: periodRange(d.period),
@@ -121,7 +132,7 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
       value: formatCents(c.totalCents),
       part: top === 0 ? 0 : Math.max(0, c.totalCents) / top,
       mark: c.normalCents > 0 ? c.normalCents / top : null,
-      compare: compareText(c.totalCents, c.normalCents, running),
+      compare: compareText(c.totalCents, c.normalCents, running, news),
       details: c.details.map((x) => ({
         key: x.categoryId,
         name: x.name,

@@ -95,7 +95,7 @@ test("Patrimonio y la ficha de un préstamo, con teclado (H9, H13, H15)", async 
   await expect(page.getByText("Lo que debes", { exact: true })).toBeVisible();
   await expect(page.getByText(/Quedan 300 cuotas/).first()).toBeVisible();
   await expect(page.getByRole("img", { name: /Quedan .* hasta .* de 20/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Cuadro de amortización" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Todas las cuotas" })).toBeVisible();
   await expect(page.getByText("Próxima", { exact: true }).first()).toBeVisible();
   await quieta(page);
   await sinFallosDeAxe(page, "ficha del préstamo");

@@ -89,7 +89,7 @@ describe("spendingView", () => {
 });
 
 describe("yearChart", () => {
-  it("cinco categorías con color, «Otras» y «Sin clasificar» al final; meses con su etiqueta", () => {
+  it("cinco categorías con color, «Otras» y «Sin categoría» al final; meses con su etiqueta", () => {
     const series = [
       { categoryId: "a", name: "A", color: null, cents: flat(600) },
       { categoryId: "b", name: "B", color: null, cents: flat(500) },
@@ -98,7 +98,7 @@ describe("yearChart", () => {
       { categoryId: "e", name: "E", color: null, cents: flat(200) },
       { categoryId: "f", name: "F", color: null, cents: flat(100) },
       { categoryId: "g", name: "G", color: null, cents: only(11, 50) },
-      { categoryId: null, name: "Sin clasificar", color: null, cents: only(11, 70) },
+      { categoryId: null, name: "Sin categoría", color: null, cents: only(11, 70) },
     ];
     const chart = yearChart({ months, firstMonth: "2025-12", series });
     expect(chart.legend.map((l) => [l.slot, l.name])).toEqual([
@@ -108,7 +108,7 @@ describe("yearChart", () => {
       [3, "D"],
       [4, "E"],
       ["OTHER", "Otras"],
-      ["NONE", "Sin clasificar"],
+      ["NONE", "Sin categoría"],
     ]);
     const nov = chart.months[11];
     expect(nov).toMatchObject({ label: shortMonth("2026-11"), current: true, totalCents: 2220 });

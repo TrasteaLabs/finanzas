@@ -88,7 +88,7 @@ export function bankNotices(status: BankStatusResponse | null, now: number): Ban
     notices.push({
       id: `BANK_MISMATCH_${m.accountId}`,
       level: "error",
-      text: `${m.accountName}: el banco dice ${formatCents(m.bankBalanceCents)}, el libro ${formatCents(m.ledgerBalanceCents)}.`,
+      text: `${m.accountName}: el banco dice ${formatCents(m.bankBalanceCents)}, la app ${formatCents(m.ledgerBalanceCents)}.`,
     });
   }
   return notices;

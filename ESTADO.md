@@ -3,7 +3,7 @@
 Actualizado: 2026-12-22 (022 en construcción).
 
 ## Encargo en curso
-022-cifras-que-cuadran · fase: construcción (bloque 5 de 6) · [plan](docs/encargos/022-cifras-que-cuadran/plan.md).
+022-cifras-que-cuadran · fase: construcción (bloque 6 de 6) · [plan](docs/encargos/022-cifras-que-cuadran/plan.md).
 Primero de tres que salen de la revisión del 2026-12-22. Después, en este orden y cada uno al cerrar el anterior: [023 · Encontrar las cosas](docs/encargos/023-encontrar-las-cosas/plan.md) y [024 · Pantallas más ligeras](docs/encargos/024-pantallas-mas-ligeras/plan.md), con el plan ya escrito.
 El 021 está desplegado en el servidor de casa desde el 2026-12-14 y es la app del móvil.
 Los encargos anteriores al 018 no son públicos.

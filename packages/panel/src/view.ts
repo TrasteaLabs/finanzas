@@ -264,7 +264,7 @@ export interface WorthCardView {
   label: string;
 }
 
-/** Una cuota en «Cuotas de préstamo». */
+/** Una cuota en «Préstamos». */
 export interface LoanPaymentRow {
   key: string;
   loanId: string;
@@ -280,7 +280,7 @@ export interface LoanPaymentRow {
   interest: string | null;
 }
 
-/** El grupo «Cuotas de préstamo» del gasto del mes (encargo 006, H5). */
+/** El grupo «Préstamos» del gasto del mes (encargo 006, H5). */
 export interface LoansView {
   title: string;
   rows: LoanPaymentRow[];
@@ -409,7 +409,7 @@ export const TEXTS = {
   worthTitle: "Patrimonio neto",
   have: "Tengo",
   owe: "Debo",
-  loanFees: "Cuotas de préstamo",
+  loanFees: "Préstamos",
   currentSpend: "Gastos corrientes",
   monthTotal: "Total del mes",
   loanFeesNote: "La cuota entera cuenta como gasto; lo que baja tu deuda es el capital.",
@@ -423,7 +423,7 @@ export const TEXTS = {
 
 /** Frases con cifras de préstamos y patrimonio (las pintan la web y el móvil sin decidir textos). */
 export const loanTexts = {
-  paid: (pct: number) => `Pagado ${formatPercent(pct)}`,
+  paid: (pct: number) => `Devuelto el ${formatPercent(pct)}`,
   left: (n: number) => `Quedan ${n} ${n === 1 ? "cuota" : "cuotas"}`,
   ends: (date: string) => `acaba el ${shortDate(date)} ${date.slice(0, 4)}`,
   share: (pct: number) => `tu parte: ${formatPercent(pct)}`,
@@ -596,7 +596,7 @@ export function spendGroups(panel: PanelData): PanelGroupData[] {
 
 const loansGroup = (panel: PanelData) => panel.groups.find((g) => g.section === "LOANS");
 
-/** «Cuotas de préstamo» del mes; `null` si no hay cuotas que contar. */
+/** «Préstamos» del mes; `null` si no hay cuotas que contar. */
 function loansView(panel: PanelData): LoansView | null {
   const payments = panel.loanPayments ?? [];
   const group = loansGroup(panel);

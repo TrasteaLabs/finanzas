@@ -16,7 +16,7 @@ export const BILL_TEXTS = {
   left: "Queda por pagar",
   paid: "Pagado",
   free: "Libre hasta la nómina",
-  loans: "Cuotas de préstamo",
+  loans: "Préstamos",
   own: "A tus cuentas",
   ownNote: "No es gasto: es dinero que pasa a otra cuenta tuya.",
   loanNote: "Las cuotas se gestionan en Patrimonio.",

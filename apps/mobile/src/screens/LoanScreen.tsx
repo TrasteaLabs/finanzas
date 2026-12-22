@@ -518,7 +518,7 @@ function Cabeza({
         </Cristal>
       )}
       {debt !== null && !paidOff && <Simulador detail={detail} simular={simular} />}
-      <Text style={tx.tituloHoja}>Cuadro de amortización</Text>
+      <Text style={tx.tituloHoja}>Todas las cuotas</Text>
     </View>
   );
 }

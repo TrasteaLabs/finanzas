@@ -22,7 +22,7 @@ import { allReimbursements } from "../books/reimbursements";
 import type { Db } from "../db/db";
 import { normalMonthsOf, normalOf, topCategories, yearPeriods } from "./spending";
 
-const UNCLASSIFIED = "Sin clasificar";
+const UNCLASSIFIED = "Sin categoría";
 
 /** El periodo pedido y sus anteriores: de la gráfica si es uno de sus 12; si no, el del libro. */
 function periodsOf(db: Db, today: string, month: string | undefined) {
@@ -113,7 +113,7 @@ export function monthDetail(db: Db, today: string, month?: string): MonthDetailR
         entries,
       };
     })
-    // Solo lo que tiene gasto este mes; «Sin clasificar» al final, es lo que falta por revisar.
+    // Solo lo que tiene gasto este mes; «Sin categoría» al final, es lo que falta por revisar.
     .filter((c) => c.totalCents !== 0 || c.entries.length > 0)
     .sort(
       (a, b) =>

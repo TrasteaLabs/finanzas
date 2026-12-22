@@ -76,7 +76,7 @@ const TONE: Record<Exclude<BillStatusName, "STOPPED">, BillTone> = {
 
 export const BILL_TABLE_TEXTS = {
   up: "Ha subido",
-  paid: "Pasado",
+  paid: "Pagado",
   empty:
     "Aún no hay recibos. Cuando veas uno que se repite, conviértelo en recibo desde Movimientos.",
   noDate: "—",
@@ -97,7 +97,7 @@ export function billTable(rows: readonly BillTableInput[], limit = 8): BillTable
   const sorted = [...active].sort((a, b) => {
     const byStatus = ORDER[a.status] - ORDER[b.status];
     if (byStatus !== 0) return byStatus;
-    // Pasados: el más reciente arriba; lo demás, el que antes vence.
+    // Pagados: el más reciente arriba; lo demás, el que antes vence.
     const byDate =
       a.status === "PAID" ? dateOf(b).localeCompare(dateOf(a)) : dateOf(a).localeCompare(dateOf(b));
     return byDate || a.name.localeCompare(b.name, "es");

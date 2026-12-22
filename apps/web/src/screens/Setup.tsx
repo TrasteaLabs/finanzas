@@ -3,7 +3,7 @@
  * terminó. Tres pasos: cómo empezar (de cero o con el historial), tus cuentas (una a una, con su
  * saldo) y traer movimientos (conectar el banco o subir un extracto; se puede dejar para luego).
  */
-import { formatCents, nombreConexion, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { formatCents, nombreConexion, parseMoney, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   ACCOUNT_TEMPLATES,
   type AccountTemplate,
@@ -29,7 +29,6 @@ import { Status } from "../ui";
 import { useLoad } from "../useLoad";
 import { AnadirBanco } from "./Bank";
 import { ImportReport } from "./Import";
-import { parseMoney } from "./LoanNew";
 
 /** Hoy en Madrid (YYYY-MM-DD). */
 export const madridToday = (d: Date): string =>

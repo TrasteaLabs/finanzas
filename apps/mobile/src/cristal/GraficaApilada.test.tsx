@@ -44,11 +44,11 @@ describe("la gráfica apilada del móvil (015)", () => {
   it("cada barra se lee con su mes, su total y sus tramos", () => {
     const chart = ano([
       { categoryId: "casa", name: "Casa", cents: en(11, 50000) },
-      { categoryId: null, name: "Sin clasificar", cents: en(11, 4000) },
+      { categoryId: null, name: "Sin categoría", cents: en(11, 4000) },
     ]);
     const nov = chart.months[11];
     expect(nov && plain(etiquetaBarra(nov))).toBe(
-      "noviembre de 2026: 540 €: Casa 500 €, Sin clasificar 40 €. Toca para ver el desglose",
+      "noviembre de 2026: 540 €: Casa 500 €, Sin categoría 40 €. Toca para ver el desglose",
     );
   });
 
@@ -78,11 +78,11 @@ describe("la gráfica apilada del móvil (015)", () => {
     expect(plain(screen.getByTestId("desglose-mes").textContent)).toMatch(/Casa800 €Comida90 €/);
   });
 
-  it("solo «Sin clasificar»: leyenda de una y el tramo en el desglose", () => {
-    const chart = ano([{ categoryId: null, name: "Sin clasificar", cents: en(11, 4000) }]);
+  it("solo «Sin categoría»: leyenda de una y el tramo en el desglose", () => {
+    const chart = ano([{ categoryId: null, name: "Sin categoría", cents: en(11, 4000) }]);
     render(<GraficaApilada chart={chart} onMes={() => undefined} />);
-    expect(screen.getByLabelText("Categorías: Sin clasificar")).toBeTruthy();
-    expect(plain(screen.getByTestId("desglose-mes").textContent)).toContain("Sin clasificar40 €");
+    expect(screen.getByLabelText("Categorías: Sin categoría")).toBeTruthy();
+    expect(plain(screen.getByTestId("desglose-mes").textContent)).toContain("Sin categoría40 €");
   });
 
   it("con menos de 3 meses enteros no hay media; con 3, la media punteada con su cifra", () => {

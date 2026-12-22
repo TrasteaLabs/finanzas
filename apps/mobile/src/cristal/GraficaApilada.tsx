@@ -22,7 +22,7 @@ const EJE = 44;
 /** Alto de un rótulo del eje o de la media (`labelSmall`/`labelMedium`). */
 const ROTULO = 14;
 
-/** El relleno de un tramo: liso o, en «Sin clasificar», rayado con su borde fino. */
+/** El relleno de un tramo: liso o, en «Sin categoría», rayado con su borde fino. */
 export function rellenoTramo(slot: ChartSlot, t: Tema): ViewStyle {
   const c = seriesColor(slot, t.mode);
   return slot === "NONE"

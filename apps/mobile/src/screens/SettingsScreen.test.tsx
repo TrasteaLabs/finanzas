@@ -273,6 +273,18 @@ describe("Ajustes del móvil: techo de gasto (010, P3)", () => {
     );
   });
 
+  it("«7.500» en el techo son 7500 €", async () => {
+    const a = api();
+    await pintar(a);
+    fireEvent.change(await screen.findByLabelText("Importe del techo en euros"), {
+      target: { value: "7.500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar techo" }));
+    await waitFor(() =>
+      expect(a.putAppSettings).toHaveBeenCalledWith({ spendCap: { on: true, cents: 750_000 } }),
+    );
+  });
+
   it("«Usar la media» pone la sugerencia; apagar guarda on: false", async () => {
     const a = api();
     await pintar(a);
