@@ -1,12 +1,5 @@
-import type {
-  Explanation,
-  GroupRow,
-  LoanPaymentRow,
-  ReadyView,
-  WorthCardView,
-} from "@finanzas/panel";
+import type { GroupRow, LoanPaymentRow, ReadyView } from "@finanzas/panel";
 import { Cristal, FilaGrupo, Icono } from "../../cristal";
-import { Explica } from "../../explica";
 
 /** Gasto del mes por grupo. Tocar un grupo abre su detalle; «N grupos más», el resto. */
 export function GastoCard({
@@ -161,15 +154,15 @@ export function IngresosCard({ view }: { view: ReadyView }) {
 }
 
 /**
- * Las cuentas de Inicio (014): una fila por cuenta con su nombre, de dónde llega y su saldo, sin
- * huecos. Cada fila lleva a los movimientos de esa cuenta.
+ * Las cuentas de Inicio (014), dentro de la tarjeta del saldo que suman (024): una fila por cuenta
+ * con su nombre, de dónde llega y su saldo. Cada fila lleva a los movimientos de esa cuenta.
  */
 export function Cuentas({ view }: { view: ReadyView }) {
   return (
-    <Cristal as="section" className="cuentas-inicio" aria-labelledby="cuentas-t">
-      <h2 className="zona-t" id="cuentas-t">
+    <section className="cuentas-inicio" aria-labelledby="cuentas-t">
+      <h3 className="que" id="cuentas-t">
         Cuentas
-      </h2>
+      </h3>
       {view.accounts.length === 0 ? (
         <p className="vacio-txt">
           Aún no tienes cuentas. Se dan de alta en{" "}
@@ -192,29 +185,7 @@ export function Cuentas({ view }: { view: ReadyView }) {
           ))}
         </ul>
       )}
-    </Cristal>
-  );
-}
-
-/** «Patrimonio neto» (014): neto, tengo y debo en tres líneas; lleva a Patrimonio. */
-export function PatrimonioCard({ worth, explica }: { worth: WorthCardView; explica: Explanation }) {
-  return (
-    <div className="ex-caja">
-      <a className="cristal tarjeta patrimonio-inicio t" href="#/patrimonio">
-        <h2 className="zona-t">{worth.title}</h2>
-        <span className="pat-neto">{worth.net}</span>
-        {worth.reference && <span className="pat-ref">{worth.reference}</span>}
-        <span className="pat-fila">
-          <span>Tengo</span>
-          <span className="v">{worth.tengo}</span>
-        </span>
-        <span className="pat-fila">
-          <span>Debo</span>
-          <span className="v">{worth.debo}</span>
-        </span>
-      </a>
-      <Explica e={explica} />
-    </div>
+    </section>
   );
 }
 

@@ -1,7 +1,7 @@
 /** El detalle del mes (encargo 014). Datos inventados. */
 import { describe, expect, it } from "vitest";
 import { formatCents, formatEuros, formatSignedCents } from "./format";
-import { type MonthDetailData, monthDetailView } from "./monthdetail";
+import { barScale, type MonthDetailData, monthDetailView } from "./monthdetail";
 
 const cat = (
   over: Partial<MonthDetailData["categories"][number]>,
@@ -95,14 +95,15 @@ describe("monthDetailView", () => {
         cat({ categoryId: null, name: "Sin categoría", totalCents: -500, normalCents: 0 }),
       ],
     });
-    expect(v.rows.map((r) => [r.key, r.part, r.mark, r.compare])).toEqual([
-      ["casa", 1, 0.5, `${formatEuros(20000)} más que lo normal`],
-      ["comida", 0.25, 10500 / 40000, "como siempre"],
-      ["ocio", 3000 / 40000, null, "nuevo este mes: sin gasto en los 3 meses anteriores"],
-      ["ropa", 2000 / 40000, 0.2, `${formatEuros(6000)} menos que lo normal`],
-      ["x", 0, null, "como siempre"],
-      ["y", 10300 / 40000, 0.25, "como siempre"],
-      ["sin", 0, null, "como siempre"],
+    // Casa es casi 4 veces la siguiente: sale llena y cortada, y mandan las demás (024).
+    expect(v.rows.map((r) => [r.key, r.part, r.cut, r.mark, r.compare])).toEqual([
+      ["casa", 1, true, null, `${formatEuros(20000)} más que lo normal`],
+      ["comida", 10000 / 10500, false, 1, "como siempre"],
+      ["ocio", 3000 / 10500, false, null, "nuevo este mes: sin gasto en los 3 meses anteriores"],
+      ["ropa", 2000 / 10500, false, 8000 / 10500, `${formatEuros(6000)} menos que lo normal`],
+      ["x", 0, false, null, "como siempre"],
+      ["y", 10300 / 10500, false, 10000 / 10500, "como siempre"],
+      ["sin", 0, false, null, "como siempre"],
     ]);
     expect(v.empty).toBeNull();
   });
@@ -195,5 +196,25 @@ describe("monthDetailView", () => {
   it("sin nada en ninguna categoría, sin barras", () => {
     const v = monthDetailView({ ...base, categories: [cat({})] });
     expect(v.rows[0]).toMatchObject({ part: 0, mark: null });
+  });
+
+  it("la escala solo deja fuera a una categoría desmedida", () => {
+    expect(barScale([])).toBe(0);
+    expect(barScale([-500, 0])).toBe(0);
+    expect(barScale([900])).toBe(900);
+    expect(barScale([100, 250, 90])).toBe(250);
+    expect(barScale([100, 251, 90])).toBe(100);
+  });
+
+  it("trae los 12 meses si el servidor los manda (024)", () => {
+    expect(monthDetailView(base).year).toBeNull();
+    const year = {
+      months: ["2026-10", "2026-11"],
+      firstMonth: "2026-10",
+      series: [{ categoryId: "comida", name: "Comida", color: null, cents: [4000, 5000] }],
+    };
+    expect(monthDetailView({ ...base, year }).year?.months.map((m) => m.totalCents)).toEqual([
+      4000, 5000,
+    ]);
   });
 });

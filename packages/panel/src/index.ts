@@ -66,8 +66,8 @@ export {
   type BillTableRow,
   type BillTableView,
   type BillTone,
-  billTable,
   initialOf,
+  nextBills,
   PERIOD_TEXTS,
 } from "./billtable";
 export * from "./billtabs";
@@ -143,7 +143,6 @@ export {
   FLOW_TEXTS,
   type FlowData,
   type FlowNodeData,
-  flowNodeLabel,
   flowSummary,
 } from "./flow";
 export {
@@ -186,6 +185,7 @@ export { ICON_VIEWBOX, ICONS, type IconName, type IconPaths } from "./icons";
 export { parseMoney, parsePositiveMoney } from "./importe";
 export { type Marca, marcaDe, palabrasDe } from "./logos/casar";
 export {
+  barScale,
   type MonthCategoryRow,
   type MonthDetailData,
   type MonthDetailView,

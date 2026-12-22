@@ -161,7 +161,7 @@ function Boton<Id extends string>({
         )}
       </View>
       {rotulo && (
-        <Text style={[tx.etiqueta, { color }]} numberOfLines={1}>
+        <Text style={[tx.etiqueta, styles.rotulo, { color }]} numberOfLines={1}>
           {pestana.label}
         </Text>
       )}
@@ -181,7 +181,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth * 2,
   },
   // El hueco del gesto del sistema queda debajo de las 80 dp de la barra.
-  dentro: { height: ALTO_M3, flexDirection: "row", paddingTop: 12, paddingHorizontal: 8 },
+  dentro: { height: ALTO_M3, flexDirection: "row", paddingTop: 12, paddingHorizontal: 2 },
+  // Sin espaciado extra: a 360 dp «Movimientos» no cabía por él (024).
+  rotulo: { letterSpacing: 0 },
   tab: { flex: 1, alignItems: "center", gap: 4, borderRadius: 16 },
   indicador: { width: 56, height: 32, alignItems: "center", justifyContent: "center" },
   pildora: { ...StyleSheet.absoluteFill, borderRadius: 16, backgroundColor: PILDORA_NAV },

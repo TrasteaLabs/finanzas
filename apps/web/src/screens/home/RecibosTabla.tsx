@@ -1,4 +1,4 @@
-import { billTable } from "@finanzas/panel";
+import { BILL_TABLE_TEXTS, nextBills } from "@finanzas/panel";
 import { useApi } from "../../ApiContext";
 import { getBills } from "../../api";
 import { Cristal, Esqueleto, Pildora } from "../../cristal";
@@ -6,14 +6,14 @@ import { Logo } from "../../logos/Logo";
 import { useLoad } from "../../useLoad";
 
 /**
- * «Suscripciones y recibos» (014): lo que queda por pasar este mes primero, con su logo, cada
- * cuánto, la fecha, el importe y el estado en palabra. «Ver todos» lleva a Recibos. `tonos` da el
+ * «Próximos recibos» (014, 024): solo lo que queda por pasar, con su logo, cada cuánto, la fecha, el
+ * importe y el estado en palabra. «Ver todos» lleva a Recibos. `tonos` da el
  * color de la gráfica a la categoría de cada recibo, para que se reconozca.
  */
 export function RecibosTabla({ tonos }: { tonos: ReadonlyMap<string, string> }) {
   const api = useApi();
   const s = useLoad(() => getBills(api), "recibos-inicio");
-  const view = s.data ? billTable(s.data.bills) : null;
+  const view = s.data ? nextBills(s.data) : null;
   return (
     <Cristal
       as="section"
@@ -23,10 +23,11 @@ export function RecibosTabla({ tonos }: { tonos: ReadonlyMap<string, string> }) 
       titulo={
         <>
           <h2 className="zona-t" id="recibos-inicio-t">
-            Suscripciones y recibos
+            {BILL_TABLE_TEXTS.title}
           </h2>
           <a className="ver-todos t" href="#/recibos">
-            Ver todos{view && view.hidden > 0 ? ` (${view.rows.length + view.hidden})` : ""}
+            {BILL_TABLE_TEXTS.seeAll}
+            {view && view.hidden > 0 ? ` (${view.rows.length + view.hidden})` : ""}
           </a>
         </>
       }
@@ -40,10 +41,8 @@ export function RecibosTabla({ tonos }: { tonos: ReadonlyMap<string, string> }) 
             Reintentar
           </Pildora>
         </p>
-      ) : view === null || view.empty ? (
-        <p className="vacio-txt">
-          Aún no hay recibos. Cuando un cargo se repita, lo verás en Recibos como posible recibo.
-        </p>
+      ) : view === null || view.empty !== null ? (
+        <p className="vacio-txt">{view?.empty}</p>
       ) : (
         <div className="tabla-scroll">
           <table className="tabla-recibos">

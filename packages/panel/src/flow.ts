@@ -56,23 +56,10 @@ export function flowSummary(flow: FlowData): string {
   return parts.join(" ");
 }
 
-/** La etiqueta de un bloque para el lector: «Supermercado: 123,45 €, 20 % del total». */
-export function flowNodeLabel(node: FlowNodeData): string {
-  return `${node.label}: ${formatCents(node.cents)}, ${node.pct} % del total`;
-}
-
-/** El texto de «Te quedan» cuando no queda nada, para el pie del diagrama. */
+/** Los textos de «Adónde fue el dinero». */
 export const FLOW_TEXTS = {
   title: "Adónde fue el dinero",
   empty: "Este mes no hay movimientos",
-  seeLast: "Ver el mes anterior",
-  seeList: "Ver las cifras en lista",
-  hideList: "Ocultar la lista",
-  listCaption: "Cifras del diagrama",
   sources: "Lo que entró",
   uses: "A dónde fue",
-  left: "Te quedan",
-  columnName: "Concepto",
-  columnAmount: "Importe",
-  columnShare: "Parte",
 } as const;

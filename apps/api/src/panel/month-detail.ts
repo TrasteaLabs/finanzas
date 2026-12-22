@@ -20,7 +20,7 @@ import { EFFECTIVE_DATE_SQL } from "../books/entries";
 import { periodWithPrevious } from "../books/period";
 import { allReimbursements } from "../books/reimbursements";
 import type { Db } from "../db/db";
-import { normalMonthsOf, normalOf, topCategories, yearPeriods } from "./spending";
+import { normalMonthsOf, normalOf, topCategories, yearPeriods, yearSeries } from "./spending";
 
 const UNCLASSIFIED = "Sin categoría";
 
@@ -133,6 +133,7 @@ export function monthDetail(db: Db, today: string, month?: string): MonthDetailR
     normalMonths,
     incomeCents: dash.totals.incomeCents,
     categories: result,
+    year: yearSeries(db, year),
     excluded: excludedOf(db, period.from, nextDay(period.to)),
   };
 }

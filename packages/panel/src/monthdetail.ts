@@ -5,7 +5,7 @@
 import { formatCents, formatEuros, formatSignedCents, monthName, monthTitle } from "./format";
 import { entriesHref } from "./movimientos";
 import { periodRange } from "./period";
-import { normalText } from "./spending";
+import { normalText, type SpendingData, type YearChartView, yearChart } from "./spending";
 
 /** Lo que llega de `MonthDetailResponse` (sin depender de Zod). */
 export interface MonthDetailData {
@@ -34,6 +34,8 @@ export interface MonthDetailData {
       refundedCents: number;
     }[];
   }[];
+  /** Los 12 meses de la gráfica (024); un servidor de antes no los manda. */
+  year?: SpendingData["year"] | undefined;
   /** Fuera del análisis (020): no cuentan en nada de lo de arriba. */
   excluded?:
     | readonly {
@@ -61,9 +63,13 @@ export interface MonthCategoryRow {
   categoryId: string | null;
   name: string;
   value: string;
-  /** Barra (0 a 1) frente a la categoría más alta del mes, y la marca de lo normal. */
+  /**
+   * Barra (0 a 1) frente a la escala del mes (`barScale`), y la marca de lo normal si cabe en ella.
+   */
   part: number;
   mark: number | null;
+  /** La barra se sale de la escala: va llena y con un corte, para que las demás se lean (024). */
+  cut: boolean;
   /**
    * «12 € más que lo normal», «como siempre», «nuevo este mes: sin gasto en
    * los 3 meses anteriores»; en el mes en curso, mientras no se
@@ -90,6 +96,8 @@ export interface MonthDetailView {
   previous: string | null;
   next: string | null;
   rows: MonthCategoryRow[];
+  /** La gráfica de 12 meses, con el mes que se ve marcado (024); `null` con un servidor de antes. */
+  year: YearChartView | null;
   empty: string | null;
   /** Los del periodo fuera del análisis (020), con su importe firmado; vacío si no hay. */
   excluded: MonthEntryRow[];
@@ -113,10 +121,23 @@ function compareText(total: number, normal: number, running: boolean, news: stri
   return `${formatEuros(Math.abs(diff))} ${diff > 0 ? "más" : "menos"} que lo normal`;
 }
 
+/** Cuántas veces la segunda tiene que ser la primera para sacarla de la escala. */
+const OUTLIER = 2.5;
+
+/**
+ * Contra qué se miden las barras (024): la categoría más alta, contando su media. Si una sola (casi
+ * siempre Préstamos) es mucho mayor que las demás, manda la segunda y la primera sale cortada: con
+ * la escala de la primera, las otras no se distinguían.
+ */
+export function barScale(tops: readonly number[]): number {
+  const [first = 0, second = 0] = tops.filter((v) => v > 0).sort((a, b) => b - a);
+  return second > 0 && first > second * OUTLIER ? second : first;
+}
+
 const plural = (n: number) => (n === 1 ? "1 vez" : `${n} veces`);
 
 export function monthDetailView(d: MonthDetailData): MonthDetailView {
-  const top = Math.max(0, ...d.categories.map((c) => Math.max(c.totalCents, c.normalCents)));
+  const scale = barScale(d.categories.map((c) => Math.max(c.totalCents, c.normalCents)));
   const at = d.months.indexOf(d.month);
   const running = at === d.months.length - 1;
   const news = newText(d);
@@ -138,8 +159,9 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
       name: c.name,
       // Céntimos, como el total: así se ve que las categorías lo suman (022).
       value: formatCents(c.totalCents),
-      part: top === 0 ? 0 : Math.max(0, c.totalCents) / top,
-      mark: c.normalCents > 0 ? c.normalCents / top : null,
+      part: scale === 0 ? 0 : Math.min(1, Math.max(0, c.totalCents) / scale),
+      mark: c.normalCents > 0 && c.normalCents <= scale ? c.normalCents / scale : null,
+      cut: c.totalCents > scale,
       compare: compareText(c.totalCents, c.normalCents, running, news),
       details: c.details.map((x) => ({
         key: x.categoryId,
@@ -166,6 +188,7 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
       })),
       href: spentIn(c.categoryId ?? "none"),
     })),
+    year: d.year ? yearChart(d.year) : null,
     empty: d.categories.length === 0 ? "No hay gastos en este mes." : null,
     excluded: (d.excluded ?? []).map((e) => ({
       id: e.id,

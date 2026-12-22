@@ -17,14 +17,14 @@ import {
  */
 
 /**
- * Orden de Inicio (encargo 015): tras el saldo, «Gasto de <mes>» con sus tres fichas, «Gasto del
- * año» y las cuentas al final. Si el servidor no manda el gasto (uno anterior al 014), lo del 013:
- * las cuentas y «cómo va el mes». Lo demás (avisos, en la burbuja; patrimonio, en su pestaña) no
- * ocupa sitio en Inicio.
+ * Orden de Inicio (024): tras el saldo, que lleva sus cuentas dentro, «Gasto de <mes>» y los próximos
+ * recibos. Si el servidor no manda el gasto (uno anterior al 014), «cómo va el mes» del 013. Lo demás
+ * (avisos, en la burbuja; los 12 meses, en el detalle del mes; patrimonio, en su pestaña) no ocupa
+ * sitio en Inicio.
  */
-export const CARD_ORDER = ["gasto", "ano", "cuentas"] as const;
+export const CARD_ORDER = ["gasto", "recibos"] as const;
 /** Sin `spending` en el panel: el Inicio del 013. */
-export const CARD_ORDER_SIN_GASTO = ["cuentas", "mes"] as const;
+export const CARD_ORDER_SIN_GASTO = ["mes", "recibos"] as const;
 export type CardKind = (typeof CARD_ORDER)[number] | (typeof CARD_ORDER_SIN_GASTO)[number];
 
 /** Las páginas de Ajustes a las que se llega desde fuera (una banda, una notificación, Inicio). */

@@ -24,20 +24,14 @@ const kinds = (s: ReturnType<typeof homeSections>) =>
   s.map((x) => (x.kind === "card" ? `card:${x.card}` : x.kind));
 
 describe("Inicio del móvil (encargo 013)", () => {
-  it("sin el gasto del servidor, el orden del 013: cuentas y «cómo va el mes»", () => {
-    expect(CARD_ORDER_SIN_GASTO).toEqual(["cuentas", "mes"]);
+  it("sin el gasto del servidor: «cómo va el mes» en su sitio", () => {
+    expect(CARD_ORDER_SIN_GASTO).toEqual(["mes", "recibos"]);
   });
 
-  it("con el gasto (015): saldo, gasto del mes, gasto del año y las cuentas al final", () => {
-    expect(CARD_ORDER).toEqual(["gasto", "ano", "cuentas"]);
+  it("con el gasto (024): saldo, gasto del mes y próximos recibos", () => {
+    expect(CARD_ORDER).toEqual(["gasto", "recibos"]);
     const view = homeView({ status: "ok", panel: panel() }, NOW);
-    expect(kinds(homeSections(view, true))).toEqual([
-      "head",
-      "hero",
-      "card:gasto",
-      "card:ano",
-      "card:cuentas",
-    ]);
+    expect(kinds(homeSections(view, true))).toEqual(["head", "hero", "card:gasto", "card:recibos"]);
   });
 
   it("las fichas del gasto: Préstamos a «Debo», Suscripciones a su pestaña, el resto al mes", () => {
@@ -52,14 +46,14 @@ describe("Inicio del móvil (encargo 013)", () => {
     expect(spendingDestination("MONTH")).toEqual({ kind: "mes" });
   });
 
-  it("listo y sin cola: cabecera, saldo, cuentas y mes", () => {
+  it("listo y sin cola: cabecera, saldo, mes y recibos", () => {
     const view = homeView({ status: "ok", panel: panel() }, NOW);
-    expect(kinds(homeSections(view))).toEqual(["head", "hero", "card:cuentas", "card:mes"]);
+    expect(kinds(homeSections(view))).toEqual(["head", "hero", "card:mes", "card:recibos"]);
   });
 
   it("con cola: ya no hay banner (la fila de revisión vive en la hoja de avisos)", () => {
     const view = homeView({ status: "ok", panel: panel({ reviewPendingCount: 3 }) }, NOW);
-    expect(kinds(homeSections(view))).toEqual(["head", "hero", "card:cuentas", "card:mes"]);
+    expect(kinds(homeSections(view))).toEqual(["head", "hero", "card:mes", "card:recibos"]);
   });
 });
 

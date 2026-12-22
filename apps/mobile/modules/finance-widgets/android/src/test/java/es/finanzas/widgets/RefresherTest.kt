@@ -259,7 +259,7 @@ class RefresherTest {
     refresher.refresh()
     assertTrue(transport.calls.any { it.first.contains("from=2026-10-30&to=2026-11-29") })
     val view = Views.spend(snapshots.spend(), snapshots.status(Kind.SPEND), now, tz)
-    assertEquals("Gasto de noviembre", view.title)
+    assertEquals("Gasto de nov", view.title)
     assertEquals("del 30 oct al 29 nov", view.range)
   }
 
@@ -269,7 +269,7 @@ class RefresherTest {
     now = at(2026, Calendar.DECEMBER, 1, 8, 0)
     transport.routes.keys.forEach { key -> transport.routes[key] = { throw IOException() } }
     refresher.refresh()
-    assertEquals("Gasto de noviembre", Views.spend(snapshots.spend(), snapshots.status(Kind.SPEND), now, tz).title)
+    assertEquals("Gasto de nov", Views.spend(snapshots.spend(), snapshots.status(Kind.SPEND), now, tz).title)
   }
 
   @Test

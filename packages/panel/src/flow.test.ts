@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { type FlowData, type FlowNodeData, flowNodeLabel, flowSummary } from "./flow";
+import { type FlowData, type FlowNodeData, flowSummary } from "./flow";
 import { NNBSP } from "./format";
 import { MASKED_AMOUNT, setAmountsHidden } from "./privacy";
 
@@ -86,13 +86,5 @@ describe("flowSummary", () => {
     expect(text).toContain(MASKED_AMOUNT);
     expect(text).not.toMatch(/\d\.?\d{3},\d\d/);
     expect(text).toContain("(40 %)");
-  });
-});
-
-describe("flowNodeLabel", () => {
-  it("nombre, importe y parte del total", () => {
-    expect(n(flowNodeLabel(node("GROUP", "Comida", 12_345, 20)))).toBe(
-      "Comida: 123,45 €, 20 % del total",
-    );
   });
 });

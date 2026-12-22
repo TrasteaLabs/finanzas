@@ -16,6 +16,7 @@ import { formatDate } from "../format";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
 import { Flujo } from "./home/Flujo";
+import { GastoAno, slotClass } from "./home/Gasto";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -93,7 +94,7 @@ function Categoria({
       >
         <span className="mc-n">{row.name}</span>
         <span className="mc-v">{row.value}</span>
-        <span className="mc-barra" aria-hidden="true">
+        <span className={row.cut ? "mc-barra cortada" : "mc-barra"} aria-hidden="true">
           <i
             className={row.categoryId === null ? "sin" : undefined}
             style={{ width: pct(row.part) }}
@@ -154,7 +155,8 @@ function Categoria({
  * El detalle del mes (014, `#/mes?mes=…`): «¿en qué se me ha ido?». El selector de mes, la cifra
  * con lo normal (la misma que «Gasto de <mes>» de Inicio), las categorías de mayor a menor con su
  * barra y su comparación y, al abrir una, sus comercios y movimientos (con lo devuelto a la vista).
- * Un movimiento abre la misma hoja que en Movimientos. Debajo, adónde fue el dinero.
+ * Un movimiento abre la misma hoja que en Movimientos. Debajo, los 12 meses (024, antes en Inicio) y,
+ * plegado, adónde fue el dinero.
  */
 export function Mes() {
   const api = useApi();
@@ -189,6 +191,10 @@ export function Mes() {
       <Status s={s} filas={6}>
         {(d) => {
           const v = monthDetailView(d);
+          const tonos = new Map<string, string>();
+          for (const l of v.year?.legend ?? []) {
+            if (l.categoryId !== null) tonos.set(l.categoryId, slotClass(l.slot));
+          }
           return (
             <>
               <div className="mes-selector">
@@ -263,6 +269,7 @@ export function Mes() {
                   </ul>
                 )}
               </Cristal>
+              {v.year && <GastoAno chart={v.year} mes={d.month} />}
               {v.excluded.length > 0 && (
                 <Cristal as="section" aria-labelledby="mes-fuera-t" className="mes-cats">
                   <h3 id="mes-fuera-t">{ENTRY_TEXTS.excludedMark}</h3>
@@ -282,7 +289,7 @@ export function Mes() {
                   </div>
                 </Cristal>
               )}
-              <Flujo version={`${d.period.from}-${version}`} month={d.month} />
+              <Flujo version={`${d.period.from}-${version}`} month={d.month} tonos={tonos} />
             </>
           );
         }}

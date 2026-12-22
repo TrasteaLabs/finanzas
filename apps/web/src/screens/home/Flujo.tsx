@@ -1,68 +1,61 @@
 import {
   FLOW_TEXTS,
-  type FlowData,
   type FlowNodeData,
-  flowNodeLabel,
   flowSummary,
   formatCents,
+  LOANS_CATEGORY,
   monthName,
   shiftMonth,
   spoken,
 } from "@finanzas/panel";
-import { useId, useState } from "react";
+import type { FlowResponse } from "@finanzas/schema/api";
+import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { getFlow } from "../../api";
 import { Cristal, Esqueleto, Pildora } from "../../cristal";
 import { useLoad } from "../../useLoad";
 
-const WIDTH = 600;
-const BAR_HEIGHT = 28;
-const GAP = 3;
+type Node = FlowNodeData & { id?: string | undefined };
+type Tonos = ReadonlyMap<string, string>;
 
-/** Una fila de rectángulos con el ancho proporcional a sus céntimos (los enteros, sin decimales). */
-function Bar({
-  nodes,
-  y,
-  patternId,
-}: {
-  nodes: readonly FlowNodeData[];
-  y: number;
-  patternId: string;
-}) {
-  const total = nodes.reduce((n, x) => n + x.cents, 0);
-  const usable = WIDTH - GAP * Math.max(0, nodes.length - 1);
-  let x = 0;
+/** Desde qué parte de la barra cabe el rótulo de un bloque encima (en %). */
+const ROTULO_PCT = 12;
+
+/**
+ * El color de un bloque: el que esa categoría ya tiene en la gráfica de 12 meses, para que se
+ * reconozca; lo demás, por lo que es (lo que entra en jade, «Te quedan» con rayas).
+ */
+function tono(n: Node, tonos: Tonos): string {
+  const kind = `k-${n.kind.toLowerCase()}`;
+  if (n.kind === "LOANS") return `${kind} ${tonos.get(LOANS_CATEGORY) ?? "so"}`;
+  if (n.kind === "GROUP") return `${kind} ${tonos.get(n.id?.replace("group:", "") ?? "") ?? "so"}`;
+  return n.kind === "OTHER" || n.kind === "OWN" ? `${kind} so` : kind;
+}
+
+/** Una barra con sus bloques, cada uno con su nombre encima si cabe. */
+function Barra({ nodes, tonos }: { nodes: readonly Node[]; tonos: Tonos }) {
   return (
-    <>
-      {nodes.map((node, i) => {
-        const w = total > 0 ? (node.cents / total) * usable : 0;
-        const at = x;
-        x += w + GAP;
-        return (
-          <rect
-            key={`${node.kind}-${node.label}`}
-            className={`flujo-seg k-${node.kind.toLowerCase()} g${i % 8}`}
-            x={at}
-            y={y}
-            width={w}
-            height={BAR_HEIGHT}
-            rx={4}
-            fill={node.kind === "LEFT" ? `url(#${patternId})` : undefined}
-          />
-        );
-      })}
-    </>
+    <div className="flujo-barra">
+      {nodes
+        .filter((n) => n.cents > 0)
+        .map((n) => (
+          <div key={`${n.kind}-${n.label}`} style={{ flexGrow: n.cents }}>
+            <span>{n.pct >= ROTULO_PCT ? n.label : ""}</span>
+            <i className={`flujo-seg ${tono(n, tonos)}`} />
+          </div>
+        ))}
+    </div>
   );
 }
 
-function Legend({ title, nodes }: { title: string; nodes: readonly FlowNodeData[] }) {
+function Lado({ title, nodes, tonos }: { title: string; nodes: readonly Node[]; tonos: Tonos }) {
   return (
     <div className="flujo-lado">
       <h4>{title}</h4>
       <ul>
-        {nodes.map((n, i) => (
+        {nodes.map((n) => (
           <li key={`${n.kind}-${n.label}`}>
-            <i className={`flujo-sw k-${n.kind.toLowerCase()} g${i % 8}`} aria-hidden="true" />
+            <i className={`flujo-sw ${tono(n, tonos)}`} aria-hidden="true" />
             <span className="nom">{n.label}</span>
             <span className="imp">{formatCents(n.cents)}</span>
             <span className="pct">{n.pct} %</span>
@@ -73,120 +66,86 @@ function Legend({ title, nodes }: { title: string; nodes: readonly FlowNodeData[
   );
 }
 
-function Lista({ flow }: { flow: FlowData }) {
-  const section = (title: string, nodes: readonly FlowNodeData[]) => (
-    <tbody>
-      <tr>
-        <th scope="rowgroup" colSpan={3}>
-          {title}
-        </th>
-      </tr>
-      {nodes.map((n) => (
-        <tr key={`${n.kind}-${n.label}`}>
-          <th scope="row" aria-label={spoken(flowNodeLabel(n))}>
-            {n.label}
-          </th>
-          <td className="num">{formatCents(n.cents)}</td>
-          <td className="num">{n.pct} %</td>
-        </tr>
-      ))}
-    </tbody>
-  );
+function Contenido({ flow, tonos }: { flow: FlowResponse; tonos: Tonos }) {
+  const summary = flowSummary(flow);
   return (
-    <table className="flujo-tabla">
-      <caption>{FLOW_TEXTS.listCaption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{FLOW_TEXTS.columnName}</th>
-          <th scope="col">{FLOW_TEXTS.columnAmount}</th>
-          <th scope="col">{FLOW_TEXTS.columnShare}</th>
-        </tr>
-      </thead>
-      {section(FLOW_TEXTS.sources, flow.sources)}
-      {section(FLOW_TEXTS.uses, flow.uses)}
-    </table>
+    <>
+      <p className="flujo-resumen">{summary}</p>
+      {/* Sin ingresos no hay reparto que dibujar: la frase lo cuenta entero (024). */}
+      {flow.incomeCents > 0 && (
+        <>
+          <div className="flujo-dibujo" role="img" aria-label={spoken(summary)}>
+            <Barra nodes={flow.sources} tonos={tonos} />
+            <Barra nodes={flow.uses} tonos={tonos} />
+          </div>
+          <div className="flujo-lados">
+            <Lado title={FLOW_TEXTS.sources} nodes={flow.sources} tonos={tonos} />
+            <Lado title={FLOW_TEXTS.uses} nodes={flow.uses} tonos={tonos} />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Lo de dentro: se pide al desplegarlo (`/api/reports/flow`). */
+function Abierto({ version, month, tonos }: { version: string; month: string; tonos: Tonos }) {
+  const api = useApi();
+  const [viewing, setViewing] = useState<string | null>(null);
+  const shown = viewing ?? month;
+  const s = useLoad(() => getFlow(api, shown), `flow-${version}-${shown}`);
+  if (s.error !== null) {
+    return (
+      <p className="vacio-txt">
+        No he podido traerlo ({s.error}).{" "}
+        <Pildora mini icono="refresh" onClick={s.reload}>
+          Reintentar
+        </Pildora>
+      </p>
+    );
+  }
+  if (!s.data) return <Esqueleto filas={3} />;
+  if (!s.data.empty) return <Contenido flow={s.data} tonos={tonos} />;
+  const other = viewing === null ? shiftMonth(shown, -1) : null;
+  return (
+    <>
+      <p>{FLOW_TEXTS.empty}</p>
+      <Pildora mini variante="sec" onClick={() => setViewing(other)}>
+        {`Ver ${monthName(other ?? month)}`}
+      </Pildora>
+    </>
   );
 }
 
 /**
- * «Adónde fue el dinero» de Inicio en la web (encargo 010, P4; H17-H18): dos barras apiladas, lo que
- * entró y a dónde fue, con la frase de resumen a la vista y en `aria-label`, y la lista de cifras
- * como tabla. «Te quedan» lleva rayas: nada se entiende solo por el color. Se pide aparte
- * (`/api/reports/flow`): si falla, Inicio sigue igual sin esta tarjeta.
+ * «Adónde fue el dinero» del detalle del mes (encargo 010, P4; H17-H18), plegado (024): lo que entró
+ * y a dónde fue en dos barras, con la frase de resumen y cada bloque con su nombre, importe y parte.
+ * `tonos` da a cada categoría el color de la gráfica de 12 meses.
  */
-export function Flujo({ version, month }: { version: string; month: string }) {
-  const api = useApi();
-  const patternId = `rayas${useId().replaceAll(":", "")}`;
-  const [viewing, setViewing] = useState<string | null>(null);
-  const [list, setList] = useState(false);
-  const shown = viewing ?? month;
-  const s = useLoad(() => getFlow(api, shown), `flow-${version}-${shown}`);
-  if (s.loading && !s.data) {
-    return (
-      <Cristal as="section" data-area="flujo" aria-hidden="true">
-        <Esqueleto filas={3} />
-      </Cristal>
-    );
-  }
-  if (!s.data) return null;
-  const flow = s.data;
-  const previous = shiftMonth(shown, -1);
-  const summary = flowSummary(flow);
+export function Flujo({
+  version,
+  month,
+  tonos = new Map(),
+}: {
+  version: string;
+  month: string;
+  tonos?: Tonos;
+}) {
+  const [open, setOpen] = useState(false);
   return (
-    <Cristal
-      as="section"
-      data-area="flujo"
-      data-testid="flujo"
-      className="flujo"
-      titulo={<h3>{FLOW_TEXTS.title}</h3>}
-    >
-      {flow.empty ? (
-        <>
-          <p>{FLOW_TEXTS.empty}</p>
-          {viewing === null ? (
-            <Pildora mini variante="sec" onClick={() => setViewing(previous)}>
-              {`Ver ${monthName(previous)}`}
-            </Pildora>
-          ) : (
-            <Pildora mini variante="sec" onClick={() => setViewing(null)}>
-              {`Ver ${monthName(month)}`}
-            </Pildora>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="flujo-resumen">{summary}</p>
-          <svg
-            className="flujo-svg"
-            viewBox={`0 0 ${WIDTH} ${BAR_HEIGHT * 2 + 36}`}
-            role="img"
-            aria-label={spoken(summary)}
-          >
-            <defs>
-              <pattern
-                id={patternId}
-                width="8"
-                height="8"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(45)"
-              >
-                <rect width="8" height="8" className="flujo-rayas-fondo" />
-                <rect width="3" height="8" className="flujo-rayas" />
-              </pattern>
-            </defs>
-            <Bar nodes={flow.sources} y={0} patternId={patternId} />
-            <Bar nodes={flow.uses} y={BAR_HEIGHT + 36} patternId={patternId} />
-          </svg>
-          <div className="flujo-lados">
-            <Legend title={FLOW_TEXTS.sources} nodes={flow.sources} />
-            <Legend title={FLOW_TEXTS.uses} nodes={flow.uses} />
-          </div>
-          <Pildora mini variante="sec" aria-expanded={list} onClick={() => setList((v) => !v)}>
-            {list ? FLOW_TEXTS.hideList : FLOW_TEXTS.seeList}
-          </Pildora>
-          {list && <Lista flow={flow} />}
-        </>
-      )}
+    <Cristal as="section" data-area="flujo" data-testid="flujo" className="flujo">
+      <h3>
+        <button
+          type="button"
+          className="plegar t"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {FLOW_TEXTS.title}
+          <span className={open ? "mc-flecha abierta" : "mc-flecha"} aria-hidden="true" />
+        </button>
+      </h3>
+      {open && <Abierto version={version} month={month} tonos={tonos} />}
     </Cristal>
   );
 }

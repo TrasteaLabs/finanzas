@@ -2,7 +2,6 @@ import {
   alertText,
   explainBalance,
   explainCard,
-  explainNet,
   explainNormal,
   explainSpent,
   type HomeInput,
@@ -18,8 +17,8 @@ import { Cristal, Esqueleto, EstadoCentro, Pildora } from "../cristal";
 import { BotonOjo } from "../privacy";
 import { useLoad } from "../useLoad";
 import { BurbujaAvisos } from "./home/Alerts";
-import { Cuentas, MesCard, PatrimonioCard } from "./home/Cards";
-import { GastoAno, GastoMes, slotClass } from "./home/Gasto";
+import { Cuentas, MesCard } from "./home/Cards";
+import { GastoMes, slotClass } from "./home/Gasto";
 import { RecibosTabla } from "./home/RecibosTabla";
 import { Saldo } from "./home/Saldo";
 
@@ -58,10 +57,11 @@ function avisoImportante(panel: PanelResponse): string | null {
 }
 
 /**
- * Inicio listo (014): un panel. En el PC ancho, dos columnas: a la izquierda el gasto del mes con
- * sus fichas, la gráfica del año y los recibos; a la derecha el saldo, las cuentas y el
- * patrimonio. En estrecho, una columna: saldo, cuentas, gasto del mes y lo demás debajo. Con un
- * servidor anterior (sin `spending`), «cómo va el mes» del 013 ocupa el sitio del gasto.
+ * Inicio listo (024): tres zonas. El saldo con sus cuentas, el gasto del mes con sus fichas en filas y
+ * los próximos recibos. En el PC ancho, el saldo y el gasto van lado a lado y los recibos debajo; en
+ * estrecho, una columna. La gráfica de 12 meses está en el detalle del mes y el patrimonio, en su
+ * pantalla. Con un servidor anterior (sin `spending`), «cómo va el mes» del 013 ocupa el sitio del
+ * gasto.
  */
 function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
   const gasto = panel.spending;
@@ -80,47 +80,23 @@ function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
         }
       />
       <div className="inicio-rejilla">
-        <div className="inicio-izq">
-          <div className="o-gasto">
-            {spending && gasto ? (
-              <GastoMes
-                view={spending}
-                aviso={avisoImportante(panel)}
-                explica={{
-                  total: explainSpent(gasto, panel.period),
-                  normal: explainNormal(gasto),
-                  ficha: (target) => explainCard(gasto, target, panel.period),
-                }}
-              />
-            ) : (
-              <MesCard view={view} />
-            )}
-          </div>
-          {spending && (
-            <div className="o-anual">
-              <GastoAno chart={spending.year} />
-            </div>
-          )}
-          <div className="o-recibos">
-            <RecibosTabla tonos={tonos} />
-          </div>
-        </div>
-        <div className="inicio-der">
-          <div className="o-saldo">
-            <Saldo view={view} explica={explainBalance(panel)} />
-          </div>
-          <div className="o-cuentas">
-            <Cuentas view={view} />
-          </div>
-          {view.worth && panel.netWorth && (
-            <div className="o-patrimonio">
-              <PatrimonioCard
-                worth={view.worth}
-                explica={explainNet(panel.netWorth, panel.today)}
-              />
-            </div>
-          )}
-        </div>
+        <Saldo view={view} explica={explainBalance(panel)}>
+          <Cuentas view={view} />
+        </Saldo>
+        {spending && gasto ? (
+          <GastoMes
+            view={spending}
+            aviso={avisoImportante(panel)}
+            explica={{
+              total: explainSpent(gasto, panel.period),
+              normal: explainNormal(gasto),
+              ficha: (target) => explainCard(gasto, target, panel.period),
+            }}
+          />
+        ) : (
+          <MesCard view={view} />
+        )}
+        <RecibosTabla tonos={tonos} />
       </div>
     </>
   );
@@ -129,32 +105,24 @@ function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
 function Cargando() {
   return (
     <div className="inicio-rejilla" role="status" aria-label="Cargando el panel">
-      <div className="inicio-izq">
-        <Cristal as="section" halo aria-hidden="true">
-          <Esqueleto filas={1} />
-          <div className="esq esq-cifra" />
-          <div className="esq esq-graf" />
-        </Cristal>
-        <div className="fichas" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <Cristal key={i} className="ficha">
-              <Esqueleto filas={2} />
-            </Cristal>
-          ))}
-        </div>
-      </div>
-      <div className="inicio-der">
-        <Cristal as="section" aria-hidden="true">
-          <Esqueleto filas={5} />
-        </Cristal>
-      </div>
+      <Cristal as="section" halo aria-hidden="true">
+        <Esqueleto filas={1} />
+        <div className="esq esq-cifra" />
+        <div className="esq esq-graf" />
+      </Cristal>
+      <Cristal as="section" aria-hidden="true">
+        <Esqueleto filas={5} />
+      </Cristal>
+      <Cristal as="section" className="recibos-inicio" aria-hidden="true">
+        <Esqueleto filas={3} />
+      </Cristal>
     </div>
   );
 }
 
 /**
- * Inicio (013, panel de escritorio en 014): de un vistazo, el gasto del mes y del año, los recibos,
- * el saldo, las cuentas y el patrimonio; los avisos, en la burbuja. Los textos y el estado los decide `homeView` de `@finanzas/panel`.
+ * Inicio (013, tres zonas desde el 024): de un vistazo, el saldo con las cuentas, el gasto del mes y
+ * los próximos recibos; los avisos, en la burbuja. Los textos y el estado los decide `homeView` de `@finanzas/panel`.
  */
 export function Home({ now = () => new Date() }: { now?: () => Date } = {}) {
   const api = useApi();

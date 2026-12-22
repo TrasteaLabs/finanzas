@@ -29,9 +29,14 @@ test("el diagrama dice la frase, cuadra con la API y su lista de cifras se abre 
   await expect(page.getByRole("heading", { name: "Gasto de noviembre" })).toBeVisible();
   const flujo = page.getByTestId("flujo");
   await expect(flujo.getByRole("heading", { name: "Adónde fue el dinero" })).toBeVisible();
+  // Sale plegado (024): se abre con el teclado.
+  const abrir = flujo.getByRole("button", { name: "Adónde fue el dinero" });
+  await expect(abrir).toHaveAttribute("aria-expanded", "false");
+  await abrir.focus();
+  await page.keyboard.press("Enter");
   await expect(flujo.locator(".flujo-resumen")).toContainText(/^En noviembre \(.*\) entraron/);
 
-  // La suma de cada lado, la de la API, y el SVG con la misma frase para el lector de pantalla.
+  // La suma de cada lado, la de la API, y el dibujo con la misma frase para el lector de pantalla.
   const f = await (await page.request.get("/api/reports/flow", { headers: AUTH })).json();
   const suma = (nodes: { cents: number }[]) => nodes.reduce((n, x) => n + x.cents, 0);
   expect(suma(f.sources)).toBe(suma(f.uses));
@@ -41,17 +46,9 @@ test("el diagrama dice la frase, cuadra con la API y su lista de cifras se abre 
   // Cada bloque con nombre, importe y %; «Te quedan» lleva rayas.
   await expect(flujo.locator(".flujo-lado li").first()).toContainText("%");
   if (f.uses.some((u: { kind: string }) => u.kind === "LEFT")) {
-    await expect(flujo.locator("rect.k-left")).toHaveAttribute("fill", /^url\(#/);
+    const fondo = flujo.locator(".flujo-seg.k-left");
+    await expect(fondo).toHaveCSS("background-image", /repeating-linear-gradient/);
   }
-
-  // «Ver las cifras en lista» con el teclado.
-  const boton = flujo.getByRole("button", { name: "Ver las cifras en lista" });
-  await boton.focus();
-  await expect(boton).toBeFocused();
-  await page.keyboard.press("Enter");
-  const tabla = flujo.getByRole("table");
-  await expect(tabla).toBeVisible();
-  await expect(tabla.getByRole("row")).toHaveCount(1 + 2 + f.sources.length + f.uses.length);
 
   const results = await new AxeBuilder({ page }).include('[data-testid="flujo"]').analyze();
   expect(

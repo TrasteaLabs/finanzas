@@ -428,6 +428,7 @@ function Contenido() {
                           onFicha={setFicha}
                           avisos={AVISOS}
                           detalleApi={detalleApi}
+                          recibos={billsApi}
                           {...(lugar.mes ? { mes: lugar.mes } : {})}
                           onMes={apuntarMes}
                           onChanged={() => void refresh()}

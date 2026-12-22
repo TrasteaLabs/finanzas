@@ -9,7 +9,6 @@ import {
 import { useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import Svg, { Line } from "react-native-svg";
-import { Pildora } from "./Pildora";
 import { Texto as Text } from "./Texto";
 import { Tocable } from "./Tocable";
 import { estiloRol, type Tema, texto, useTema } from "./theme";
@@ -19,6 +18,8 @@ const PLANO = 150;
 const MESES = 22;
 /** Ancho de la columna del eje, a la izquierda (cifras de 11 sp). */
 const EJE = 44;
+/** Ancho de «mar» o «may» en `labelSmall` (dp), con su aire. */
+const ANCHO_MES = 26;
 /** Alto de un rótulo del eje o de la media (`labelSmall`/`labelMedium`). */
 const ROTULO = 14;
 
@@ -38,30 +39,29 @@ export function rellenoTramo(slot: ChartSlot, t: Tema): ViewStyle {
 export function etiquetaBarra(m: ChartMonthView): string {
   if (m.noData) return `${m.title.split(":")[0]}: sin datos`;
   const tramos = m.segments.map((s) => `${s.name} ${s.text}`).join(", ");
-  return spoken(`${m.title}${tramos ? `: ${tramos}` : ""}. Toca para ver el desglose`);
+  return spoken(`${m.title}${tramos ? `: ${tramos}` : ""}. Toca para ver ese mes`);
 }
 
 /**
  * «Gasto de los últimos 12 meses» en el móvil (015): barras apiladas por categoría de los 12 meses, el mes en curso
- * marcado y la media punteada, con los colores de la web (`SERIES`). Tocar una columna (la columna
- * entera, de arriba abajo: 12 barras no caben a 48 dp) la elige y enseña debajo su desglose con
- * «Ver mes». Sin pasar el dedo por encima: no hay ratón.
+ * marcado y la media punteada, con los colores de la web (`SERIES`). Vive en el detalle del mes
+ * (024): el que se ve va resaltado, y tocar una columna (entera, de arriba abajo: 12 barras no caben
+ * a 48 dp; al mes de al lado se va también con ‹ ›) cambia a ese. El desglose es la propia pantalla.
  */
 export function GraficaApilada({
   chart,
+  mes,
   onMes,
 }: {
   chart: YearChartView;
-  /** «Ver mes»: abre el detalle de ese mes. */
+  /** El mes que se está viendo (`YYYY-MM`). */
+  mes: string;
+  /** Pasa a ver ese mes. */
   onMes: (month: string) => void;
 }) {
   const t = useTema();
   const tx = texto(t);
   const [ancho, setAncho] = useState(0);
-  const ultimo = chart.months.length - 1;
-  const [elegido, setElegido] = useState<number | null>(
-    chart.months[ultimo] && !chart.months[ultimo].noData ? ultimo : null,
-  );
   if (chart.empty) {
     return (
       <Text style={tx.sub}>Aún no hay gastos que enseñar. Importa un extracto y saldrán aquí.</Text>
@@ -69,7 +69,10 @@ export function GraficaApilada({
   }
   const tope = chart.axis.topCents || 1;
   const y = (cents: number) => PLANO - (cents / tope) * PLANO;
-  const mes = elegido === null ? null : (chart.months[elegido] ?? null);
+  const elegido = chart.months.findIndex((m) => m.month === mes);
+  // Donde no caben los 12 nombres, uno sí y uno no, contando desde el que se ve.
+  const caben = ancho === 0 || ancho / chart.months.length >= ANCHO_MES;
+  const conNombre = (i: number) => caben || Math.abs(elegido - i) % 2 === 0;
   return (
     <View style={styles.todo} testID="grafica-anual">
       <View
@@ -151,37 +154,33 @@ export function GraficaApilada({
                 m={m}
                 alto={(m.totalCents / tope) * PLANO}
                 elegida={elegido === i}
-                onPress={() => setElegido(i)}
+                onPress={() => onMes(m.month)}
               />
+            ))}
+          </View>
+          {/* Fuera de las columnas: dentro, cada una recorta lo que asoma. */}
+          <View style={styles.nombres} pointerEvents="none">
+            {chart.months.map((m, i) => (
+              <View key={m.month} style={styles.nombre}>
+                {conNombre(i) && (
+                  <Text
+                    style={[
+                      i === elegido ? estiloRol("labelSmall", t.c.ink, 700) : tx.insignia,
+                      styles.mes,
+                      i !== elegido && { color: m.noData ? t.c.ink3 : t.c.ink2 },
+                    ]}
+                    numberOfLines={1}
+                    importantForAccessibility="no"
+                  >
+                    {m.label}
+                  </Text>
+                )}
+                {m.current && <View style={[styles.hoyPunto, { backgroundColor: t.c.cinnamon }]} />}
+              </View>
             ))}
           </View>
         </View>
       </View>
-      {mes && !mes.noData ? (
-        <View style={[styles.desglose, { borderTopColor: t.c.line }]} testID="desglose-mes">
-          <Text style={tx.fuerte} accessibilityLiveRegion="polite">
-            {mes.title}
-          </Text>
-          {/* De mayor a menor, como la leyenda (la pila va al revés: lo grande abajo). */}
-          {mes.segments.map((s) => (
-            <View key={String(s.slot)} style={styles.tramo}>
-              <View style={[styles.punto, rellenoTramo(s.slot, t)]} />
-              <Text style={[tx.sub, styles.flex]}>{s.name}</Text>
-              <Text style={[tx.sub, styles.cifra, { color: t.c.ink }]}>{s.text}</Text>
-            </View>
-          ))}
-          {mes.segments.length === 0 && <Text style={tx.sub}>Sin gastos este mes.</Text>}
-          <Pildora
-            label="Ver mes"
-            mini
-            accessibilityLabel={`Ver el detalle de ${mes.title.split(":")[0]}`}
-            onPress={() => onMes(mes.month)}
-            style={styles.ver}
-          />
-        </View>
-      ) : (
-        <Text style={tx.pie}>Toca un mes para ver su desglose.</Text>
-      )}
     </View>
   );
 }
@@ -198,7 +197,6 @@ function Columna({
   onPress: () => void;
 }) {
   const t = useTema();
-  const tx = texto(t);
   const pila = (
     <>
       <View style={styles.hueco}>
@@ -213,17 +211,6 @@ function Columna({
           </View>
         )}
       </View>
-      <Text
-        style={[
-          m.current ? estiloRol("labelSmall", t.c.ink, 700) : tx.insignia,
-          styles.mes,
-          !m.current && { color: m.noData ? t.c.ink3 : t.c.ink2 },
-        ]}
-        numberOfLines={1}
-      >
-        {m.label}
-      </Text>
-      {m.current && <View style={[styles.hoyPunto, { backgroundColor: t.c.cinnamon }]} />}
     </>
   );
   if (m.noData) {
@@ -254,7 +241,6 @@ function Columna({
 
 const styles = StyleSheet.create({
   todo: { gap: 10 },
-  flex: { flex: 1 },
   // Estirada a lo ancho: con `alignItems: center` de la columna, sin esto mide 0 y la barra es un hilo.
   dentro: { flex: 1, alignSelf: "stretch", alignItems: "center" },
   leyenda: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6 },
@@ -281,10 +267,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     flexDirection: "column",
   },
-  mes: { lineHeight: 16, marginTop: 2 },
-  hoyPunto: { width: 4, height: 4, borderRadius: 2, marginTop: 1 },
-  desglose: { gap: 6, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
-  tramo: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cifra: { fontVariant: ["tabular-nums"] },
-  ver: { alignSelf: "flex-start", marginTop: 4 },
+  nombres: { position: "absolute", left: 0, right: 0, top: PLANO, flexDirection: "row" },
+  nombre: { flex: 1, height: MESES, alignItems: "center", overflow: "visible" },
+  // Más ancho que su columna: el nombre asoma por los lados en vez de cortarse.
+  mes: { lineHeight: 16, marginTop: 2, width: 32, textAlign: "center" },
+  hoyPunto: { position: "absolute", bottom: 0, width: 4, height: 4, borderRadius: 2 },
 });

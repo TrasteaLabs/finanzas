@@ -43,7 +43,8 @@ test("el ojo tapa los importes, se recuerda al recargar y no mueve las tarjetas"
   await entrar(page);
   await expect(page.locator("body")).toContainText(IMPORTE);
   const antes = await altos(page);
-  expect(Object.keys(antes).length).toBeGreaterThanOrEqual(5);
+  // Las tres zonas de Inicio (024): saldo con sus cuentas, gasto del mes y próximos recibos.
+  expect(Object.keys(antes).length).toBeGreaterThanOrEqual(3);
 
   await page.getByRole("button", { name: "Ocultar importes" }).click();
   await expect(page.getByRole("button", { name: "Mostrar importes" })).toBeVisible();
