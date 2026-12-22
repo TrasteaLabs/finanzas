@@ -1,12 +1,15 @@
 import {
+  compareNet,
   formatEuros,
   lastDayOfMonth,
   loanTexts,
+  myDebt,
   shiftMonth,
   shortDate,
   spoken,
   subTengo,
   TEXTS,
+  worthSides,
 } from "@finanzas/panel";
 import type { LoanSummary, NetWorthItem, NetWorthResponse } from "@finanzas/schema";
 import {
@@ -62,7 +65,7 @@ const go = (href: string) => {
 
 /** Una tarjeta por préstamo (013: lisa, sin cristal dentro del cristal de «Debo»): lo que queda, lo pagado y cuándo acaba. Es un botón que abre su ficha. */
 function TarjetaPrestamo({ loan }: { loan: LoanSummary }) {
-  const known = loan.pendingCents !== null;
+  const debt = myDebt(loan);
   return (
     <button
       type="button"
@@ -78,9 +81,10 @@ function TarjetaPrestamo({ loan }: { loan: LoanSummary }) {
           {loan.sharePct < 100 ? ` · ${loanTexts.share(loan.sharePct)}` : ""}
         </span>
       </span>
-      {known ? (
+      {debt ? (
         <>
-          <span className="p-cifra">{minus(loan.pendingCents as number)}</span>
+          <span className="p-cifra">{minus(debt.cents)}</span>
+          {debt.of && <span className="p-fin">{debt.of}</span>}
           <BarraPagado pct={loan.paidPct} />
           <span className="p-fin">
             {loanTexts.left(loan.installmentsLeft)}
@@ -336,14 +340,6 @@ function Ready({
 }) {
   const today = madridDay(w.dataAt);
   const previous = lastDayOfMonth(shiftMonth(today.slice(0, 7), -1));
-  let reference: string | null = null;
-  if (w.previousNetCents !== null) {
-    const diff = w.netCents - w.previousNetCents;
-    reference =
-      Math.abs(diff) < 50
-        ? `igual que el ${shortDate(previous)}`
-        : `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${shortDate(previous)}`;
-  }
   const loans = [...w.loans, ...w.paidOff];
   const cuentas = w.assets.find((a) => a.kind === "ACCOUNTS");
   const inversiones = w.assets.filter((a) => a.kind !== "ACCOUNTS");
@@ -359,8 +355,8 @@ function Ready({
           <Cifra cents={w.netCents} />
           <LineaDatos
             tramos={[
-              reference,
-              `${TEXTS.have} ${plus(w.assetsCents)} − ${TEXTS.owe} ${minus(w.debtsCents)}`,
+              compareNet(w, previous),
+              worthSides(w),
               `datos de las ${madridTime(w.dataAt)}`,
             ]}
           />

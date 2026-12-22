@@ -849,7 +849,7 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.loans?.rows[0]?.note).toBe("Marta aún no ha pasado su parte");
   });
 
-  it("patrimonio neto: la cifra, Tengo con «+», Debo con «−» y la referencia en palabras", () => {
+  it("patrimonio neto: la cifra, Tengo y Debo sin otro signo y la referencia en palabras", () => {
     const v = readyOf(
       panel({
         netWorth: {
@@ -863,8 +863,8 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.worth).toMatchObject({
       title: "Patrimonio neto",
       net: eur("127.482"),
-      tengo: `+${eur("270.000")}`,
-      debo: `${MINUS}${eur("142.518")}`,
+      tengo: eur("270.000"),
+      debo: eur("142.518"),
       reference: `${eur("1.286")} más que el 31 oct`,
     });
     expect(v.worth?.label).toContain("Tengo");
@@ -896,6 +896,28 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
         }),
       ).worth?.reference,
     ).toBeNull();
+  });
+
+  it("la fecha del neto es la suya, y sin dato del cierre lo dice (022)", () => {
+    const base = { netCents: 5_000, assetsCents: 5_000, debtsCents: 0 };
+    const con = (previousNetCents: number | null, previousNetDate: string | null) =>
+      readyOf(panel({ netWorth: { ...base, previousNetCents, previousNetDate } })).worth?.reference;
+    expect(con(1_000, "2026-09-30")).toBe(`${eur("40")} más que el 30 sep`);
+    expect(con(null, "2026-09-30")).toBe("sin dato del mes pasado");
+    expect(con(null, null)).toBeNull();
+  });
+
+  it("un cierre sin precio de entonces lo dice en la línea y no se compara (022)", () => {
+    const p = panel();
+    const v = readyOf(
+      panel({
+        balance: { ...p.balance, previousCloseCents: null },
+        history: p.history.map((h, i) => (i === 0 ? { ...h, atCost: true } : h)),
+      }),
+    );
+    expect(v.balanceLine[0]).toBe("sin dato del mes pasado");
+    expect(v.history[0]?.label).toContain("por lo aportado");
+    expect(v.history.at(-1)?.label).toMatch(/^Hoy, /);
   });
 
   it("las frases de préstamos llevan su cifra y su palabra (no solo color)", () => {

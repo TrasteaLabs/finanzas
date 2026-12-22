@@ -242,7 +242,7 @@ describe("la vivienda y su hipoteca (P9)", () => {
     expect(w.loans[0]?.securesHome).toBe(true);
   });
 
-  it("con mi parte: un préstamo al 50 % resta solo la mitad", () => {
+  it("con mi parte: con el préstamo al 50 %, la mitad de la casa y la mitad de la deuda (022)", () => {
     linked({
       sharePct: 50,
       compensationPattern: "prestamo obra",
@@ -252,8 +252,8 @@ describe("la vivienda y su hipoteca (P9)", () => {
     put("home", 10_000_000, "2026-03-14");
     expect(home()).toMatchObject({
       linkedPendingCents: 500_000,
-      ownedCents: 9_500_000,
-      ownedPct: 95,
+      ownedCents: 4_500_000,
+      ownedPct: 90,
     });
   });
 

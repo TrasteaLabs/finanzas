@@ -1,10 +1,10 @@
-import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { formatCents, fundView, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { AdjustmentPreview, FundResponse, PlannedBuy } from "@finanzas/schema";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { getFund, pauseFundRule, postFundAdjustment, putFundRule } from "../api";
 import { useSinServidor } from "../conexion";
-import { Aviso, Cristal, Pildora } from "../cristal";
+import { Aviso, Cifra, Cristal, LineaDatos, Pildora } from "../cristal";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Money, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -97,8 +97,19 @@ export function Investment({ today = new Date() }: { today?: Date } = {}) {
             amount ?? (rule ? (rule.amountCents / 100).toFixed(2).replace(".", ",") : "");
           const day = weekday ?? rule?.weekday ?? 1;
           const cents = parseEuros(amountText);
+          const fondo = fundView(d.position);
           return (
             <>
+              <Cristal as="section" halo className="hero tarjeta" aria-labelledby="inv-vale">
+                <div className="izq">
+                  <h3 className="que" id="inv-vale">
+                    Lo que vale tu fondo
+                  </h3>
+                  <Cifra cents={fondo.worthCents} />
+                  <LineaDatos tramos={[fondo.put, fondo.gain, fondo.price]} />
+                </div>
+              </Cristal>
+
               <Cristal as="section" aria-labelledby="inv-fondo">
                 <h3 id="inv-fondo">{d.position.name}</h3>
                 <ul className="datos">

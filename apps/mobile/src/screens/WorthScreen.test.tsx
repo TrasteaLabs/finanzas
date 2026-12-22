@@ -78,7 +78,7 @@ describe("ayudas de Patrimonio", () => {
   it("la línea de datos: referencia, Tengo y Debo, y la hora; sin neto anterior no hay referencia", () => {
     const line = worthLine(patrimonio() as never);
     expect(plain(line[0])).toBe("1.286 € más que el 31 oct");
-    expect(plain(line[1])).toBe("Tengo +270.000 € − Debo −142.518 €");
+    expect(plain(line[1])).toBe("Tengo 270.000 € · Debo 142.518 €");
     expect(line[2]).toBe("datos de las 07:02");
     expect(worthLine(patrimonio({ previousNetCents: null }) as never)).toHaveLength(2);
     expect(plain(worthLine(patrimonio({ previousNetCents: 12748210 }) as never)[0])).toBe(
@@ -96,6 +96,13 @@ describe("ayudas de Patrimonio", () => {
     expect(frase).toContain("Quedan 254 cuotas");
     expect(frase).toContain("acaba el 31 ene 2048");
     expect(loanLabel(prestamo({ pendingCents: null }) as never)).toContain("No cuenta en Debo");
+    expect(
+      plain(
+        loanLabel(
+          prestamo({ sharePct: 50, pendingCents: 1_000_000, myPendingCents: 500_000 }) as never,
+        ),
+      ),
+    ).toContain("debes 5.000 €, de 10.000 € en total");
     expect(loanLabel(prestamo({ endsOn: null }) as never)).not.toContain("acaba el");
   });
 });

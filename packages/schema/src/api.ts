@@ -1038,6 +1038,11 @@ export const MonthClose = z.object({
   month: Month,
   date: z.iso.date(),
   closeCents: Cents,
+  /**
+   * Solo si a esa fecha no había precio del fondo o valor de los PIAS: van por lo aportado, así que
+   * ese cierre no se compara con el saldo de hoy (022).
+   */
+  atCost: z.literal(true).optional(),
 });
 export type MonthClose = z.infer<typeof MonthClose>;
 

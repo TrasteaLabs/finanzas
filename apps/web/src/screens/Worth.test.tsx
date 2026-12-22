@@ -101,6 +101,20 @@ describe("Worth: Patrimonio", () => {
     expect(screen.getByText("Fondo de MyInvestor")).toBeTruthy();
   });
 
+  it("un préstamo a medias enseña tu parte, la misma que suma en Debo, y de cuánto en total (022)", async () => {
+    const { api } = fakeApi({
+      "GET /api/net-worth": worth({
+        loans: [loan({ sharePct: 50, pendingCents: 1_000_000, myPendingCents: 500_000 })],
+        debtsCents: 500_000,
+      }),
+    });
+    renderWithApi(<Worth />, api);
+    const card = await screen.findByRole("button", { name: /Hipoteca de prueba/ });
+    expect(within(card).getByText(`−5.000${NB}€`)).toBeTruthy();
+    expect(within(card).getByText(`de 10.000${NB}€ en total`)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`· Debo 5.000${NB}€`))).toBeTruthy();
+  });
+
   it("la tarjeta de un préstamo se abre con el teclado y lleva a su ficha", async () => {
     const user = userEvent.setup();
     const { api } = fakeApi({ "GET /api/net-worth": worth() });

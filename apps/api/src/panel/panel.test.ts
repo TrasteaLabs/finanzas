@@ -953,13 +953,13 @@ describe("el mes de nómina (010, H6 y H8)", () => {
       expect(panel().month).toBe("2026-11");
     });
 
-    it("PAYDAY con el nombre distinto del mes natural: el cierre es el del mes anterior al nombre", () => {
+    it("PAYDAY con el nombre distinto del mes natural: el cierre sigue siendo el del último mes acabado (022)", () => {
       putAppSettings(db, { monthStart: "PAYDAY" }, TODAY_NOW);
       const now = "2026-10-31T10:00:00.000Z";
       const p = buildPanel(db, now);
       // Hoy es 31 oct (mes natural: octubre), pero el periodo desde el 30 oct se llama «noviembre».
       expect(p.period?.month).toBe("2026-11");
-      expect(p.balance.previousCloseDate?.slice(0, 7)).toBe("2026-10");
+      expect(p.balance.previousCloseDate).toBe("2026-09-30");
     });
 
     it("PAYDAY: ingresos y gasto del periodo", () => {

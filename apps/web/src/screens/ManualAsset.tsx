@@ -1,4 +1,4 @@
-import { textoEstimacionVivienda, trimestreEnPalabras } from "@finanzas/panel";
+import { formatPercent, textoEstimacionVivienda, trimestreEnPalabras } from "@finanzas/panel";
 import {
   HOME_REGIONS,
   type HomeEstimate,
@@ -9,9 +9,12 @@ import { EntriesResponse } from "@finanzas/schema/api";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import {
+  getAppSettings,
   getHomeEstimate,
+  getNetWorth,
   getTransferRules,
   getValuations,
+  putAppSettings,
   putHomeEstimate,
   putTransferRule,
   putValuation,
@@ -490,6 +493,89 @@ function ActualizarSola({
   );
 }
 
+/** De dónde sale la parte que se está contando. */
+function porque(pct: number, set: boolean, conPrestamo: boolean): string {
+  const cuenta = pct === 100 ? "Cuento la casa entera" : `Cuento el ${formatPercent(pct)}`;
+  if (set) return `${cuenta}, como me has dicho.`;
+  return conPrestamo
+    ? `${cuenta}, tu misma parte del préstamo al que va unida.`
+    : `${cuenta}: no va unida a ningún préstamo.`;
+}
+
+/**
+ * «Tu parte» (encargo 022): si la casa es a medias, en lo que tienes solo cuenta lo tuyo. Sin
+ * decirla, vale la del préstamo al que va unida.
+ */
+function TuParte({
+  pct,
+  set,
+  conPrestamo,
+  busy,
+  run,
+}: {
+  pct: number;
+  set: boolean;
+  conPrestamo: boolean;
+  busy: boolean;
+  run: (action: () => Promise<string>) => Promise<void>;
+}) {
+  const api = useApi();
+  const [value, setValue] = useState(String(pct));
+  const [error, setError] = useState<string | null>(null);
+  const save = (homeSharePct: number | null) =>
+    void run(async () => {
+      await putAppSettings(api, { homeSharePct });
+      return "Tu parte está guardada.";
+    });
+  return (
+    <Cristal as="section" aria-labelledby="viv-parte">
+      <h3 id="viv-parte">Tu parte</h3>
+      <p className="muted small">
+        Si la casa es a medias, en lo que tienes solo cuenta tu parte, igual que con la hipoteca. El
+        valor de arriba es siempre el de la casa entera.
+      </p>
+      <p role="status">{porque(pct, set, conPrestamo)}</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = /^\d{1,3}$/.test(value.trim()) ? Number(value) : 0;
+          if (n < 1 || n > 100) {
+            setError("Escribe un número entero de 1 a 100, por ejemplo 50.");
+            return;
+          }
+          setError(null);
+          save(n);
+        }}
+      >
+        <div className="filters">
+          <label>
+            ¿Qué parte de la casa es tuya? (%)
+            <input
+              id="viv-parte-pct"
+              value={value}
+              inputMode="numeric"
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </label>
+          <Pildora type="submit" variante="prim" icono="check" escribe disabled={busy}>
+            Guardar mi parte
+          </Pildora>
+          {set && (
+            <Pildora type="button" escribe disabled={busy} onClick={() => save(null)}>
+              {conPrestamo ? "Usar la del préstamo" : "Quitar mi parte"}
+            </Pildora>
+          )}
+        </div>
+        {error ? (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </Cristal>
+  );
+}
+
 /**
  * La vivienda (encargo 006, P4; H12; solo en la web): su valor con fecha, que se escribe a mano o
  * se actualiza solo con el índice del INE (encargo 021). Sin valor no pone 0 €: lo pide.
@@ -499,9 +585,21 @@ export function Vivienda({ today = new Date() }: { today?: Date } = {}) {
   const day = madridDate(today);
   const info = useLoad(() => getValuations(api, "home"), "vivienda");
   const estimate = useLoad(() => getHomeEstimate(api), "vivienda-sola");
+  const parte = useLoad(async () => {
+    const [settings, worth] = await Promise.all([getAppSettings(api), getNetWorth(api)]);
+    const item = worth.assets.find((a) => a.kind === "HOME");
+    // Un servidor de antes no sabe de partes: no se pregunta.
+    if (item?.sharePct === undefined || item.valueCents === null) return null;
+    return {
+      pct: item.sharePct,
+      set: settings.homeSharePct !== null,
+      conPrestamo: item.loanIds.length > 0,
+    };
+  }, "vivienda-parte");
   const reload = () => {
     info.reload();
     estimate.reload();
+    parte.reload();
   };
   const { busy, error, message, closeMessage, run } = useSaver(reload);
   const [editing, setEditing] = useState(false);
@@ -565,6 +663,11 @@ export function Vivienda({ today = new Date() }: { today?: Date } = {}) {
               />
             </Cristal>
           )
+        }
+      </Status>
+      <Status s={parte} filas={2}>
+        {(p) =>
+          p === null ? null : <TuParte key={`${p.pct}-${p.set}`} {...p} busy={busy} run={run} />
         }
       </Status>
       <Status s={estimate} filas={2}>

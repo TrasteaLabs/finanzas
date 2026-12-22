@@ -32,6 +32,11 @@ export const Period = z.object({
 });
 export type Period = z.infer<typeof Period>;
 
+const SharePct = z
+  .int("La parte es un número entero, de 1 a 100")
+  .min(1, "La parte va de 1 a 100")
+  .max(100, "La parte va de 1 a 100");
+
 export const AppSettings = z.object({
   monthStart: MonthStart,
   sharedAccountId: Id.nullable(),
@@ -41,6 +46,11 @@ export const AppSettings = z.object({
    * o una nueva sin empezar). Con `default`, una fila guardada antes de este campo sigue validando.
    */
   start: StartSettings.nullable().default(null),
+  /**
+   * Mi parte de la vivienda en % (encargo 022). `null`: no se ha dicho, y vale la del préstamo al que
+   * va unida (o 100 si no hay ninguno).
+   */
+  homeSharePct: SharePct.nullable().default(null),
 });
 export type AppSettings = z.infer<typeof AppSettings>;
 
@@ -49,10 +59,13 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   sharedAccountId: null,
   spendCap: { on: false, cents: null },
   start: null,
+  homeSharePct: null,
 };
 
 /** `PUT /api/settings/app`: parcial, y no vacío. La forma de empezar va por `PUT /api/setup`. */
-export const AppSettingsPut = AppSettings.omit({ start: true })
+export const AppSettingsPut = AppSettings.omit({ start: true, homeSharePct: true })
+  // Sin el `default`: al guardar otra cosa, la parte de la vivienda se queda como estaba.
+  .extend({ homeSharePct: SharePct.nullable() })
   .partial()
   .refine((v) => Object.keys(v).length > 0, {
     message: "No hay nada que guardar",

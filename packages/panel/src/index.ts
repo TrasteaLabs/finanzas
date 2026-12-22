@@ -187,6 +187,17 @@ export {
   soltarHoja,
   veloHoja,
 } from "./motion";
+export {
+  compareClose,
+  compareNet,
+  type FundData,
+  type FundView,
+  fundView,
+  homeShareText,
+  myDebt,
+  NO_PREVIOUS,
+  worthSides,
+} from "./patrimonio";
 export { type PeriodData, periodLabel, periodNote, periodRange, periodShort } from "./period";
 export {
   AMOUNT_RE,

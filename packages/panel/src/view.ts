@@ -21,6 +21,7 @@ import {
   shortDate,
 } from "./format";
 import { ICONS, type IconName } from "./icons";
+import { compareClose, compareNet } from "./patrimonio";
 import { type PeriodData, periodLabel, periodNote } from "./period";
 import { spoken } from "./privacy";
 import type { SpendingData } from "./spending";
@@ -55,7 +56,13 @@ export interface PanelData {
     /** Espera su primer extracto (019): sin cifra. */
     pending?: boolean | undefined;
   }[];
-  history: readonly { month: string; date: string; closeCents: number }[];
+  history: readonly {
+    month: string;
+    date: string;
+    closeCents: number;
+    /** A esa fecha no había precio del fondo o valor de los PIAS: van por lo aportado (022). */
+    atCost?: boolean | undefined;
+  }[];
   incomeExpense: {
     incomeCents: number;
     expenseCents: number;
@@ -80,6 +87,8 @@ export interface PanelData {
         assetsCents: number;
         debtsCents: number;
         previousNetCents: number | null;
+        /** El día de ese cierre (022); ausente en un servidor anterior. */
+        previousNetDate?: string | null | undefined;
       }
     | null
     | undefined;
@@ -547,12 +556,8 @@ function balanceSpoken(panel: PanelData): string {
 }
 
 function reference(panel: PanelData): string | null {
-  const { previousCloseCents, previousCloseDate } = panel.balance;
-  if (previousCloseCents === null || previousCloseDate === null) return null;
-  const diff = panel.balance.totalCents - previousCloseCents;
-  const date = shortDate(previousCloseDate);
-  if (Math.abs(diff) < 50) return `igual que el ${date}`;
-  return `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${date}`;
+  const { totalCents, previousCloseCents, previousCloseDate } = panel.balance;
+  return compareClose(totalCents, previousCloseCents, previousCloseDate);
 }
 
 interface Barred {
@@ -627,17 +632,10 @@ function loansView(panel: PanelData): LoansView | null {
 function worthView(panel: PanelData): WorthCardView | null {
   const w = panel.netWorth;
   if (w == null) return null;
-  const date = panel.balance.previousCloseDate;
-  let reference: string | null = null;
-  if (w.previousNetCents !== null && date !== null) {
-    const diff = w.netCents - w.previousNetCents;
-    reference =
-      Math.abs(diff) < 50
-        ? `igual que el ${shortDate(date)}`
-        : `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${shortDate(date)}`;
-  }
-  const tengo = `+${formatEuros(w.assetsCents)}`;
-  const debo = w.debtsCents === 0 ? formatEuros(0) : `${MINUS}${formatEuros(w.debtsCents)}`;
+  const reference = compareNet(w, panel.balance.previousCloseDate);
+  // La palabra ya dice si suma o resta: sin otro signo (022).
+  const tengo = formatEuros(w.assetsCents);
+  const debo = formatEuros(w.debtsCents);
   return {
     title: TEXTS.worthTitle,
     net: formatEuros(w.netCents),
@@ -799,7 +797,10 @@ function ready(panel: PanelData): ReadyView {
     history: panel.history.map((h) => ({
       date: h.date,
       cents: h.closeCents,
-      label: h === lastHistory ? `Hoy, ${shortDate(h.date)}` : `Cierre del ${shortDate(h.date)}`,
+      label:
+        h === lastHistory
+          ? `Hoy, ${shortDate(h.date)}`
+          : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}`,
     })),
     historyLabel: "Saldo total al cierre de cada mes",
     reviewBanner:

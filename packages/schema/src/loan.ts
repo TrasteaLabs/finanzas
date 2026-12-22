@@ -433,6 +433,22 @@ export const NetWorthItem = z.object({
   ownedMissing: z.enum(["VALUE", "PENDING", "LOAN"]).nullable().default(null),
   /** Solo en la vivienda: el trimestre del índice del INE si su valor es estimado (encargo 021). */
   estimatedQuarter: Quarter.nullable().default(null),
+  /**
+   * Solo en la vivienda (022): lo que vale entera y mi parte en %. `valueCents` es ya mi parte. Un
+   * servidor de antes no los manda.
+   */
+  fullValueCents: Cents.nullable().optional(),
+  sharePct: z.int().min(1).max(100).optional(),
+  /** Solo en el fondo (022): lo puesto (y lo previsto) y lo ganado, que sumados son `valueCents`. */
+  fund: z
+    .object({
+      contributedCents: Cents,
+      plannedCents: Cents,
+      gainCents: Cents.nullable(),
+      gainBasisPoints: z.int().nullable(),
+      price: z.object({ date: z.iso.date() }).nullable(),
+    })
+    .optional(),
 });
 export type NetWorthItem = z.infer<typeof NetWorthItem>;
 
@@ -452,8 +468,10 @@ export const NetWorthResponse = z.object({
   loans: z.array(LoanSummary),
   paidOff: z.array(LoanSummary),
   missingPending: z.array(z.string()),
-  /** El neto del último día del mes anterior (con los saldos del libro); `null` sin historia. */
+  /** El neto del último día del mes anterior, valorado a esa fecha; `null` sin historia o sin dato. */
   previousNetCents: Cents.nullable(),
+  /** El día de ese cierre. Con fecha y sin importe: falta el precio o el valor de entonces (022). */
+  previousNetDate: z.iso.date().nullable().optional(),
   dataAt: z.iso.datetime(),
 });
 export type NetWorthResponse = z.infer<typeof NetWorthResponse>;
@@ -464,6 +482,7 @@ export const PanelNetWorth = z.object({
   assetsCents: Cents,
   debtsCents: Cents,
   previousNetCents: Cents.nullable(),
+  previousNetDate: z.iso.date().nullable().optional(),
 });
 export type PanelNetWorth = z.infer<typeof PanelNetWorth>;
 

@@ -1,4 +1,4 @@
-import { formatCents, formatEuros, loanTexts, spoken, TEXTS } from "@finanzas/panel";
+import { formatCents, formatEuros, loanTexts, myDebt, spoken, TEXTS } from "@finanzas/panel";
 import type { LoanDetail, LoanRowState, SimulateRequest, SimulateResult } from "@finanzas/schema";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, StyleSheet, TextInput, View } from "react-native";
@@ -411,8 +411,8 @@ function Cabeza({
   onOpenWorth: () => void;
 }) {
   const tx = texto(useTema());
-  const known = detail.pendingCents !== null;
-  const paidOff = known && (detail.pendingCents === 0 || detail.closedOn !== null);
+  const debt = myDebt(detail);
+  const paidOff = debt !== null && (detail.pendingCents === 0 || detail.closedOn !== null);
   const lastPaid = detail.rows.filter((r) => r.paid).at(-1)?.dueOn ?? null;
   const hasInterest = detail.interestPaidCents + detail.interestLeftCents > 0;
   return (
@@ -428,7 +428,7 @@ function Cabeza({
         </Text>
       </View>
 
-      {!known ? (
+      {debt === null ? (
         <Cristal>
           <EstadoCentro icono="inbox">
             <Text style={[tx.sub, styles.centrado]}>
@@ -445,18 +445,19 @@ function Cabeza({
             style={styles.hero}
             accessible
             accessibilityLabel={spoken(
-              `${paidOff ? "Lo que debías" : "Lo que debes"} ${formatEuros(detail.pendingCents ?? 0)}`,
+              `${paidOff ? "Lo que debías" : "Lo que debes"} ${formatEuros(debt.cents)}${debt.of && !paidOff ? `, ${debt.of}` : ""}`,
             )}
           >
             <Text style={[tx.boton, { color: tx.sub.color }]}>
               {paidOff ? "Lo que debías" : "Lo que debes"}
             </Text>
-            <Cifra cents={detail.pendingCents as number} />
+            <Cifra cents={debt.cents} />
             <LineaDatos
               tramos={
                 paidOff
                   ? [`Pagado el ${fecha(detail.closedOn ?? lastPaid ?? today)}`]
                   : [
+                      debt.of ?? "",
                       loanTexts.left(detail.installmentsLeft),
                       detail.endsOn ? loanTexts.ends(detail.endsOn) : "",
                     ].filter(Boolean)
@@ -511,12 +512,12 @@ function Cabeza({
         {detail.securesHome && <Pildora label={loanTexts.homeLink} onPress={onOpenWorth} />}
       </Cristal>
 
-      {hasInterest && known && !paidOff && (
+      {hasInterest && debt !== null && !paidOff && (
         <Cristal titulo="Capital frente a intereses">
           <Grafica detail={detail} />
         </Cristal>
       )}
-      {known && !paidOff && <Simulador detail={detail} simular={simular} />}
+      {debt !== null && !paidOff && <Simulador detail={detail} simular={simular} />}
       <Text style={tx.tituloHoja}>Cuadro de amortización</Text>
     </View>
   );

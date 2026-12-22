@@ -72,7 +72,7 @@ export const summaryTools: readonly ToolSpec[] = [
     name: "get_net_worth",
     title: "Patrimonio neto",
     description:
-      "El patrimonio neto: lo que tengo (cuentas, fondo, PIAS, vivienda, cada uno con su fecha y si está desactualizado), lo que debo (mi parte de cada préstamo), el neto y el del mes pasado.",
+      "El patrimonio neto: lo que tengo (cuentas, fondo, PIAS y mi parte de la vivienda, cada uno con su fecha y si está desactualizado), lo que debo (mi parte de cada préstamo), el neto y el del cierre del mes pasado (null si falta el precio o el valor de entonces).",
     input: z.strictObject({}),
     readOnly: true,
     run: async (api) => {
@@ -82,6 +82,7 @@ export const summaryTools: readonly ToolSpec[] = [
         assetsCents: w.assetsCents,
         debtsCents: w.debtsCents,
         previousNetCents: w.previousNetCents,
+        previousNetDate: w.previousNetDate ?? null,
         dataAt: w.dataAt,
         assets: w.assets.map((a) => ({
           kind: a.kind,
@@ -89,6 +90,10 @@ export const summaryTools: readonly ToolSpec[] = [
           valueCents: a.valueCents,
           asOf: a.asOf,
           stale: a.stale,
+          // De la vivienda: `valueCents` es ya mi parte; aquí, la casa entera (022).
+          ...(a.sharePct === undefined
+            ? {}
+            : { sharePct: a.sharePct, fullValueCents: a.fullValueCents ?? null }),
         })),
         loans: w.loans.map((l) => ({
           name: l.name,

@@ -200,6 +200,7 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
         sharedAccountId: null,
         spendCap: { on: false, cents: null },
         start: null,
+        homeSharePct: null,
       },
     }));
     const periodo = {
@@ -210,6 +211,7 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
           sharedAccountId: null,
           spendCap: { on: false, cents: null },
           start: null,
+          homeSharePct: null,
         },
       }),
       putAppSettings: put,

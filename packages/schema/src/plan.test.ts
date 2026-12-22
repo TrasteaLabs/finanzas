@@ -41,6 +41,7 @@ describe("AppSettings", () => {
       sharedAccountId: null,
       spendCap: { on: false, cents: null },
       start: null,
+      homeSharePct: null,
     });
     expect(AppSettings.safeParse(DEFAULT_APP_SETTINGS).success).toBe(true);
   });
@@ -51,7 +52,15 @@ describe("AppSettings", () => {
       sharedAccountId: "comun",
       spendCap: { on: true, cents: 5 },
     };
-    expect(AppSettings.parse(old)).toEqual({ ...old, start: null });
+    expect(AppSettings.parse(old)).toEqual({ ...old, start: null, homeSharePct: null });
+  });
+
+  it("la parte de la vivienda va de 1 a 100, y un cambio de otra cosa no la nombra", () => {
+    expect(AppSettingsPut.parse({ monthStart: "DAY_1" })).toEqual({ monthStart: "DAY_1" });
+    expect(AppSettingsPut.parse({ homeSharePct: null })).toEqual({ homeSharePct: null });
+    for (const homeSharePct of [0, 101, 33.3]) {
+      expect(AppSettingsPut.safeParse({ homeSharePct }).success).toBe(false);
+    }
   });
 
   it("la forma de empezar no se cambia por los ajustes, sino por /api/setup", () => {

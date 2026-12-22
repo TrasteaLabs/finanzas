@@ -80,6 +80,7 @@ describe("fundPosition", () => {
       gainCents: null,
       gainBasisPoints: null,
       pendingPriceCount: 0,
+      pendingCents: 0,
       lastStatementDate: null,
     });
   });
