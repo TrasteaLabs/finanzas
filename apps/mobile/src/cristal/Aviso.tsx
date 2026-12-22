@@ -10,6 +10,8 @@ import { BARRA_ALTO, texto, useTema } from "./theme";
 
 /** Lo que dura un aviso flotante (diseno.md). */
 export const AVISO_MS = 4200;
+/** Con un botón («Deshacer») dura más: hay que leerlo y llegar a tocarlo (023). */
+export const AVISO_CON_ACCION_MS = 8000;
 
 const [x1, y1, x2, y2] = CURVAS.estandar;
 const ESTANDAR = Easing.bezier(x1, y1, x2, y2);
@@ -17,7 +19,7 @@ const ESTANDAR = Easing.bezier(x1, y1, x2, y2);
 /**
  * Aviso flotante de M3 (D23): en cristal oscuro, encima de la barra de navegación. Entra con un
  * fundido y una escala de 0,8 a 1 en 150 ms y sale con un fundido de 75 ms (con «Quitar
- * animaciones», fundidos de 150 ms sin escala). Se va solo a los 4,2 s. Con `accion`, un botón
+ * animaciones», fundidos de 150 ms sin escala). Se va solo a los 4,2 s (8 con botón). Con `accion`, un botón
  * («Deshacer»).
  */
 export function Aviso({
@@ -33,6 +35,7 @@ export function Aviso({
   enHoja?: boolean;
 }) {
   const quieta = useSinAnimaciones();
+  const dura = accion ? AVISO_CON_ACCION_MS : AVISO_MS;
   const v = useRef(new Animated.Value(0)).current;
   const [moviendo, setMoviendo] = useState(true);
   const saliendo = useRef(false);
@@ -71,12 +74,12 @@ export function Aviso({
       }).start(() => {
         if (vivo) cerrar.current();
       });
-    }, AVISO_MS);
+    }, dura);
     return () => {
       vivo = false;
       clearTimeout(t);
     };
-  }, [frase, quieta, v]);
+  }, [frase, quieta, v, dura]);
 
   const escala = quieta
     ? 1

@@ -187,7 +187,8 @@ const styles = StyleSheet.create({
   pildora: { ...StyleSheet.absoluteFill, borderRadius: 16, backgroundColor: PILDORA_NAV },
   insignia: {
     position: "absolute",
-    top: -4,
+    // Sin salirse por arriba: la pestaña recorta lo que asoma (la onda al tocar) y la partía.
+    top: 0,
     right: -2,
     minWidth: 18,
     height: 18,

@@ -41,6 +41,7 @@ import {
 import {
   BackHandler,
   FlatList,
+  Keyboard,
   Platform,
   type RefreshControlProps,
   StyleSheet,
@@ -285,6 +286,16 @@ function ListaMovimientos({
   const dias = useMemo(() => entryDays(estado?.entries ?? []), [estado?.entries]);
   const color = useMemo(() => new Map(categorias.map((c) => [c.id, c.color])), [categorias]);
 
+  // Al abrir una hoja se suelta el buscador: con él enfocado, al cerrarla la lista daba un salto.
+  const abrirMovimiento = (id: string) => {
+    Keyboard.dismiss();
+    setAbierto(id);
+  };
+  const abrirFiltro = (cual: NonNullable<typeof eligiendo>) => {
+    Keyboard.dismiss();
+    setEligiendo(cual);
+  };
+
   const cabecera = (
     <View style={styles.cabecera}>
       <Text style={[tx.pantalla, styles.titulo]} accessibilityRole="header">
@@ -314,10 +325,10 @@ function ListaMovimientos({
         testID="buscar-movimiento"
       />
       <View style={styles.pildoras}>
-        <Pildora mini label="Cuenta" onPress={() => setEligiendo("cuenta")} />
-        <Pildora mini label="Categoría" onPress={() => setEligiendo("categoria")} />
-        <Pildora mini label="Mes" onPress={() => setEligiendo("mes")} />
-        <Pildora mini label="Tipo" onPress={() => setEligiendo("tipo")} />
+        <Pildora mini label="Cuenta" onPress={() => abrirFiltro("cuenta")} />
+        <Pildora mini label="Categoría" onPress={() => abrirFiltro("categoria")} />
+        <Pildora mini label="Mes" onPress={() => abrirFiltro("mes")} />
+        <Pildora mini label="Tipo" onPress={() => abrirFiltro("tipo")} />
       </View>
       {etiquetas.length > 0 && (
         <View style={styles.pildoras} testID="filtros-puestos">
@@ -355,7 +366,7 @@ function ListaMovimientos({
             cuenta={cuenta}
             categoria={(id) => nombreCategoria(id, categorias)}
             color={(id) => color.get(id)}
-            onAbrir={setAbierto}
+            onAbrir={abrirMovimiento}
           />
         )}
         ListHeaderComponent={cabecera}
