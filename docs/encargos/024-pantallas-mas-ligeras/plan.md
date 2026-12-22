@@ -1,6 +1,6 @@
 # 024 · Pantallas más ligeras
 
-Aprobado: pendiente · Uso semanal al empezar: pendiente
+Aprobado: 2026-12-22 · Uso semanal al empezar: 28 %
 
 Tercero de tres encargos de la revisión del 2026-12-22. Se lanza al cerrar el [023](../023-encontrar-las-cosas/plan.md); antes de lanzarlo, quien lleva el encargo repasa este plan contra lo que 022 y 023 hayan cambiado (las líneas son las del commit `f098e76`).
 
@@ -8,6 +8,16 @@ Tercero de tres encargos de la revisión del 2026-12-22. Se lanza al cerrar el [
 Quien usa la app dice que «se ve recargada o fea». La revisión encuentra pantallas que se saltan las reglas de `DESIGN.md` (una cifra arriba, hasta tres zonas, filas y no cajas), una gráfica que no se lee, un par de fallos de maqueta en pantallas anchas y controles de uso raro siempre a la vista.
 
 Cuando esto esté hecho, cada pantalla principal tiene una cifra, hasta tres zonas y lo secundario en hojas, en web y móvil, y lo que estaba a medias (cambiar un recibo o un préstamo) se puede hacer.
+
+## Lo que dejaron el 022 y el 023 (repasado al cerrar el 023, commit `faf6da7`)
+- Las líneas citadas abajo son de antes del 022 y pueden haberse movido: busca por el nombre del fichero y de la función, no por el número.
+- El menú ya es Inicio, Movimientos, Recibos, Patrimonio y Ajustes en web y móvil. Revisión ya no es pantalla: es «Por decidir», una línea que se despliega arriba de Movimientos en la web y una pantalla encima de la lista en el móvil. El apartado E la aligera donde está ahora, sin moverla.
+- El móvil ya tiene Movimientos (buscador, filtros, total): entra en el repaso del bloque 1 y en el apartado E.
+- Cada cifra grande lleva su «?» con la hoja «De dónde sale», y las fichas, categorías y cuentas llevan a Movimientos filtrado. Al quitar zonas de Inicio, Recibos o Patrimonio, esos «?» y esos enlaces se conservan.
+- La ficha Préstamos de Inicio lleva al detalle del mes o a Recibos; «Deshacer» existe al poner categoría y en «No es un recibo» (avisos de 8 segundos). No se cambian.
+- Apuntado por las dos entregas para este encargo, en la web a 390 px: las pestañas de Recibos se salen de lado; en Patrimonio el icono pisa el nombre de la cuenta; en Ajustes > El mes y el techo, «Usar la media…» se sale de lado y «El mes empieza» sale repetido. También las barras de la gráfica anual y el selector de mes, más estrechos de lo que pide la accesibilidad; textos que no concuerdan con el uno («1 grupos», «1 movimientos más categorizados»); y la ficha del plan de ahorro, que dice «a precio del fondo» en Inicio.
+- Compilar la app: Gradle no ve los cambios en `packages/`; hay que forzar `app:createBundleReleaseJsAndAssets --rerun` o la app sale con lo de antes.
+- Si otra sesión compila a la vez y el `check` da rojos raros («Cannot find module», «UNKNOWN») o falla el test de velocidad del panel, es carga del PC: se repite por partes.
 
 ## Qué no entra
 - Cambiar la escena, la letra, los colores o el lenguaje Cristal.
