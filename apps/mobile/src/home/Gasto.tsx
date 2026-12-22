@@ -10,6 +10,9 @@ import { StyleSheet, View } from "react-native";
 import { Cristal, GraficaApilada, RADIO, Texto as Text, Tocable, texto, useTema } from "../cristal";
 import { BotonExplica, CifraTocable } from "../explica";
 
+/** Lo que hace tocar la cifra del mes, para el lector de pantalla. */
+const VER_MES = "Toca para ver el detalle del mes";
+
 /**
  * «Gasto de <mes>» en el móvil (015), resumen del panel del PC (014): la cifra neta del mes con «lo
  * normal» y sus tres fichas (Préstamos, Suscripciones y el resto), cada una una fila que lleva a
@@ -37,14 +40,21 @@ export function GastoMes({
   return (
     <Cristal>
       <View testID="gasto-mes">
-        <CifraTocable
-          titulo={<Text style={tx.titulo}>{view.title}</Text>}
-          etiqueta={spoken(`${view.title}${view.range ? `, ${view.range}` : ""}: ${view.amount}`)}
-          onPress={() => onExplica(explica.total)}
-        >
-          <Text style={[tx.pantalla, styles.cifra]}>{view.amount}</Text>
-          {view.range && <Text style={tx.sub}>{view.range}</Text>}
-        </CifraTocable>
+        {/* La cifra abre el detalle del mes (023); de dónde sale, en su «?», como en las fichas. */}
+        <View style={styles.fila}>
+          <Tocable
+            onPress={() => onFicha("MONTH", null)}
+            accessibilityLabel={spoken(
+              `${view.title}${view.range ? `, ${view.range}` : ""}: ${view.amount}. ${VER_MES}.`,
+            )}
+            style={styles.total}
+          >
+            <Text style={tx.titulo}>{view.title}</Text>
+            <Text style={[tx.pantalla, styles.cifra]}>{view.amount}</Text>
+            {view.range && <Text style={tx.sub}>{view.range}</Text>}
+          </Tocable>
+          <BotonExplica e={explica.total} onPress={onExplica} />
+        </View>
         {view.normal && explica.normal && (
           <CifraTocable
             titulo={<Text style={[tx.sub, styles.encoge]}>{view.normal}</Text>}
@@ -95,6 +105,7 @@ const styles = StyleSheet.create({
   cifra: { fontVariant: ["tabular-nums"] },
   encoge: { flexShrink: 1 },
   normal: { minHeight: 40, justifyContent: "center" },
+  total: { flex: 1, borderRadius: RADIO.fila },
   fichas: { marginTop: 4 },
   fila: { flexDirection: "row", alignItems: "center", gap: 10 },
   ficha: {

@@ -49,6 +49,7 @@ export function BarraPestanas<Id extends string>({
 }: {
   pestanas: readonly Pestana<Id>[];
   elegida: Id;
+  /** También al tocar la que ya se ve: su pantalla vuelve a su portada (023). */
   onChange: (id: Id) => void;
 }) {
   const soloLaElegida = useWindowDimensions().fontScale >= LETRA_MUY_GRANDE;
@@ -68,7 +69,6 @@ export function BarraPestanas<Id extends string>({
             on={p.id === elegida}
             rotulo={!soloLaElegida || p.id === elegida}
             onPress={() => {
-              if (p.id === elegida) return;
               void Haptics.selectionAsync().catch(() => undefined);
               onChange(p.id);
             }}

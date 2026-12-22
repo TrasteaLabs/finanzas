@@ -98,4 +98,11 @@ describe("barra de pestañas con insignias (encargo 008, P4, H14)", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Movimientos" }));
     expect(onChange).toHaveBeenCalledWith("entries");
   });
+
+  it("tocar la que ya se ve también avisa: su pantalla vuelve a su portada (023)", () => {
+    const onChange = vi.fn();
+    render(<BarraPestanas pestanas={pestanas()} elegida="entries" onChange={onChange} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Movimientos" }));
+    expect(onChange).toHaveBeenCalledWith("entries");
+  });
 });

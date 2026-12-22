@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connection, isoIn, NOW, status } from "../bank/fixtures";
-import { computeNotices, formatSince } from "./notices";
+import { computeNotices, formatSince, noticePage } from "./notices";
 
 const base = { configured: true, unauthorized: false, now: NOW };
 
@@ -41,6 +41,12 @@ describe("avisos de la banda", () => {
     const bank = status([connection({ validUntil: isoIn(10), daysLeft: 10 })]);
     const ids = computeNotices({ ...base, unauthorized: true, bank }).map((n) => n.id);
     expect(ids).toEqual(["UNAUTHORIZED", "BANK_EXPIRING_bbva"]);
+  });
+
+  it("cada banda lleva a la página de Ajustes donde se arregla (023)", () => {
+    expect(noticePage("NOT_CONFIGURED")).toBe("servidor");
+    expect(noticePage("UNAUTHORIZED")).toBe("servidor");
+    expect(noticePage("BANK_EXPIRING_bbva")).toBe("bancos");
   });
 
   it("ningún aviso es de la cola, aunque lleguen datos de antes", () => {

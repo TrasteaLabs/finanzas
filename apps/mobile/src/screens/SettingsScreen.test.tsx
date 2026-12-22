@@ -3,12 +3,13 @@ import { AccessibilityInfo, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const device = vi.hoisted(() => ({
+  token: "",
   permission: { granted: true, canAskAgain: true },
   request: vi.fn(async () => true),
 }));
 vi.mock("../device", () => ({
   settingsStore: {
-    load: async () => ({ serverUrl: "https://mi-pc.example.ts.net", token: "" }),
+    load: async () => ({ serverUrl: "https://mi-pc.example.ts.net", token: device.token }),
     save: async () => undefined,
   },
   notificationPermission: async () => device.permission,
@@ -171,6 +172,41 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
     await entrar("Servidor");
     fireEvent.click(screen.getByRole("button", { name: "Volver a Ajustes" }));
     expect(await screen.findByText("2 cuentas")).toBeTruthy();
+  });
+
+  it("Servidor dice cómo está de verdad la conexión, no que hay un token guardado (023)", async () => {
+    const casos: [string, () => Promise<Response>][] = [
+      ["No contesta", () => Promise.reject(new TypeError("Network request failed"))],
+      ["Contesta, pero no acepta el token", async () => new Response("{}", { status: 401 })],
+      [
+        "Conectado",
+        async () => new Response(JSON.stringify({ devices: [], hiddenContentLast30Days: 0 })),
+      ],
+    ];
+    device.token = "t".repeat(40);
+    for (const [dice, contesta] of casos) {
+      vi.stubGlobal("fetch", (url: string) =>
+        dice !== "No contesta" && url.endsWith("/health")
+          ? Promise.resolve(new Response("{}"))
+          : contesta(),
+      );
+      render(<SettingsScreen onChanged={() => undefined} />);
+      // Hasta saberlo no dice que está conectado.
+      expect(screen.queryByText(/Conectado/)).toBeNull();
+      expect(await screen.findByText(dice)).toBeTruthy();
+      cleanup();
+    }
+    device.token = "";
+    vi.unstubAllGlobals();
+    render(<SettingsScreen onChanged={() => undefined} />);
+    expect(await screen.findByText("Sin token guardado")).toBeTruthy();
+  });
+
+  it("se puede abrir ya en Bancos, y desde ahí se vuelve a la portada (023)", async () => {
+    render(<SettingsScreen onChanged={() => undefined} abrir="bancos" />);
+    expect(screen.getByRole("heading", { name: "Bancos" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Ajustes" }));
+    expect(await screen.findByText("Tu dinero")).toBeTruthy();
   });
 
   it("sin web ni plan, no ofrece lo que no puede abrir; si pedir estados falla, quedan los textos", async () => {

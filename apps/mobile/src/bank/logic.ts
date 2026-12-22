@@ -94,6 +94,19 @@ export function bankNotices(status: BankStatusResponse | null, now: number): Ban
   return notices;
 }
 
+/** Lo que lleva la notificación de caducidad para que tocarla abra Ajustes > Bancos (023). */
+export const BANK_NOTIFICATION_DATA = { to: "settings", open: "bancos" } as const;
+
+/** ¿Es la notificación de caducidad del banco? */
+export function opensBanks(data: unknown): boolean {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    (data as { to?: unknown }).to === BANK_NOTIFICATION_DATA.to &&
+    (data as { open?: unknown }).open === BANK_NOTIFICATION_DATA.open
+  );
+}
+
 export type ExpiryAlert = {
   /** Clave de «ya avisado»: banco + caducidad + umbral, así una renovación vuelve a avisar. */
   key: string;

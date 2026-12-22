@@ -27,6 +27,9 @@ export const CARD_ORDER = ["gasto", "ano", "cuentas"] as const;
 export const CARD_ORDER_SIN_GASTO = ["cuentas", "mes"] as const;
 export type CardKind = (typeof CARD_ORDER)[number] | (typeof CARD_ORDER_SIN_GASTO)[number];
 
+/** Las páginas de Ajustes a las que se llega desde fuera (una banda, una notificación, Inicio). */
+export type PaginaAjustes = "bancos" | "servidor";
+
 /** A dónde lleva un botón en el móvil: una pestaña, la web del servidor o volver a pedir. */
 export type HomeTarget =
   | {
@@ -40,6 +43,8 @@ export type HomeTarget =
       zona?: "debo";
       /** Recibos abierto en una de sus pestañas (la ficha Suscripciones, 015). */
       ver?: BillTab;
+      /** Ajustes abierto en una de sus páginas (023). */
+      abrir?: PaginaAjustes;
     }
   | { kind: "web"; path: string }
   | { kind: "retry" };
@@ -78,7 +83,7 @@ export function targetOf(href: string): HomeTarget {
       ...(hasEntryFilters(filters) ? { filtros: filters } : {}),
     };
   }
-  if (href === "#/banco") return { kind: "tab", tab: "settings" };
+  if (href === "#/banco") return { kind: "tab", tab: "settings", abrir: "bancos" };
   return { kind: "web", path: href };
 }
 
@@ -87,11 +92,13 @@ export const movimientosCon = (filtros: Partial<EntryFilters>) =>
   ({ kind: "tab", tab: "entries", filtros: { ...NO_ENTRY_FILTERS, ...filtros } }) as const;
 
 /**
- * A dónde lleva tocar un aviso en el móvil (encargo 008, P4): Recibos, Movimientos y Patrimonio son
- * pestañas (el hito de un préstamo abre su ficha). Los textos del botón son los de `alertTarget`.
+ * A dónde lleva tocar un aviso en el móvil (encargo 008, P4): Recibos y Patrimonio son pestañas (el
+ * hito de un préstamo abre su ficha) y los de gasto abren el detalle de su mes encima de Inicio
+ * (023). Los textos del botón son los de `alertTarget`.
  */
 export type AlertDestination =
   | { kind: "tab"; tab: "bills" | "worth" | "entries" }
+  | { kind: "mes"; mes: string }
   | { kind: "loan"; loanId: string }
   | { kind: "web"; path: string };
 
@@ -104,7 +111,7 @@ export function alertDestination(target: AlertTarget): AlertDestination {
         ? { kind: "loan", loanId: target.loanId }
         : { kind: "tab", tab: "worth" };
     case "movimientos":
-      return { kind: "tab", tab: "entries" };
+      return target.month ? { kind: "mes", mes: target.month } : { kind: "tab", tab: "entries" };
     case "cuentas":
       // 013: las cuentas viven en Patrimonio (zona «Cuentas»).
       return { kind: "tab", tab: "worth" };

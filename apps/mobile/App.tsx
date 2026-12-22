@@ -1,6 +1,4 @@
 import {
-  type BillTab,
-  type EntryFilters,
   estadoBancos,
   estadoCuentas,
   fadeThrough,
@@ -26,6 +24,7 @@ import {
 import FinanceWidgets from "./modules/finance-widgets";
 import { opensAlertsCard } from "./src/alerts/notify";
 import { createBankClient } from "./src/bank/client";
+import { opensBanks } from "./src/bank/logic";
 import {
   Banda,
   BarraPestanas,
@@ -45,8 +44,21 @@ import { createPanelClient, toHomeInput } from "./src/home/client";
 import { lastSeen } from "./src/home/lastSeen";
 import type { MesApi } from "./src/home/Periodo";
 import { movimientosCon } from "./src/home/sections";
-import { DEFAULT_TAB, type TabId, tabsWith } from "./src/navigation";
+import { tabsWith } from "./src/navigation";
+import {
+  abrirFicha,
+  apuntar,
+  atras,
+  cerrarFicha,
+  irA,
+  type MesAbierto,
+  type MovimientosAbiertos,
+  PASEO,
+  type Paseo,
+  tocarPestana,
+} from "./src/paseo";
 import { BotonOjo, PrivacyProvider, usePrivacy } from "./src/privacy";
+import { ToqueContext } from "./src/refresco";
 import { type BillsApi, BillsScreen } from "./src/screens/BillsScreen";
 import { EntriesScreen, type MovimientosApi } from "./src/screens/EntriesScreen";
 import { HomeScreen, type HomeScreenProps } from "./src/screens/HomeScreen";
@@ -58,7 +70,7 @@ import { cajaMovil, usarAlmacen } from "./src/sinServidor/caja";
 import { conexion, useConexion, vigilarCon } from "./src/sinServidor/conexion";
 import { almacenFichero } from "./src/sinServidor/fichero";
 import { normalizeBaseUrl } from "./src/sync/connection";
-import type { Notice } from "./src/sync/notices";
+import { type Notice, noticePage } from "./src/sync/notices";
 import { useOverview } from "./src/useOverview";
 import { syncWidgets } from "./src/widgets";
 
@@ -235,15 +247,17 @@ export default function App() {
 
 function Contenido() {
   const t = tema(useColorScheme() === "light" ? "light" : "dark");
-  const [tab, setTab] = useState<TabId>(DEFAULT_TAB);
+  /** Qué pestaña se ve, con qué abierto y a dónde vuelve «Atrás» (023). */
+  const [paseo, setPaseo] = useState<Paseo>(PASEO);
+  const { lugar, ficha, vez, toque } = paseo;
+  const tab = lugar.tab;
   const [pendientes, setPendientes] = useState(0);
   /** Avisos importantes abiertos: el número neutro sobre «Inicio». */
   const [importantes, setImportantes] = useState(0);
   /** Se ha tocado una notificación de avisos y Inicio aún no ha llevado el foco a su tarjeta. */
   const [foco, setFoco] = useState(false);
   const alFocar = useCallback(() => setFoco(false), []);
-  /** La ficha de un préstamo abierta (encima de la pestaña), o `null`. */
-  const [ficha, setFicha] = useState<string | null>(null);
+  const setFicha = useCallback((id: string) => setPaseo((p) => abrirFicha(p, id)), []);
   const cargarFicha = useCallback(async () => (await cliente()).getLoan(ficha ?? ""), [ficha]);
   const simularFicha = useCallback(
     async (request: Parameters<Awaited<ReturnType<typeof cliente>>["simulateLoan"]>[1]) =>
@@ -251,32 +265,39 @@ function Contenido() {
     [ficha],
   );
 
-  const cerrarFicha = useCallback(() => setFicha(null), []);
-  const irAPatrimonio = useCallback(() => {
-    setFicha(null);
-    setTab("worth");
-  }, []);
-  // «Atrás» en Android cierra la ficha antes de salir de la app.
+  const volverDeFicha = useCallback(() => setPaseo(cerrarFicha), []);
+  const irAPatrimonio = useCallback(() => setPaseo((p) => irA(p, { tab: "worth" })), []);
+  // «Atrás» en Android: lo abierto, de donde se vino y, si no, Inicio; solo desde allí se sale. Se
+  // apunta una vez, al arrancar: lo que una pantalla tenga abierto se apunta después y va antes.
+  const ultimoPaseo = useRef(paseo);
+  ultimoPaseo.current = paseo;
   useEffect(() => {
-    if (ficha === null) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setFicha(null);
+      const siguiente = atras(ultimoPaseo.current);
+      if (siguiente === null) return false;
+      setPaseo(siguiente);
       return true;
     });
     return () => sub.remove();
-  }, [ficha]);
-  // Tocar la notificación de avisos (con la app abierta, en segundo plano o cerrada) abre Inicio.
+  }, []);
+  // Tocar una notificación (con la app abierta, en segundo plano o cerrada) lleva a lo suyo: la de
+  // avisos, a su hoja en Inicio; la de caducidad del banco, a Ajustes > Bancos (023).
   useEffect(() => {
     const atendidas = new Set<string>();
     const abrir = (r: Notifications.NotificationResponse | null) => {
-      if (!r || !opensAlertsCard(r.notification.request.content.data)) return;
+      const data = r?.notification.request.content.data;
+      const banco = opensBanks(data);
+      if (!r || !(banco || opensAlertsCard(data))) return;
       const id = r.notification.request.identifier;
       if (atendidas.has(id)) return;
       atendidas.add(id);
       // Sin esto, cada arranque en frío volvería a ver esta respuesta como «la última».
       void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
-      setFicha(null);
-      setTab("home");
+      if (banco) {
+        setPaseo((p) => irA(p, { tab: "settings", abrir: "bancos" }));
+        return;
+      }
+      setPaseo((p) => (p.lugar.tab === "home" ? cerrarFicha(p) : tocarPestana(p, "home")));
       setFoco(true);
     };
     void Notifications.getLastNotificationResponseAsync()
@@ -285,22 +306,28 @@ function Contenido() {
     const sub = Notifications.addNotificationResponseReceivedListener(abrir);
     return () => sub.remove();
   }, []);
-  /** Con qué se abren Patrimonio y Recibos desde una ficha del gasto de Inicio (015). */
-  const [zona, setZona] = useState<"debo" | undefined>(undefined);
-  const [ver, setVer] = useState<BillTab | undefined>(undefined);
-  /** Con qué se abre Movimientos (023): sus filtros y si «Por decidir» va abierto. */
-  const [movs, setMovs] = useState<{ filtros?: EntryFilters; decidir?: boolean }>({});
   const ir = useCallback<HomeScreenProps["ir"]>((target) => {
-    if (target.kind === "tab") {
-      setZona(target.zona);
-      setVer(target.ver);
-      setMovs({
-        ...(target.filtros ? { filtros: target.filtros } : {}),
-        ...(target.decidir ? { decidir: true } : {}),
-      });
-      setTab(target.tab);
-    } else void abrirWeb(target.path).catch(() => undefined);
+    if (target.kind === "web") {
+      void abrirWeb(target.path).catch(() => undefined);
+      return;
+    }
+    const { kind: _, filtros, decidir, ...sitio } = target;
+    setPaseo((p) =>
+      irA(p, {
+        ...sitio,
+        movs: { ...(filtros ? { filtros } : {}), ...(decidir ? { decidir } : {}) },
+      }),
+    );
   }, []);
+  // Lo que cada pantalla tiene abierto, para volver a ella igual.
+  const apuntarMes = useCallback(
+    (mes: MesAbierto | null) => setPaseo((p) => apuntar(p, "home", { mes: mes ?? undefined })),
+    [],
+  );
+  const apuntarMovs = useCallback(
+    (movs: MovimientosAbiertos) => setPaseo((p) => apuntar(p, "entries", { movs })),
+    [],
+  );
   const abrirCuenta = useCallback((id: string) => ir(movimientosCon({ accountId: id })), [ir]);
   const { overview, refresh } = useOverview();
   const bandas = overview.notices;
@@ -359,7 +386,16 @@ function Contenido() {
                 </Banda>
               )}
               {bandas.map((notice) => (
-                <Banda key={notice.id} texto={notice.text} {...BANDAS[notice.level]} />
+                <Banda key={notice.id} texto={notice.text} {...BANDAS[notice.level]}>
+                  <Pildora
+                    mini
+                    label={noticePage(notice.id) === "bancos" ? "Ir a Bancos" : "Ir a Servidor"}
+                    style={styles.reintentar}
+                    onPress={() =>
+                      setPaseo((p) => irA(p, { tab: "settings", abrir: noticePage(notice.id) }))
+                    }
+                  />
+                </Banda>
               ))}
             </View>
           )}
@@ -369,7 +405,7 @@ function Contenido() {
                 <LoanScreen
                   cargar={cargarFicha}
                   simular={simularFicha}
-                  onBack={cerrarFicha}
+                  onBack={volverDeFicha}
                   onOpenWorth={irAPatrimonio}
                 />
               </EjeX>
@@ -377,7 +413,7 @@ function Contenido() {
               <FadeThrough clave={tab}>
                 {(mostrada) => {
                   return (
-                    <>
+                    <ToqueContext.Provider key={vez} value={toque}>
                       {mostrada === "home" && (
                         <HomeScreen
                           cargar={cargarPanel}
@@ -387,13 +423,19 @@ function Contenido() {
                           onFicha={setFicha}
                           avisos={AVISOS}
                           detalleApi={detalleApi}
+                          {...(lugar.mes ? { mes: lugar.mes } : {})}
+                          onMes={apuntarMes}
                           onImportantes={setImportantes}
                           foco={foco}
                           alFocar={alFocar}
                         />
                       )}
                       {mostrada === "bills" && (
-                        <BillsScreen api={billsApi} onFicha={setFicha} {...(ver ? { ver } : {})} />
+                        <BillsScreen
+                          api={billsApi}
+                          onFicha={setFicha}
+                          {...(lugar.ver ? { ver: lugar.ver } : {})}
+                        />
                       )}
                       {mostrada === "worth" && (
                         <WorthScreen
@@ -401,7 +443,7 @@ function Contenido() {
                           cargarCuentas={cargarCuentas}
                           onCuenta={abrirCuenta}
                           onFicha={setFicha}
-                          {...(zona ? { zona } : {})}
+                          {...(lugar.zona ? { zona: lugar.zona } : {})}
                         />
                       )}
                       {mostrada === "settings" && (
@@ -412,19 +454,20 @@ function Contenido() {
                           plan={planApi}
                           abrirWeb={abrirEnWeb}
                           cargarEstados={cargarEstadosAjustes}
+                          {...(lugar.abrir ? { abrir: lugar.abrir } : {})}
                         />
                       )}
                       {mostrada === "entries" && (
                         <EntriesScreen
                           api={movimientosApi}
-                          {...movs}
+                          {...lugar.movs}
                           pendientes={pendientes}
                           onPendientes={setPendientes}
                           onChanged={() => void refresh()}
-                          onEstado={setMovs}
+                          onEstado={apuntarMovs}
                         />
                       )}
-                    </>
+                    </ToqueContext.Provider>
                   );
                 }}
               </FadeThrough>
@@ -444,13 +487,7 @@ function Contenido() {
               : p,
           )}
           elegida={tab}
-          onChange={(siguiente) => {
-            setFicha(null);
-            setZona(undefined);
-            setVer(undefined);
-            setMovs({});
-            setTab(siguiente);
-          }}
+          onChange={(siguiente) => setPaseo((p) => tocarPestana(p, siguiente))}
         />
       </Escena>
     </TemaContext.Provider>

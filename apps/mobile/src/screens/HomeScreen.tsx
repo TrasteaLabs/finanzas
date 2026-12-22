@@ -13,7 +13,7 @@ import {
   spoken,
 } from "@finanzas/panel";
 import type { PanelAlerts } from "@finanzas/schema";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   BARRA_ALTO,
@@ -44,6 +44,8 @@ import {
   spendingDestination,
   targetOf,
 } from "../home/sections";
+import type { MesAbierto } from "../paseo";
+import { useAlTocarSuPestana, useRefresco } from "../refresco";
 import {
   type AlertsApi,
   BurbujaAvisos,
@@ -80,6 +82,10 @@ export interface HomeScreenProps {
   onImportantes?: (n: number) => void;
   /** El detalle del mes y la hoja de un movimiento (015): el cliente del servidor. */
   detalleApi?: DetalleMesApi;
+  /** El mes con el que se abre, al volver con «Atrás» de los movimientos de una de sus cifras. */
+  mes?: MesAbierto;
+  /** Qué mes se está viendo encima de Inicio, para poder volver a él (023). */
+  onMes?: (mes: MesAbierto | null) => void;
   /** Se ha tocado una notificación: abre la hoja de avisos y lleva allí el foco. */
   foco?: boolean;
   /** Ya se hizo caso del foco. */
@@ -122,6 +128,8 @@ export function HomeScreen({
   onFicha,
   avisos = SIN_AVISOS,
   detalleApi = SIN_DETALLE,
+  mes,
+  onMes,
   onImportantes,
   foco = false,
   alFocar,
@@ -130,9 +138,12 @@ export function HomeScreen({
   const [input, setInput] = useState<HomeInput>({ status: "loading" });
   const [desde, setDesde] = useState<number | undefined>(undefined);
   /** El mes abierto encima de Inicio (`YYYY-MM`), o `null`. */
-  const [detalle, abrirDetalle] = useState<string | null>(null);
+  const [detalle, abrirDetalle] = useState<string | null>(mes?.mes ?? null);
   /** La categoría con la que se abre ese mes (la ficha Préstamos, 022). */
-  const [categoria, setCategoria] = useState<string | null>(null);
+  const [categoria, setCategoria] = useState<string | null>(mes?.categoria ?? null);
+  useEffect(() => {
+    if (detalle === null) onMes?.(null);
+  }, [detalle, onMes]);
   const setDetalle = useCallback((mes: string | null, cat: string | null = null) => {
     setCategoria(cat);
     abrirDetalle(mes);
@@ -147,10 +158,10 @@ export function HomeScreen({
   const cambiado = useRef(false);
   // `callado`: sin pasar por «cargando» (al volver del detalle tras corregir algo, 015).
   const pedir = useCallback(
-    (callado = false) => {
+    (callado = false): Promise<void> => {
       const esta = ++vez.current;
       if (!callado) setInput({ status: "loading" });
-      void cargar()
+      return cargar()
         .catch(
           (e: unknown): HomeInput => ({
             status: "error",
@@ -161,12 +172,15 @@ export function HomeScreen({
           // Callado, un fallo no borra el Inicio que ya se veía.
           if (esta !== vez.current) return;
           if (r.status === "ok") cambiado.current = false;
-          if (!(callado && r.status !== "ok")) setInput(r);
+          setInput((antes) => (callado && r.status !== "ok" && antes.status === "ok" ? antes : r));
         });
     },
     [cargar],
   );
-  useEffect(() => pedir(), [pedir]);
+  useEffect(() => {
+    void pedir();
+  }, [pedir]);
+  const refresco = useRefresco(() => pedir(true));
 
   useEffect(() => {
     void saldoVisto?.load().then(setDesde);
@@ -186,6 +200,7 @@ export function HomeScreen({
     api: avisos.api,
     ir,
     onFicha: onFicha ?? (() => undefined),
+    onMes: setDetalle,
   });
   const { permiso, activar, ajustes } = usePermiso(avisos.permiso);
   useEffect(() => {
@@ -196,7 +211,7 @@ export function HomeScreen({
   useEffect(() => {
     if (!foco || !panel) return;
     setDetalle(null);
-    if (cambiado.current) pedir(true);
+    if (cambiado.current) void pedir(true);
     const id = setTimeout(() => {
       av.openList();
       av.focus();
@@ -207,7 +222,7 @@ export function HomeScreen({
 
   const cerrarDetalle = useCallback(() => {
     setDetalle(null);
-    if (cambiado.current) pedir(true);
+    if (cambiado.current) void pedir(true);
   }, [pedir, setDetalle]);
   const alCambiar = useCallback(() => {
     cambiado.current = true;
@@ -215,6 +230,12 @@ export function HomeScreen({
   const { fuera, alDesplazar } = useTituloFuera();
   /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
   const [explica, setExplica] = useState<Explanation | null>(null);
+  const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+  useAlTocarSuPestana(() => {
+    setExplica(null);
+    cerrarDetalle();
+    lista.current?.scrollTo({ y: 0 });
+  });
   const alIrDeParte = (t: ExplainTarget): (() => void) | null => {
     const con = (hacer: () => void) => () => {
       setExplica(null);
@@ -244,7 +265,7 @@ export function HomeScreen({
   };
   const titulo = secciones.find((s) => s.kind === "head");
   const pulsar = (a: HomeAction) => {
-    if (a.target.kind === "retry") pedir();
+    if (a.target.kind === "retry") void pedir();
     else ir(a.target);
   };
   const hojas = (
@@ -273,6 +294,7 @@ export function HomeScreen({
             onBack={cerrarDetalle}
             onChanged={alCambiar}
             onMovimientos={irAMovimientos}
+            {...(onMes ? { onEstado: onMes } : {})}
           />
         </EjeX>
         {hojas}
@@ -283,6 +305,8 @@ export function HomeScreen({
   return (
     <View style={styles.flex}>
       <ScrollView
+        ref={lista}
+        refreshControl={refresco}
         contentContainerStyle={styles.lista}
         testID="inicio"
         onScroll={alDesplazar}

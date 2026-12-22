@@ -95,6 +95,7 @@ interface ArnesProps {
   onAjustes?: () => void;
   reviewPending?: number;
   onRevision?: () => void;
+  onMes?: (mes: string) => void;
 }
 
 /** La burbuja y su hoja, como las monta Inicio. */
@@ -108,8 +109,9 @@ function Arnes({
   onAjustes = vi.fn(),
   reviewPending = 0,
   onRevision = vi.fn(),
+  onMes = vi.fn(),
 }: ArnesProps) {
-  const av = useAvisos({ alerts, api: a, ir, onFicha });
+  const av = useAvisos({ alerts, api: a, ir, onFicha, onMes });
   return (
     <>
       <BurbujaAvisos av={av} reviewPending={reviewPending} />
@@ -319,14 +321,15 @@ describe("hoja de avisos (encargo 008, P4, H10; 013)", () => {
     expect(onFicha).toHaveBeenCalledWith("reforma");
   });
 
-  it("un aviso de gasto lleva a los movimientos", async () => {
-    const ir = vi.fn();
+  it("un aviso de gasto abre el detalle de su mes y cierra la hoja (023)", async () => {
+    const onMes = vi.fn();
     const a = api({ getAlerts: vi.fn(async () => ok(respuesta([avisoRitmo]))) });
     await pintarYAbrir(avisosPanel({ top: [avisoRitmo], openCount: 1, importantCount: 1 }), a, {
-      ir,
+      onMes,
     });
     fireEvent.click(screen.getByRole("button", { name: /^Importante, Ritmo de gasto: / }));
-    expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "entries" });
+    expect(onMes).toHaveBeenCalledWith("month" in avisoRitmo.facts && avisoRitmo.facts.month);
+    expect(screen.queryByTestId("hoja-desplazable")).toBeNull();
   });
 
   it("todos los tipos apagados: lo dice y no sale «Nada que mirar»", async () => {

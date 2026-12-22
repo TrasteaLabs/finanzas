@@ -202,11 +202,14 @@ export function useAvisos({
   api,
   ir,
   onFicha,
+  onMes,
 }: {
   alerts: PanelAlerts | null;
   api: AlertsApi;
   ir: Ir;
   onFicha: (loanId: string) => void;
+  /** Abre el detalle de un mes (los avisos de gasto, 023). */
+  onMes: (mes: string) => void;
 }): Avisos {
   const [data, setData] = useState<AlertsResponse | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -223,6 +226,15 @@ export function useAvisos({
       setProblem(null);
     } else setProblem(problemOf(r));
   }, [api]);
+
+  // Si Inicio vuelve a pedir el panel (al volver a la app o al tirar), la lista que ya se había
+  // pedido aparte también se pone al día: si no, taparía lo nuevo.
+  const pedida = useRef(false);
+  pedida.current = data !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo reacciona a un panel nuevo.
+  useEffect(() => {
+    if (pedida.current) void refresh().catch(() => undefined);
+  }, [alerts]);
 
   const dismiss = (view: AlertView) => {
     void (async () => {
@@ -286,7 +298,10 @@ export function useAvisos({
   const go = (view: AlertView) => {
     const d: AlertDestination = alertDestination(alertTarget(view));
     if (d.kind === "loan") onFicha(d.loanId);
-    else if (d.kind === "tab") ir({ kind: "tab", tab: d.tab });
+    else if (d.kind === "mes") {
+      setAbierta(false);
+      onMes(d.mes);
+    } else if (d.kind === "tab") ir({ kind: "tab", tab: d.tab });
     else ir({ kind: "web", path: d.path });
   };
 

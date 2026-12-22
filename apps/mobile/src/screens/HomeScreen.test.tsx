@@ -1,7 +1,7 @@
 import type { HomeInput } from "@finanzas/panel";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, AppState } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   avisoNomina,
@@ -17,6 +17,7 @@ import {
   panelConPrestamos,
 } from "../home/fixtures";
 import { movimientosCon } from "../home/sections";
+import { ToqueContext } from "../refresco";
 import { HomeScreen } from "./HomeScreen";
 
 // Lo nativo que no existe en el navegador: sin desenfoque ni háptica en los tests.
@@ -223,7 +224,7 @@ describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () =
     fireEvent.click(screen.getByText("Importar un extracto"));
     expect(ir).toHaveBeenCalledWith({ kind: "web", path: "#/importar" });
     fireEvent.click(screen.getByText("Conectar el banco"));
-    expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "settings" });
+    expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "settings", abrir: "bancos" });
   });
 
   it("sin ninguna cuenta: «Abrir la web» abre la web", async () => {
@@ -527,6 +528,69 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     await screen.findByTestId("detalle-mes");
     fireEvent.click(screen.getByText("Volver a Inicio"));
     await screen.findByTestId("gasto-mes");
+  });
+
+  it("la cifra del mes abre su detalle (023) y su «?», de dónde sale", async () => {
+    pintar(async () => conGasto());
+    await screen.findByTestId("gasto-mes");
+    fireEvent.click(screen.getByRole("button", { name: /^De dónde sale: Gasto de noviembre/i }));
+    expect(await screen.findByTestId("explica")).toBeTruthy();
+    expect(screen.queryByTestId("detalle-mes")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/^Gasto de noviembre.*Toca para ver el detalle/));
+    expect(await screen.findByTestId("detalle-mes")).toBeTruthy();
+  });
+
+  it("vuelve al mes y la categoría que se estaban viendo, y dice cuáles son (023)", async () => {
+    const onMes = vi.fn();
+    const pantalla = (toque: number) => (
+      <ToqueContext.Provider value={toque}>
+        <HomeScreen
+          cargar={cargar}
+          ir={ir}
+          now={NOW}
+          avisos={AVISOS}
+          detalleApi={detalleApi}
+          mes={{ mes: "2026-11", categoria: null }}
+          onMes={onMes}
+        />
+      </ToqueContext.Provider>
+    );
+    const cargar = async () => conGasto();
+    const ir = vi.fn();
+    const detalleApi = { getMonth: async () => ({ ok: true, data: detalleMes() }) as never };
+    const { rerender } = render(pantalla(0));
+    fireEvent.click(await screen.findByLabelText(/^Comida:/));
+    expect(onMes).toHaveBeenLastCalledWith({ mes: "2026-11", categoria: "comida" });
+    expect(onMes).not.toHaveBeenCalledWith(null);
+    // Tocar «Inicio» estando en Inicio cierra el mes.
+    rerender(pantalla(1));
+    await screen.findByTestId("gasto-mes");
+    expect(screen.queryByTestId("detalle-mes")).toBeNull();
+    expect(onMes).toHaveBeenLastCalledWith(null);
+  });
+
+  it("al volver a la app pide otra vez sin vaciarse, y un fallo no borra lo que se veía (023)", async () => {
+    const oyentes: ((s: string) => void)[] = [];
+    const espia = vi.spyOn(AppState, "addEventListener").mockImplementation(((
+      _: string,
+      f: (s: string) => void,
+    ) => {
+      oyentes.push(f);
+      return { remove: () => undefined };
+    }) as never);
+    const cargar = vi
+      .fn<() => Promise<HomeInput>>()
+      .mockResolvedValueOnce(conGasto())
+      .mockResolvedValue({ status: "error", cause: "sin red" });
+    pintar(cargar);
+    await screen.findByTestId("gasto-mes");
+    await act(async () => {
+      for (const f of oyentes) f("active");
+      expect(screen.getByTestId("gasto-mes")).toBeTruthy();
+    });
+    expect(cargar).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("gasto-mes")).toBeTruthy();
+    espia.mockRestore();
   });
 
   it("tras corregir un movimiento en el detalle, al volver Inicio pide otra vez sin vaciarse", async () => {

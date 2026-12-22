@@ -1,6 +1,6 @@
 import { BILL_TEXTS, type BillTab, billsOfflineText, shiftMonth } from "@finanzas/panel";
 import type { BillsMonth } from "@finanzas/schema";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
   Banda,
@@ -15,6 +15,7 @@ import {
   useTituloFuera,
 } from "../cristal";
 import type { PanelApi } from "../home/client";
+import { useAlTocarSuPestana, useRefresco } from "../refresco";
 import { useCarga } from "./bills/carga";
 import { styles } from "./bills/estilos";
 import { ColorCategoria } from "./bills/Filas";
@@ -67,6 +68,15 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
   const [mes, setMes] = useState<string | undefined>();
   const pedir = useCallback(() => api.getBills(mes), [api, mes]);
   const { estado, recargar } = useCarga<BillsMonth>(pedir);
+  const refresco = useRefresco(recargar);
+  const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** Cuenta las vueltas a la portada: la lista empieza otra vez en el mes de hoy y en «Todo». */
+  const [vuelta, setVuelta] = useState(0);
+  useAlTocarSuPestana(() => {
+    setMes(undefined);
+    setVuelta((v) => v + 1);
+    lista.current?.scrollTo({ y: 0 });
+  });
   const { fuera, alDesplazar } = useTituloFuera();
   const [madres, setMadres] = useState<ReadonlyMap<string, string>>(new Map());
   const [colores, setColores] = useState<ReadonlyMap<string, string>>(new Map());
@@ -94,6 +104,8 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
   return (
     <View style={styles.flex}>
       <ScrollView
+        ref={lista}
+        refreshControl={refresco}
         contentContainerStyle={styles.lista}
         testID="recibos"
         onScroll={alDesplazar}
@@ -126,12 +138,13 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
         {estado.status === "ok" && (
           <ColorCategoria.Provider value={colorDe}>
             <Listo
+              key={vuelta}
               m={estado.data}
               api={api}
               onMes={(delta) => setMes((previo) => shiftMonth(previo ?? estado.data.month, delta))}
               recargar={recargar}
               onFicha={onFicha}
-              ver={ver}
+              ver={vuelta === 0 ? ver : "ALL"}
               topOf={topOf}
             />
           </ColorCategoria.Provider>

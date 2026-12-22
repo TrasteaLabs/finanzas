@@ -31,6 +31,8 @@ import {
 } from "../cristal";
 import { CifraTocable, HojaExplica } from "../explica";
 import type { PanelApi } from "../home/client";
+import type { MesAbierto } from "../paseo";
+import { useAlVolverALaApp } from "../refresco";
 import { HojaMovimiento, type HojaMovimientoApi } from "./mes/HojaMovimiento";
 
 /**
@@ -94,6 +96,7 @@ export function MesScreen({
   onBack,
   onChanged,
   onMovimientos,
+  onEstado,
 }: {
   api: DetalleMesApi;
   /** `YYYY-MM`. */
@@ -107,6 +110,8 @@ export function MesScreen({
   onChanged?: () => void;
   /** Abre Movimientos con un enlace filtrado: los que suman una cifra de aquí (023). */
   onMovimientos?: (href: string) => void;
+  /** El mes y la categoría que se ven, para volver a ellos desde sus movimientos (023). */
+  onEstado?: (e: MesAbierto) => void;
 }) {
   const tx = texto(useTema());
   useEffect(() => {
@@ -118,7 +123,9 @@ export function MesScreen({
   }, [onBack]);
   const [mes, setMes] = useState(inicial);
   const { datos, error, recargar } = useMes(api, mes);
+  useAlVolverALaApp(recargar);
   const [abierta, setAbierta] = useState<string | null>(categoria);
+  useEffect(() => onEstado?.({ mes, categoria: abierta }), [mes, abierta, onEstado]);
   /** El movimiento con la hoja abierta. */
   const [mov, setMov] = useState<string | null>(null);
   const hoja = api.hoja;

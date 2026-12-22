@@ -14,6 +14,10 @@ export type Notice = {
   text: string;
 };
 
+/** La página de Ajustes donde se arregla lo que dice una banda (023). */
+export const noticePage = (id: Notice["id"]): "bancos" | "servidor" =>
+  id === "NOT_CONFIGURED" || id === "UNAUTHORIZED" ? "servidor" : "bancos";
+
 export type NoticeInput = {
   configured: boolean;
   unauthorized: boolean;

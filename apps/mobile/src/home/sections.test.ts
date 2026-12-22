@@ -81,7 +81,7 @@ describe("estados de homeView() en la pantalla (H8)", () => {
         cause: null,
         actions: [
           { label: "Importar un extracto", target: { kind: "web", path: "#/importar" } },
-          { label: "Conectar el banco", target: { kind: "tab", tab: "settings" } },
+          { label: "Conectar el banco", target: { kind: "tab", tab: "settings", abrir: "bancos" } },
         ],
       },
     ]);
@@ -145,7 +145,7 @@ describe("a dónde lleva cada enlace en el móvil", () => {
     });
     expect(targetOf("#/movimientos")).toEqual({ kind: "tab", tab: "entries" });
     expect(targetOf("#/movimientos?cuenta=bbva")).toEqual(movimientosCon({ accountId: "bbva" }));
-    expect(targetOf("#/banco")).toEqual({ kind: "tab", tab: "settings" });
+    expect(targetOf("#/banco")).toEqual({ kind: "tab", tab: "settings", abrir: "bancos" });
     expect(targetOf("#/importar")).toEqual({ kind: "web", path: "#/importar" });
   });
 });
@@ -163,8 +163,16 @@ describe("destino de cada aviso en el móvil (encargo 008, P4, H10)", () => {
     expect(dest(avisoHitoPrestamo)).toEqual({ kind: "loan", loanId: "reforma" });
   });
 
-  it("movimientos es su pestaña (023); las cuentas, en Patrimonio (013)", () => {
-    expect(dest(avisoRitmo)).toEqual({ kind: "tab", tab: "entries" });
+  it("los de gasto, al detalle de su mes (023); las cuentas, en Patrimonio (013)", () => {
+    expect(avisoRitmo.facts.type).toBe("PACE");
+    expect(dest(avisoRitmo)).toEqual({
+      kind: "mes",
+      mes: "month" in avisoRitmo.facts && avisoRitmo.facts.month,
+    });
+    expect(alertDestination({ route: "movimientos", label: "" })).toEqual({
+      kind: "tab",
+      tab: "entries",
+    });
     expect(dest(avisoParado)).toEqual({ kind: "tab", tab: "worth" });
   });
 });

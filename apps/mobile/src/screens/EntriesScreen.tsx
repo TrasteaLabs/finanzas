@@ -30,8 +30,23 @@ import type {
   EntrySummary,
   EntryTotals,
 } from "@finanzas/schema/api";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { BackHandler, FlatList, Platform, StyleSheet, TextInput, View } from "react-native";
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import {
+  BackHandler,
+  FlatList,
+  Platform,
+  type RefreshControlProps,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 import {
   BARRA_ALTO,
   Banda,
@@ -52,6 +67,7 @@ import {
   useTituloFuera,
 } from "../cristal";
 import type { PanelApi } from "../home/client";
+import { useAlTocarSuPestana, useRefresco } from "../refresco";
 import { HojaMovimiento, type HojaMovimientoApi, nombreCategoria } from "./mes/HojaMovimiento";
 import { ReviewScreen } from "./ReviewScreen";
 import { SelectorCategoria } from "./SelectorCategoria";
@@ -139,9 +155,18 @@ export function EntriesScreen({
   const { lista, estado } = useMovimientos(api, filtros);
   const { cuentas, categorias, pedir } = useNombres(api);
   const recargar = useCallback(() => {
-    void lista.reload();
     pedir();
+    return lista.reload();
   }, [lista, pedir]);
+  const refresco = useRefresco(recargar);
+  /** Cuenta las vueltas a la portada: la lista empieza de nuevo, arriba y sin nada escrito. */
+  const [vuelta, setVuelta] = useState(0);
+  useAlTocarSuPestana(() => {
+    if (decidir) void recargar();
+    setDecidir(false);
+    if (hasEntryFilters(filtros)) setFiltros(NO_ENTRY_FILTERS);
+    setVuelta((v) => v + 1);
+  });
 
   if (decidir) {
     return (
@@ -149,13 +174,15 @@ export function EntriesScreen({
         {...(onPendientes ? { onPendientes } : {})}
         onBack={() => {
           setDecidir(false);
-          recargar();
+          void recargar();
         }}
       />
     );
   }
   return (
     <ListaMovimientos
+      key={vuelta}
+      refresco={refresco}
       api={api}
       filtros={filtros}
       onFiltros={setFiltros}
@@ -165,7 +192,7 @@ export function EntriesScreen({
       pendientes={pendientes}
       onDecidir={() => setDecidir(true)}
       onMas={() => void lista.more()}
-      onRecargar={recargar}
+      onRecargar={() => void recargar()}
       {...(onChanged ? { onChanged } : {})}
       mes={localDate(now()).slice(0, 7)}
     />
@@ -195,6 +222,7 @@ function PorDecidir({
 }
 
 function ListaMovimientos({
+  refresco,
   api,
   filtros: f,
   onFiltros,
@@ -208,6 +236,7 @@ function ListaMovimientos({
   onChanged,
   mes,
 }: {
+  refresco: ReactElement<RefreshControlProps>;
   api: MovimientosApi;
   filtros: EntryFilters;
   onFiltros: (f: EntryFilters) => void;
@@ -361,6 +390,7 @@ function ListaMovimientos({
           )
         }
         {...(listo ? { ListFooterComponent: <Pie estado={estado} onMas={onMas} /> } : {})}
+        refreshControl={refresco}
         contentContainerStyle={styles.lista}
         keyboardShouldPersistTaps="handled"
         onScroll={alDesplazar}
