@@ -511,14 +511,17 @@ export function nextPayday(
 /**
  * «Libre hasta la nómina»: saldo de hoy menos lo pendiente y retrasado de la cuenta de la nómina
  * que vence hasta el día de cobro (incluido), repartido en recibos, cuotas y «a tus cuentas». Lo
- * que vence después de la nómina no cuenta. Puede ser negativo (entonces «te faltan X»).
+ * que vence después de la nómina no cuenta. Con la nómina retrasada el límite es hoy: lo que vence
+ * entre el cobro esperado y hoy también sale de ahí. Puede ser negativo (entonces «te faltan X»).
  */
 export function freeUntilPayday(
   balanceCents: number,
   items: { dueOn: string; cents: number; kind: "BILL" | "OWN_TRANSFER" | "LOAN" }[],
   payday: string,
+  today: string,
 ): Omit<FreeUntilPayday, "accountId" | "accountName"> {
-  const counted = items.filter((i) => i.dueOn <= payday);
+  const limit = payday < today ? today : payday;
+  const counted = items.filter((i) => i.dueOn <= limit);
   const of = (kind: string) => counted.filter((i) => i.kind === kind);
   const sum = (kind: string) => of(kind).reduce((a, i) => a + i.cents, 0);
   const billsCents = sum("BILL");

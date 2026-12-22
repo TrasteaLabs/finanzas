@@ -17,8 +17,20 @@ function paydayPeriods(db: Db, today: string): Period[] {
   return payPeriods(cobros, today, nextPayday(cobros, today));
 }
 
-/** El mes natural justo antes del primer cobro acaba la víspera: sus días no se cuentan dos veces. */
-function beforePayday(natural: Period, periods: readonly Period[]): Period {
+/**
+ * El periodo de `month`. Sin uno con ese nombre, el mes natural, sin contar ningún día dos veces: el
+ * de justo antes del primer cobro acaba la víspera; uno que ya ha empezado dentro de un periodo de
+ * nómina (la siguiente se retrasa, o un mes no hubo) es ese periodo; y uno futuro empieza cuando
+ * acaba el periodo en curso.
+ */
+function periodNamed(periods: readonly Period[], month: string, today: string): Period {
+  const named = periods.find((p) => p.month === month);
+  if (named !== undefined) return named;
+  const natural = calendarPeriod(month);
+  const around = periodOf(periods, natural.from);
+  if (around !== null) {
+    return natural.from <= today ? around : { ...natural, from: addDays(around.to, 1) };
+  }
   const first = periods[0];
   return first !== undefined && natural.from < first.from && natural.to >= first.from
     ? { ...natural, to: addDays(first.from, -1) }
@@ -28,8 +40,7 @@ function beforePayday(natural: Period, periods: readonly Period[]): Period {
 /** El periodo de cada mes, leyendo la nómina una sola vez (los resultados piden hasta 8). */
 export function periodFinder(db: Db, today: string): (month: string) => Period {
   const periods = getAppSettings(db).monthStart === "DAY_1" ? [] : paydayPeriods(db, today);
-  return (month) =>
-    periods.find((p) => p.month === month) ?? beforePayday(calendarPeriod(month), periods);
+  return (month) => periodNamed(periods, month, today);
 }
 
 /**
@@ -52,14 +63,9 @@ export function periodWithPrevious(
   const periods = paydayPeriods(db, today);
   if (periods.length === 0) return natural(target, "NO_PAYDAY");
   const found =
-    month === undefined
-      ? periodOf(periods, today)
-      : (periods.find((p) => p.month === month) ?? null);
-  if (found === null) {
-    const r = natural(target);
-    return { ...r, period: beforePayday(r.period, periods) };
-  }
+    (month === undefined ? periodOf(periods, today) : null) ?? periodNamed(periods, target, today);
   const at = periods.indexOf(found);
+  if (at < 0) return { ...natural(target), period: found };
   return { period: found, previous: periods.slice(Math.max(0, at - n), at) };
 }
 

@@ -51,6 +51,8 @@ describe("la gráfica del año", () => {
     movement(db, "2026-09-10", -1000, "SUPER INVENTADO", { category: "supermercado" });
     const { year } = spending();
     expect(year.firstMonth).toBe("2026-09");
+    // Septiembre empezó el día 10: se pinta, pero la media cuenta desde octubre (022).
+    expect(year.firstWholeMonth).toBe("2026-10");
     // Un mes con datos y sin gasto (octubre) sí es cero.
     expect(year.series[0]?.cents.slice(9)).toEqual([1000, 0, 0]);
   });
@@ -59,6 +61,7 @@ describe("la gráfica del año", () => {
     const { year, normalCents, rest } = spending();
     expect(year.series).toEqual([]);
     expect(year.firstMonth).toBeNull();
+    expect(year.firstWholeMonth).toBeNull();
     expect(normalCents).toBeNull();
     expect(rest).toEqual({ cents: 0, top: null });
   });
@@ -72,7 +75,7 @@ describe("la gráfica del año", () => {
   });
 
   it("«lo normal» es la media de los 3 meses anteriores con datos", () => {
-    movement(db, "2026-08-10", -1000, "A", { category: "compras" });
+    movement(db, "2026-08-02", -1000, "A", { category: "compras" });
     movement(db, "2026-09-10", -2000, "B", { category: "compras" });
     movement(db, "2026-10-10", -4000, "C", { category: "compras" });
     movement(db, "2026-11-10", -9000, "D", { category: "compras" });

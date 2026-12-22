@@ -201,10 +201,15 @@ describe("el gasto", () => {
     };
     expect(explainCard(none, "LOANS").cents).toBe(0);
     expect(explainCard(none, "SUBSCRIPTIONS").cents).toBe(0);
+    // La hoja da la misma cifra que la ficha, que con un servidor de antes es lo que cuestan al mes.
+    const monthly = { monthlyCents: 2298, count: 2, proratedCount: 1 };
+    const subs = explainCard({ ...old, subscriptions: monthly }, "SUBSCRIPTIONS");
+    expect(subs.cents).toBe(2298);
+    expect(subs.includes).toContain("cuestan al mes");
     expect(explainNormal(old)).toMatchObject({
       parts: [],
       middle: null,
-      dates: "De los últimos meses enteros, hasta 3.",
+      dates: "De los meses enteros anteriores, hasta 3.",
     });
   });
 
@@ -218,7 +223,9 @@ describe("el gasto", () => {
       normalMonths: [{ month: "2026-10", cents: 8000 }],
     });
     expect(one?.dates).toBe("De octubre.");
-    expect(one?.middle).toContain("Aún solo hay un mes entero");
+    expect(one?.middle).toContain("Antes solo hay un mes entero");
+    // Vale también al mirar un mes pasado: no habla del mes en curso.
+    expect(`${one?.includes} ${one?.excludes}`).not.toContain("en curso");
     expect(explainNormal({ normalCents: null })).toBeNull();
   });
 

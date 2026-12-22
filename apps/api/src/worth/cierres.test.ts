@@ -75,6 +75,40 @@ function fund(): void {
 }
 const buy = (date: string, cents: number) => move(date, cents, FUND.accountId, FUND.cashAccountId);
 
+describe("una cuenta dada de alta después del cierre", () => {
+  const open = (openingBalanceCents: number) =>
+    saveAccount(
+      db,
+      Account.parse({
+        id: "otra",
+        name: "Otra cuenta",
+        type: "ASSET",
+        openingBalanceCents,
+        openingDate: "2026-11-01",
+      }),
+    );
+
+  it("con dinero dentro, a ese cierre le falta: no se compara, ni el saldo ni el neto", () => {
+    open(250_000);
+    expect(total()).toBe(750_000);
+    expect(october()).toMatchObject({ closeCents: 500_000, incomplete: true });
+    expect(buildPanel(db, NOW).balance).toMatchObject({
+      previousCloseCents: null,
+      previousCloseDate: CLOSE,
+    });
+    expect(netWorth(db, TODAY, NOW)).toMatchObject({
+      previousNetCents: null,
+      previousNetDate: CLOSE,
+    });
+  });
+
+  it("vacía, es nueva de verdad: el cierre está entero", () => {
+    open(0);
+    expect(october()).toEqual({ month: "2026-10", date: CLOSE, closeCents: 500_000 });
+    expect(buildPanel(db, NOW).balance.previousCloseCents).toBe(500_000);
+  });
+});
+
 describe("el fondo, al precio de cada cierre", () => {
   beforeEach(fund);
 

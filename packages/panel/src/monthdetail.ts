@@ -92,7 +92,7 @@ export interface MonthDetailView {
 
 /** Lo que se dice de una categoría sin gasto antes, según los meses que hay para mirar (022). */
 function newText(d: Pick<MonthDetailData, "normalCents" | "normalMonths">): string {
-  if (d.normalCents === null) return "es el primer mes con datos";
+  if (d.normalCents === null) return "aún no hay un mes entero antes con el que comparar";
   const n = d.normalMonths?.length ?? 3;
   return `nuevo este mes: sin gasto en ${n === 1 ? "el mes anterior" : `los ${n} meses anteriores`}`;
 }

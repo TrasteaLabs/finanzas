@@ -155,6 +155,28 @@ describe("yearChart", () => {
     expect(chart.legend.map((l) => l.slot)).toEqual([0]);
   });
 
+  it("la media empieza en el primer mes entero, no en el primero con datos (022)", () => {
+    const year = {
+      months,
+      firstMonth: "2026-07",
+      series: [
+        {
+          categoryId: "a",
+          name: "A",
+          color: null,
+          cents: months.map((_, i) => (i === 7 ? 40 : 1000)),
+        },
+      ],
+    };
+    const chart = yearChart({ ...year, firstWholeMonth: "2026-08" });
+    expect(chart.months[7]).toMatchObject({ month: "2026-07", noData: false, totalCents: 40 });
+    expect(chart.averageCents).toBe(1000);
+    expect(chart.averageNote).toContain("Media de 3 meses enteros");
+    expect(yearChart({ ...year, firstWholeMonth: null }).averageCents).toBeNull();
+    // Un servidor de antes no lo manda: cuenta desde el primero con datos.
+    expect(yearChart(year).averageCents).toBe(760);
+  });
+
   it("libro vacío: todo sin datos, vacío y tope 0", () => {
     const chart = yearChart({ months, firstMonth: null, series: [] });
     expect(chart.empty).toBe(true);

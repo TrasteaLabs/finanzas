@@ -44,6 +44,8 @@ export interface SpendingData {
   year: {
     months: readonly string[];
     firstMonth: string | null;
+    /** Desde qué mes cuenta la media: el primero con datos de casi todos sus días (022). */
+    firstWholeMonth?: string | null | undefined;
     series: readonly {
       categoryId: string | null;
       name: string;
@@ -254,7 +256,10 @@ export function yearChart(year: SpendingData["year"]): YearChartView {
       segments,
     };
   });
-  const withData = months.filter((m) => !m.noData && !m.current).map((m) => m.totalCents);
+  const { firstWholeMonth: whole = year.firstMonth } = year;
+  const withData = months
+    .filter((m) => !m.noData && !m.current && whole !== null && m.month >= whole)
+    .map((m) => m.totalCents);
   const averageCents = withData.length < 3 ? null : average(withData);
   const maxCents = Math.max(0, ...months.map((m) => m.totalCents));
   const ticks = axisTicks(maxCents);

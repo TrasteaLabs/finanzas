@@ -250,11 +250,19 @@ export function explainCard(
   if (card === "SUBSCRIPTIONS") {
     return sums({
       title: "Suscripciones",
-      cents: s.subscriptions.cents ?? 0,
+      // La misma cifra que la ficha: un servidor de antes solo manda lo que cuestan al mes.
+      cents: s.subscriptions.cents ?? s.subscriptions.monthlyCents,
       dates,
-      includes: "Los cobros de suscripciones que ya han pasado.",
-      excludes:
-        "Las que aún no han pasado. Lo que cuestan de media al mes, con las anuales repartidas, va debajo de la cifra.",
+      ...(s.subscriptions.cents === undefined
+        ? {
+            includes: "Lo que cuestan al mes las que están en marcha, con las anuales repartidas.",
+            excludes: "Las paradas.",
+          }
+        : {
+            includes: "Los cobros de suscripciones que ya han pasado.",
+            excludes:
+              "Las que aún no han pasado. Lo que cuestan de media al mes, con las anuales repartidas, va debajo de la cifra.",
+          }),
       // Un comercio no tiene pantalla propia: se ven todos en Recibos.
       parts: [...(s.parts?.subscriptions ?? [])]
         .filter((p) => p.cents !== 0)
@@ -285,12 +293,11 @@ export function explainNormal(
     value: formatCents(s.normalCents),
     dates:
       n === 0
-        ? "De los últimos meses enteros, hasta 3."
+        ? "De los meses enteros anteriores, hasta 3."
         : `De ${list(months.map((m) => monthName(m.month)))}.`,
     includes:
-      "El gasto de los últimos meses enteros, hasta 3, contado igual que el del mes en curso.",
-    excludes:
-      "El mes en curso, que aún no ha acabado, y los meses de antes de tener movimientos aquí.",
+      "El gasto de los meses enteros anteriores al que miras, hasta 3, contado igual que el suyo.",
+    excludes: "El mes que miras y los que no tienen movimientos aquí desde el principio.",
     parts: months.map((m) =>
       part(m.month, monthTitle(m.month), m.cents, { kind: "month", month: m.month }),
     ),
@@ -298,7 +305,7 @@ export function explainNormal(
       n === 0
         ? null
         : n === 1
-          ? "Aún solo hay un mes entero, así que lo normal es ese."
+          ? "Antes solo hay un mes entero, así que lo normal es ese."
           : `Suman ${formatCents(total)}, entre ${n} meses.`,
     note: null,
   };
@@ -518,8 +525,8 @@ export function explainBills(
     cents: tab.leftCents,
     dates: `${capital(range)}, el mes natural entero.`,
     includes:
-      "Lo que toca este mes y el banco aún no ha cobrado, por lo que espero que cueste. Lo retrasado también.",
-    excludes: `Lo ya pagado (${formatCents(tab.paidCents)}), lo parado, lo que no toca este mes y el gasto del día a día.`,
+      "Lo que toca este mes y el banco aún no ha cobrado, por lo que espero que cueste. Lo retrasado de este mes también.",
+    excludes: `Lo ya pagado (${formatCents(tab.paidCents)}), lo parado, lo de otros meses y el gasto del día a día.`,
     parts,
   });
 }
@@ -536,7 +543,7 @@ export function explainFree(
     dates: payday.late
       ? `La nómina se retrasa: esperaba cobrarla el ${dayName(payday.on)}.`
       : `De hoy al ${dayName(payday.on)}, cuando espero que cobres según tus últimos cobros de ${payday.name}.`,
-    includes: `Lo que hay hoy en ${where}, menos lo que se va a cobrar ahí antes de la nómina.`,
+    includes: `Lo que hay hoy en ${where}, menos lo que se va a cobrar ahí antes de la nómina. También lo que quedó sin cobrar del mes pasado.`,
     excludes: "Tus otras cuentas y el gasto del día a día (súper, gasolina, ocio).",
     parts: freeLines(free)
       .filter((l) => l.key !== "FREE")

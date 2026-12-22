@@ -68,7 +68,7 @@ describe("el detalle del mes", () => {
   });
 
   it("otro mes de los 12: sus cifras y su media con los anteriores", () => {
-    movement(db, "2026-07-10", -1000, "A", { category: "compras" });
+    movement(db, "2026-07-02", -1000, "A", { category: "compras" });
     movement(db, "2026-08-10", -2000, "B", { category: "compras" });
     movement(db, "2026-09-10", -4000, "C", { category: "compras" });
     movement(db, "2026-10-10", -8000, "D", { category: "compras" });

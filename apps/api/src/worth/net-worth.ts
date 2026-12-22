@@ -18,7 +18,7 @@ import type { Manifest } from "../import/manifest";
 import { listLoanSummaries } from "../loans/detail";
 import { loanDebtCents } from "../loans/ledger";
 import { type LoanRow, listLoans, loanSchemaReady } from "../loans/store";
-import { monthlyCloses } from "../panel/history";
+import { isComparable, monthlyCloses } from "../panel/history";
 import { getAppSettings } from "../plan/settings";
 import { accountSummaries } from "../server/accounts";
 import { fundTotalCents, moneyValueOf } from "./total";
@@ -83,7 +83,7 @@ function previousNet(
         return debt === null ? null : share(debt, l.sharePct);
       })
     : [];
-  const known = close.atCost !== true && home !== null && !debts.includes(null);
+  const known = isComparable(close) && home !== null && !debts.includes(null);
   return {
     previousNetDate: close.date,
     previousNetCents: known

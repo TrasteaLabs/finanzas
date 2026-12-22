@@ -1043,6 +1043,11 @@ export const MonthClose = z.object({
    * ese cierre no se compara con el saldo de hoy (022).
    */
   atCost: z.literal(true).optional(),
+  /**
+   * Solo si una cuenta de las de hoy se dio de alta después de esa fecha con dinero dentro: a ese
+   * cierre le falta, y tampoco se compara (022).
+   */
+  incomplete: z.literal(true).optional(),
 });
 export type MonthClose = z.infer<typeof MonthClose>;
 
@@ -1137,6 +1142,11 @@ export const PanelSpending = z.object({
     months: z.array(Month).length(12),
     /** El primer mes con movimientos del libro: los de antes salen vacíos, no a cero. */
     firstMonth: Month.nullable(),
+    /**
+     * El primer mes con datos de casi todos sus días: desde él cuenta la media (022). Opcional: un
+     * servidor de antes no lo manda.
+     */
+    firstWholeMonth: Month.nullable().optional(),
     series: z.array(PanelSpendingSeries),
   }),
 });

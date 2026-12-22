@@ -13,7 +13,7 @@ import type { DashboardCategory, NormalMonth, PanelSpending } from "@finanzas/sc
 import { isSubscription, loadContext, rowsFor, SUBSCRIPTIONS_CATEGORY_ID } from "../bills/month";
 import { listCategories } from "../books/categories";
 import { type LedgerRow, ledgerRows, nextDay } from "../books/dashboard";
-import { averageCents, bookStartOf, normalRanges } from "../books/normal";
+import { averageCents, bookStartOf, isWhole, normalRanges } from "../books/normal";
 import { periodWithPrevious } from "../books/period";
 import type { Db } from "../db/db";
 import { UNCATEGORIZED_REVENUE_ID } from "../import/importer";
@@ -93,6 +93,7 @@ export function yearSeries(db: Db, periods: readonly Period[]): PanelSpending["y
   return {
     months: periods.map((p) => p.month),
     firstMonth: firstDate === null ? null : (firstPeriod?.month ?? last.month),
+    firstWholeMonth: periods.find((p) => isWhole(p, firstDate))?.month ?? null,
     series,
   };
 }

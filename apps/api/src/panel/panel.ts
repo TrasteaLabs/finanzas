@@ -41,7 +41,7 @@ import { panelPlan } from "../plan/goals";
 import { accountSummaries, plannedCount } from "../server/accounts";
 import { netWorth } from "../worth/net-worth";
 import { moneyValueOf } from "../worth/total";
-import { monthlyCloses } from "./history";
+import { isComparable, monthlyCloses } from "./history";
 import { panelSpending, yearPeriods } from "./spending";
 
 const SOURCES: Record<string, PanelAccountSource> = {
@@ -307,8 +307,9 @@ export function buildPanel(db: Db, now: string, manifest?: Manifest): PanelRespo
     dataAsOf: dataAsOf(db),
     balance: {
       totalCents,
-      // Con fecha y sin importe: a ese cierre le falta el precio o el valor de entonces (022).
-      previousCloseCents: previousClose?.atCost ? null : (previousClose?.closeCents ?? null),
+      // Con fecha y sin importe: a ese cierre le falta el precio, el valor de entonces o una cuenta (022).
+      previousCloseCents:
+        previousClose !== null && isComparable(previousClose) ? previousClose.closeCents : null,
       previousCloseDate: previousClose?.date ?? null,
       excludesInvestments: investments === null,
       investmentsPriceDate: investments?.price?.date ?? null,

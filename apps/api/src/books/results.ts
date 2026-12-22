@@ -25,7 +25,7 @@ import type {
   SpendingResponse,
 } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
-import { averageCents, bookStartOf } from "./normal";
+import { averageCents, bookStartOf, isWhole } from "./normal";
 import { periodFinder } from "./period";
 import { spending } from "./spending";
 
@@ -68,20 +68,6 @@ const groupsOf = (s: SpendingResponse): GroupSum[] =>
     .filter((c) => c.parentId === null)
     .map(({ categoryId, name, kind, totalCents }) => ({ categoryId, name, kind, totalCents }));
 
-/** Fracción mínima de días de un bloque de comparación que el libro tiene que cubrir. */
-const MIN_COVERAGE = 0.9;
-
-const dayNumber = (date: string) =>
-  Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) /
-  86_400_000;
-
-/** Días de `p` (ambos extremos incluidos) y cuántos de ellos están en el libro desde `dataFrom`. */
-function coverage(p: Period, dataFrom: string): { total: number; covered: number } {
-  const total = dayNumber(p.to) - dayNumber(p.from) + 1;
-  const start = p.from > dataFrom ? p.from : dataFrom;
-  return { total, covered: Math.max(0, dayNumber(p.to) - dayNumber(start) + 1) };
-}
-
 /**
  * Los bloques de comparación pedidos (sin recortar por datos), con el mes que les da nombre.
  * `elapsed` son los días pasados del mes en curso, o `null` si el periodo está entero.
@@ -104,9 +90,11 @@ function comparePeriods(
 }
 
 export function results(db: Db, query: ResultsQuery, today: string): ResultsResponse {
-  const fromMonth = query.from;
-  const toMonth = query.to ?? query.from;
   const periodOf = periodFinder(db, today);
+  // Con la nómina retrasada, el mes de hoy aún es el periodo abierto, que lleva otro nombre: se
+  // resta desde ese nombre, o se compararía consigo mismo.
+  const fromMonth = periodOf(query.from).month;
+  const toMonth = periodOf(query.to ?? query.from).month;
   const last = periodOf(toMonth);
   const partial = last.from <= today && today <= last.to;
   const period: Period = { from: periodOf(fromMonth).from, to: partial ? today : last.to };
@@ -126,10 +114,13 @@ export function results(db: Db, query: ResultsQuery, today: string): ResultsResp
     partial ? daysBetween(last.from, today) : null,
     periodOf,
   );
-  const usable = wanted.filter((p) => {
-    const { total, covered } = coverage(p, dataFrom);
-    return covered / total >= MIN_COVERAGE;
-  });
+  // Un mes sin nómina cae dentro del periodo de otro: ese no se compara dos veces ni consigo mismo.
+  const usable = wanted.filter(
+    (p, i) =>
+      isWhole(p, dataFrom) &&
+      p.to < period.from &&
+      wanted.findIndex((other) => other.from === p.from) === i,
+  );
   const sums = usable.map((p) => spending(db, p.from, p.to));
 
   let note: string | null = null;

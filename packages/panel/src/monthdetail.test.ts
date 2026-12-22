@@ -62,7 +62,9 @@ describe("monthDetailView", () => {
       "nuevo este mes: sin gasto en los 2 meses anteriores",
     );
     expect(compare({ normalMonths: [1] })).toBe("nuevo este mes: sin gasto en el mes anterior");
-    expect(compare({ normalCents: null })).toBe("es el primer mes con datos");
+    expect(compare({ normalCents: null })).toBe(
+      "aún no hay un mes entero antes con el que comparar",
+    );
   });
 
   it("cada categoría con su barra, su marca y la comparación con lo normal", () => {

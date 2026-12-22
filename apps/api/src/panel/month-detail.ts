@@ -27,12 +27,15 @@ const UNCLASSIFIED = "Sin categoría";
 /** El periodo pedido y sus anteriores: de la gráfica si es uno de sus 12; si no, el del libro. */
 function periodsOf(db: Db, today: string, month: string | undefined) {
   const year = yearPeriods(db, today);
-  const at = month === undefined ? year.length - 1 : year.findIndex((p) => p.month === month);
-  if (at >= 0) {
-    return { year, period: year[at] as Period, previous: year.slice(0, at) };
+  const find = (name: string) => year.findIndex((p) => p.month === name);
+  let at = month === undefined ? year.length - 1 : find(month);
+  if (at < 0) {
+    const { period, previous } = periodWithPrevious(db, today, month, 3);
+    // Con la nómina retrasada, el mes que aún no ha empezado es el periodo abierto, que sí está.
+    at = find(period.month);
+    if (at < 0) return { year, period, previous };
   }
-  const { period, previous } = periodWithPrevious(db, today, month, 3);
-  return { year, period, previous };
+  return { year, period: year[at] as Period, previous: year.slice(0, at) };
 }
 
 export function monthDetail(db: Db, today: string, month?: string): MonthDetailResponse {

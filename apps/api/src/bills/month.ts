@@ -283,7 +283,22 @@ export function paydayCobros(ctx: BillsContext): Cobro[] {
     .map((i) => ({ date: i.date, amountCents: i.amountCents }));
 }
 
-/** «Libre hasta la nómina», de lo pendiente o retrasado de hoy y del mes siguiente en la cuenta de la nómina. */
+/**
+ * Lo del mes pasado que sigue sin cobrarse (022): una cuota que vencía a fin de mes no deja de
+ * deberse el día 1. Un recibo ya cobrado o parado este mes se da por saltado, no por pendiente.
+ */
+function overdueRows(ctx: BillsContext, month: string): BillRow[] {
+  const before = rowsFor(ctx, monthOf(monthIdx(`${month}-01`) - 1));
+  const { bills, own } = rowsFor(ctx, month);
+  const done = new Set(
+    [...bills, ...own]
+      .filter((r) => r.status === "PAID" || r.status === "STOPPED")
+      .map((r) => r.id),
+  );
+  return [...[...before.bills, ...before.own].filter((r) => !done.has(r.id)), ...before.loans];
+}
+
+/** «Libre hasta la nómina», de lo pendiente o retrasado en la cuenta de la nómina. */
 function freeOf(
   ctx: BillsContext,
   pay: { payday: Payday; accountId: string },
@@ -291,24 +306,26 @@ function freeOf(
   const balance = computeBalances(ctx.db, ctx.today).get(pay.accountId);
   if (balance === undefined) return null;
   const now = ctx.today.slice(0, 7);
-  const rows = [now, nextMonth(now)].flatMap((m) => {
-    const r = rowsFor(ctx, m);
-    return [...r.bills, ...r.own, ...r.loans];
-  });
+  const rows = [
+    ...overdueRows(ctx, now),
+    ...[now, nextMonth(now)].flatMap((m) => {
+      const r = rowsFor(ctx, m);
+      return [...r.bills, ...r.own, ...r.loans];
+    }),
+  ];
   const items = rows
     .filter(
       (r) =>
         r.accountId === pay.accountId &&
         (r.status === "PENDING" || r.status === "LATE") &&
-        r.dueOn !== null &&
-        r.dueOn <= pay.payday.on,
+        r.dueOn !== null,
     )
     .map((r) => ({ dueOn: r.dueOn as string, cents: r.expectedCents, kind: r.kind }));
   const accountName = getAccount(ctx.db, pay.accountId)?.name;
   return {
     accountId: pay.accountId,
     ...(accountName === undefined ? {} : { accountName }),
-    ...freeUntilPayday(balance, items, pay.payday.on),
+    ...freeUntilPayday(balance, items, pay.payday.on, ctx.today),
   };
 }
 

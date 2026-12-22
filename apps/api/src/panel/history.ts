@@ -38,6 +38,10 @@ export function ownAccounts(db: Db): Account[] {
   );
 }
 
+/** Si un cierre mide lo mismo que el saldo de hoy: solo entonces se comparan (022). */
+export const isComparable = (close: Pick<MonthClose, "atCost" | "incomplete">): boolean =>
+  close.atCost !== true && close.incomplete !== true;
+
 /** Hasta `count` cierres, del más viejo a hoy (`today` en Madrid, `YYYY-MM-DD`). */
 export function monthlyCloses(
   db: Db,
@@ -71,6 +75,10 @@ export function monthlyCloses(
     let closeCents = notImported
       .filter((a) => a.openingDate <= date)
       .reduce((n, a) => n + a.openingBalanceCents, 0);
+    // Una cuenta dada de alta después, con dinero dentro, ya existía: a este cierre le falta.
+    const incomplete = [...accounts, ...notImported].some(
+      (a) => a.openingDate > date && a.openingBalanceCents !== 0,
+    );
     let atCost = false;
     for (const [id, ledgerCents] of byAccount) {
       if (id === FUND.accountId) {
@@ -90,7 +98,13 @@ export function monthlyCloses(
         closeCents += value ?? ledgerCents;
       } else closeCents += ledgerCents;
     }
-    result.push({ month, date, closeCents, ...(atCost ? { atCost: true as const } : {}) });
+    result.push({
+      month,
+      date,
+      closeCents,
+      ...(atCost ? { atCost: true as const } : {}),
+      ...(incomplete ? { incomplete: true as const } : {}),
+    });
   }
   return result;
 }

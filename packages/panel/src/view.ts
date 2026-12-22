@@ -62,6 +62,8 @@ export interface PanelData {
     closeCents: number;
     /** A esa fecha no había precio del fondo o valor de los PIAS: van por lo aportado (022). */
     atCost?: boolean | undefined;
+    /** Falta una cuenta que se dio de alta después con dinero dentro (022). */
+    incomplete?: boolean | undefined;
   }[];
   incomeExpense: {
     incomeCents: number;
@@ -801,7 +803,7 @@ function ready(panel: PanelData): ReadyView {
       label:
         h === lastHistory
           ? `Hoy, ${shortDate(h.date)}`
-          : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}`,
+          : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}${h.incomplete ? ", sin las cuentas que añadiste después" : ""}`,
     })),
     historyLabel: "Saldo total al cierre de cada mes",
     reviewBanner:

@@ -54,6 +54,18 @@ describe("la media con pocos meses", () => {
     expect(medias()).toEqual({ panel: 2334, mes: 2334, grupo: 2334, categoria: 2334 });
   });
 
+  it("un primer mes a medias no cuenta como entero: pide el 90 % de sus días", () => {
+    // Un libro que empieza el 28 de octubre tiene 4 días de octubre: no son «lo normal».
+    spend("2026-10-28", 1000);
+    spend("2026-11-02", 5000);
+    expect(medias()).toEqual({ panel: null, mes: null, grupo: null, categoria: 0 });
+    // Desde el 5 de octubre, 27 de 31 días (87 %); desde el 4, 28 (90,3 %).
+    spend("2026-10-05", 1000);
+    expect(medias().panel).toBeNull();
+    spend("2026-10-04", 1000);
+    expect(medias()).toEqual({ panel: 3000, mes: 3000, grupo: 3000, categoria: 3000 });
+  });
+
   it("un mes con historia y sin gasto sí cuenta (como 0)", () => {
     spend("2026-08-02", 3000);
     spend("2026-11-02", 5000);
@@ -67,7 +79,7 @@ describe("el mes de nómina", () => {
       movement(db, d, 200_000, "TRANSFERENCIA DE EMPRESA GAMMA SL NOMINA", { category: "nomina" });
     }
     putAppSettings(db, { monthStart: "PAYDAY" }, NOW);
-    spend("2026-08-10", 700); // agosto natural, antes del primer cobro
+    spend("2026-08-02", 700); // agosto natural, antes del primer cobro
     spend("2026-09-05", 1000); // septiembre: 31 ago – 29 sep
     spend("2026-09-30", 2000); // octubre: 30 sep – 29 oct
     spend("2026-10-31", 4000); // noviembre: 30 oct – …
@@ -86,6 +98,24 @@ describe("el mes de nómina", () => {
     // El anterior, cortado tras los mismos días (30 sep + 13), no el 12 de octubre natural.
     expect(r.compare?.periods).toEqual([{ from: "2026-09-30", to: "2026-10-13" }]);
     expect(r.compare?.totals.expenseCents).toBe(2000);
+  });
+
+  it("con la nómina retrasada, el mes de hoy es el periodo abierto: ningún día cuenta dos veces", () => {
+    const late = "2026-12-05";
+    spend("2026-12-02", 500);
+    const nov = results(db, { from: "2026-11", compare: "previous" }, late);
+    expect(nov).toMatchObject({ from: "2026-10-30", to: late, partial: true });
+    expect(nov.totals.expenseCents).toBe(12_500);
+    // Diciembre aún no ha empezado: es el mismo periodo, y no se compara consigo mismo.
+    expect(results(db, { from: "2026-12", compare: "previous" }, late)).toEqual(nov);
+    expect(monthDetail(db, late, "2026-12")).toEqual(monthDetail(db, late, "2026-11"));
+    // De noviembre a diciembre, los días una sola vez.
+    expect(
+      results(db, { from: "2026-11", to: "2026-12", compare: "previous" }, late).totals,
+    ).toEqual(nov.totals);
+    expect(results(db, { from: "2026-12", compare: "avg3" }, late).compare?.periods).toHaveLength(
+      3,
+    );
   });
 
   it("un mes acabado va entero, y la media de 3 sale de los mismos periodos que «lo normal»", () => {
