@@ -1,6 +1,6 @@
 /** El detalle del mes (encargo 014). Datos inventados. */
 import { describe, expect, it } from "vitest";
-import { formatCents, formatEuros } from "./format";
+import { formatCents, formatEuros, formatSignedCents } from "./format";
 import { type MonthDetailData, monthDetailView } from "./monthdetail";
 
 const cat = (
@@ -111,11 +111,36 @@ describe("monthDetailView", () => {
       ],
     }).rows;
     expect(row?.details).toEqual([
-      { key: "restaurantes", name: "Restaurantes", value: formatEuros(5000) },
+      { key: "restaurantes", name: "Restaurantes", value: formatCents(5000) },
     ]);
     expect(row?.merchants.map((m) => m.count)).toEqual(["1 vez", "2 veces"]);
     expect(row?.entries[0]?.refund).toBe(`${formatCents(4000)} − ${formatCents(3000)} devueltos`);
     expect(row?.entries[1]?.refund).toBeNull();
+  });
+
+  it("lo que está fuera del análisis sale aparte, con su signo y su cuenta", () => {
+    const v = monthDetailView({
+      ...base,
+      excluded: [
+        {
+          id: "e1",
+          date: "2026-11-07",
+          description: "RECARGA INVENTADA",
+          accountId: "cuenta",
+          amountCents: -18000,
+        },
+      ],
+    });
+    expect(v.excluded).toEqual([
+      {
+        id: "e1",
+        date: "2026-11-07",
+        description: "RECARGA INVENTADA",
+        accountId: "cuenta",
+        value: formatSignedCents(-18000),
+        refund: null,
+      },
+    ]);
   });
 
   it("sin nada en ninguna categoría, sin barras", () => {

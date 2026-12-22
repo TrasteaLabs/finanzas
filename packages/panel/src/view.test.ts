@@ -728,6 +728,27 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     );
   });
 
+  it("la cuota dice cuánto baja la deuda y cuánto son intereses, si se sabe", () => {
+    const v = readyOf(
+      panel({ loanPayments: [pay({ capitalCents: 50000, interestCents: 24210 })] }),
+    );
+    expect(v.loans?.rows[0]).toMatchObject({
+      capital: formatCents(50000),
+      interest: formatCents(24210),
+    });
+  });
+
+  it("una cuenta que espera su primer extracto sale sin cifra", () => {
+    const base = panel();
+    const [first, ...others] = base.accounts;
+    const v = readyOf({
+      ...base,
+      accounts: [{ ...(first as (typeof base.accounts)[number]), pending: true }, ...others],
+    });
+    expect(v.accounts[0]).toMatchObject({ value: "", sub: "esperando el primer extracto" });
+    expect(v.accounts[0]?.label).toBe(`${first?.name}: esperando el primer extracto`);
+  });
+
   it("solo cuotas: no hay filas de gasto corriente y no sale «aún no has gastado»", () => {
     const v = readyOf(
       panel({
@@ -889,6 +910,8 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(loanTexts.saved(1234500)).toBe(`Te ahorras ${eur("12.345")} en intereses`);
     expect(loanTexts.feeMax(2500)).toBe(`como mucho ${eur("25")}`);
     expect(loanTexts.staleDays(41)).toBe("Este valor tiene 41 días");
+    expect(loanTexts.valueOf("2026-11-07")).toBe("valor del 7 nov");
+    expect(loanTexts.owned(40)).toBe(`ya es tuyo el 40${NNBSP}%`);
     expect(loanTexts.valueOf("2026-11-03")).toBe("valor del 3 nov");
     expect(loanTexts.calc(100, 250)).toBe(
       `la app calculaba ${formatCents(100)}; tú dices ${formatCents(250)}`,

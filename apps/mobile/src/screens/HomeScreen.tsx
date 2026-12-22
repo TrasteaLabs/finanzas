@@ -123,7 +123,13 @@ export function HomeScreen({
   const [input, setInput] = useState<HomeInput>({ status: "loading" });
   const [desde, setDesde] = useState<number | undefined>(undefined);
   /** El mes abierto encima de Inicio (`YYYY-MM`), o `null`. */
-  const [detalle, setDetalle] = useState<string | null>(null);
+  const [detalle, abrirDetalle] = useState<string | null>(null);
+  /** La categoría con la que se abre ese mes (la ficha Préstamos, 022). */
+  const [categoria, setCategoria] = useState<string | null>(null);
+  const setDetalle = useCallback((mes: string | null, cat: string | null = null) => {
+    setCategoria(cat);
+    abrirDetalle(mes);
+  }, []);
 
   // Solo cuenta la última petición; si `cargar` lanza (los ajustes no se leen), es el estado de error.
   const vez = useRef(0);
@@ -190,12 +196,12 @@ export function HomeScreen({
       alFocar?.();
     }, 150);
     return () => clearTimeout(id);
-  }, [foco, panel, alFocar]);
+  }, [foco, panel, alFocar, setDetalle]);
 
   const cerrarDetalle = useCallback(() => {
     setDetalle(null);
     if (cambiado.current) pedir(true);
-  }, [pedir]);
+  }, [pedir, setDetalle]);
   const alCambiar = useCallback(() => {
     cambiado.current = true;
   }, []);
@@ -206,7 +212,7 @@ export function HomeScreen({
   const secciones = homeSections(view, gasto !== null);
   const alFichaGasto = (target: SpendingTarget) => {
     const d = spendingDestination(target);
-    if (d.kind === "mes") setDetalle(mesEnCurso);
+    if (d.kind === "mes") setDetalle(mesEnCurso, d.categoria ?? null);
     else ir(d);
   };
   const titulo = secciones.find((s) => s.kind === "head");
@@ -235,6 +241,7 @@ export function HomeScreen({
           <MesScreen
             api={detalleApi}
             mes={detalle}
+            categoria={categoria}
             cuenta={(id) => panel.accounts.find((a) => a.accountId === id)?.name ?? id}
             onBack={cerrarDetalle}
             onChanged={alCambiar}

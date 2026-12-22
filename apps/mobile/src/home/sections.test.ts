@@ -40,7 +40,8 @@ describe("Inicio del móvil (encargo 013)", () => {
   });
 
   it("las fichas del gasto: Préstamos a «Debo», Suscripciones a su pestaña, el resto al mes", () => {
-    expect(spendingDestination("LOANS")).toEqual({ kind: "tab", tab: "worth", zona: "debo" });
+    // 022: las cuotas del mes, no la deuda.
+    expect(spendingDestination("LOANS")).toEqual({ kind: "mes", categoria: "prestamos" });
     expect(spendingDestination("SUBSCRIPTIONS")).toEqual({
       kind: "tab",
       tab: "bills",

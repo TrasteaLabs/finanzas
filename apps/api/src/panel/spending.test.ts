@@ -86,7 +86,7 @@ describe("las tres fichas", () => {
     movement(db, "2026-11-02", -3000, "SUPER INVENTADO", { category: "supermercado" });
     const s = spending();
     expect(s.loans).toBeNull();
-    expect(s.subscriptions).toEqual({ monthlyCents: 0, count: 0, proratedCount: 0 });
+    expect(s.subscriptions).toEqual({ cents: 0, monthlyCents: 0, count: 0, proratedCount: 0 });
     expect(s.rest).toEqual({
       cents: 3000,
       top: { categoryId: "comida", name: "Comida", cents: 3000 },
@@ -106,7 +106,14 @@ describe("las tres fichas", () => {
     createFromEntry(db, luz, "MONTHLY", ctx);
     const s = spending();
     // 12,99 + 119,88 / 12 = 12,99 + 9,99
-    expect(s.subscriptions).toEqual({ monthlyCents: 2298, count: 2, proratedCount: 1 });
+    // Este mes solo se ha cargado la mensual: la ficha es lo cargado y las tres suman el mes (022).
+    expect(s.subscriptions).toEqual({
+      cents: 1299,
+      monthlyCents: 2298,
+      count: 2,
+      proratedCount: 1,
+    });
+    expect((s.loans?.cents ?? 0) + (s.subscriptions.cents ?? 0) + s.rest.cents).toBe(s.totalCents);
     expect(s.rest).toEqual({ cents: 6000, top: { categoryId: "casa", name: "Casa", cents: 6000 } });
   });
 

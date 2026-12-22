@@ -1,7 +1,9 @@
 import {
   type ChartSlot,
+  LOANS_CATEGORY,
   type SpendingTarget,
   type SpendingView,
+  segmentGrow,
   spoken,
   type YearChartView,
 } from "@finanzas/panel";
@@ -10,7 +12,7 @@ import { Cristal, Icono } from "../../cristal";
 
 /** Adónde lleva cada ficha del gasto (encargo 014). */
 export const SPENDING_HREF: Record<SpendingTarget, string> = {
-  LOANS: "#/patrimonio?zona=debo",
+  LOANS: `#/mes?categoria=${LOANS_CATEGORY}`,
   SUBSCRIPTIONS: "#/recibos?ver=suscripciones",
   MONTH: "#/mes",
 };
@@ -74,7 +76,8 @@ export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | 
   );
 }
 
-const pct = (part: number, whole: number) => `${whole <= 0 ? 0 : (part / whole) * 100}%`;
+const pct = (part: number, whole: number) =>
+  `${whole <= 0 ? 0 : Math.max(0, (part / whole) * 100)}%`;
 
 /**
  * «Gasto del año» (014): barras apiladas por categoría de los últimos 12 meses, con el mes en curso
@@ -165,7 +168,7 @@ export function GastoAno({ chart }: { chart: YearChartView }) {
                             <i
                               key={String(s.slot)}
                               className={slotClass(s.slot)}
-                              style={{ flexGrow: s.cents }}
+                              style={{ flexGrow: segmentGrow(s) }}
                             />
                           ))}
                         </span>

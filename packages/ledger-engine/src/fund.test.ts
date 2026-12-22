@@ -258,6 +258,13 @@ describe("matchPlannedBuys", () => {
       [real("lejos", "2026-11-04"), real("cerca", "2026-11-03")],
     );
     expect(out).toEqual([{ id: "p1", entryId: "cerca" }]);
+    // El orden en que llegan no cambia nada.
+    expect(
+      matchPlannedBuys(
+        [planned("p1", "2026-11-02")],
+        [real("cerca", "2026-11-03"), real("lejos", "2026-11-04"), real("medio", "2026-11-03")],
+      ),
+    ).toEqual(out);
   });
 
   it("dos previstas y una real: solo una se confirma, la más cercana", () => {

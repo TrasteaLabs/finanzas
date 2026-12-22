@@ -17,6 +17,11 @@ function monthFromUrl(): string | undefined {
   return MONTH.test(m) ? m : undefined;
 }
 
+/** La categoría que llega abierta (`#/mes?categoria=prestamos`, la ficha Préstamos de Inicio, 022). */
+function categoryFromUrl(): string | null {
+  return new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("categoria");
+}
+
 const goMonth = (m: string) => {
   window.location.hash = `#/mes?mes=${m}`;
 };
@@ -127,7 +132,7 @@ export function Mes() {
   );
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats-mes");
   const accounts = useLoad(() => api.get("/api/accounts", AccountsResponse), "cuentas-mes");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(categoryFromUrl);
   const [entry, setEntry] = useState<string | null>(null);
   const view = s.data ? monthDetailView(s.data) : null;
   const accName = (id: string) => accounts.data?.accounts.find((a) => a.id === id)?.name ?? id;

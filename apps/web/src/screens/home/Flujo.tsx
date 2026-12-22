@@ -120,7 +120,7 @@ export function Flujo({ version, month }: { version: string; month: string }) {
   const [viewing, setViewing] = useState<string | null>(null);
   const [list, setList] = useState(false);
   const shown = viewing ?? month;
-  const s = useLoad(() => getFlow(api, viewing ?? undefined), `flow-${version}-${viewing ?? ""}`);
+  const s = useLoad(() => getFlow(api, shown), `flow-${version}-${shown}`);
   if (s.loading && !s.data) {
     return (
       <Cristal as="section" data-area="flujo" aria-hidden="true">

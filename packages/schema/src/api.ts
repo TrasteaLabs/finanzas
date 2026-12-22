@@ -1096,7 +1096,17 @@ export const PanelSpending = z.object({
   totalCents: Cents,
   normalCents: Cents.nullable(),
   loans: z.object({ cents: Cents, count: Count, paidCount: Count }).nullable(),
-  subscriptions: z.object({ monthlyCents: Cents, count: Count, proratedCount: Count }),
+  /**
+   * `cents`, lo cargado en el periodo (022): con `loans` y `rest` suma `totalCents`. `monthlyCents`
+   * es lo que cuestan al mes, con las no mensuales prorrateadas: va de apoyo, no suma. Opcional: un
+   * servidor de antes no lo manda.
+   */
+  subscriptions: z.object({
+    cents: Cents.optional(),
+    monthlyCents: Cents,
+    count: Count,
+    proratedCount: Count,
+  }),
   rest: z.object({
     cents: Cents,
     top: z.object({ categoryId: Id.nullable(), name: z.string().min(1), cents: Cents }).nullable(),

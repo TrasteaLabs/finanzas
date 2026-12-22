@@ -77,5 +77,6 @@ describe("conexiones", () => {
     ]);
     expect(conexionesDe(hay, { name: "Mock ASPSP", country: "ES" })).toEqual([]);
     expect(TEXTOS_BANCOS.yaConectado(["BBVA"])).toContain("Ya tienes BBVA");
+    expect(TEXTOS_BANCOS.listaVieja("5 nov")).toContain("la lista guardada el 5 nov");
   });
 });

@@ -174,6 +174,11 @@ export function getEntrySummary(db: Db, id: string): EntrySummary {
   return toSummary(getEntryRow(db, id));
 }
 
+/** La categoría pedida y todas las que cuelgan de ella (`UNION` no repite: un ciclo no se cuelga). */
+const WITH_DETAILS_SQL = `WITH RECURSIVE tree(id) AS (
+  SELECT ? UNION SELECT c.id FROM categories c JOIN tree ON c.parent_id = tree.id)
+  SELECT id FROM tree`;
+
 const DEFAULT_LIMIT = 100;
 
 interface Cursor {
@@ -231,9 +236,13 @@ export function listEntries(
     params.push(query.accountId);
   }
   if (query.categoryId === "none") {
-    where.push(`${SHOWN_CATEGORY_SQL} IS NULL`);
+    // Como «Sin categoría» del mes (022): un traspaso, confirmado o propuesto, no lleva categoría.
+    where.push(
+      `${SHOWN_CATEGORY_SQL} IS NULL AND e.type <> 'TRANSFER' AND NOT ${IN_PROPOSED_PAIR_SQL}`,
+    );
   } else if (query.categoryId !== undefined) {
-    where.push(`${SHOWN_CATEGORY_SQL} = ?`);
+    // Un grupo trae también lo de sus categorías de detalle, como el detalle del mes (022).
+    where.push(`${SHOWN_CATEGORY_SQL} IN (${WITH_DETAILS_SQL})`);
     params.push(query.categoryId);
   }
   if (query.q !== undefined) {

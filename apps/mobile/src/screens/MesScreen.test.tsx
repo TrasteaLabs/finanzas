@@ -50,10 +50,10 @@ describe("el detalle del mes (015)", () => {
     expect(cifra).toContain("Lo normal: 450 €");
     expect(cifra).toContain("Entraron 2.000 €");
     expect(screen.getAllByTestId("mes-categoria").map((c) => plain(c.textContent))).toEqual([
-      "Comida300 €",
-      "Sin clasificar200 €",
+      "Comida300,00 €",
+      "Sin clasificar200,00 €",
     ]);
-    expect(screen.getByLabelText("Comida: 300 €, 100 € más que lo normal")).toBeTruthy();
+    expect(screen.getByLabelText("Comida: 300,00 €, 100 € más que lo normal")).toBeTruthy();
   });
 
   it("tocar una categoría la despliega con detalles, comercios y movimientos (con lo devuelto)", async () => {
@@ -67,7 +67,7 @@ describe("el detalle del mes (015)", () => {
     );
     fireEvent.click(await screen.findByLabelText(/^Comida:/));
     const abierta = plain(screen.getByTestId("mes-abierta-comida").textContent);
-    expect(abierta).toContain("Supermercado200 €");
+    expect(abierta).toContain("Supermercado200,00 €");
     expect(abierta).toContain("SUPER INVENTADO · 2 veces");
     expect(abierta).toContain("CENA INVENTADA8 nov · Cuenta inventada");
     expect(abierta).toContain("40,00 € − 30,00 € devueltos");

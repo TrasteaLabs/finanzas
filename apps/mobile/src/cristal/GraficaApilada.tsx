@@ -1,6 +1,7 @@
 import {
   type ChartMonthView,
   type ChartSlot,
+  segmentGrow,
   seriesColor,
   spoken,
   type YearChartView,
@@ -204,7 +205,10 @@ function Columna({
         {!m.noData && alto > 0 && (
           <View style={[styles.pila, { height: Math.max(2, alto) }]}>
             {[...m.segments].reverse().map((s) => (
-              <View key={String(s.slot)} style={[{ flexGrow: s.cents }, rellenoTramo(s.slot, t)]} />
+              <View
+                key={String(s.slot)}
+                style={[{ flexGrow: segmentGrow(s) }, rellenoTramo(s.slot, t)]}
+              />
             ))}
           </View>
         )}

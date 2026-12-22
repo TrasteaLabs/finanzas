@@ -135,7 +135,10 @@ export function normalOf(db: Db, previous: readonly Period[]): number | null {
 }
 
 /** Lo que cuestan al mes los recibos en marcha de Suscripciones. */
-export function subscriptionsOf(db: Db, today: string): PanelSpending["subscriptions"] {
+export function subscriptionsOf(
+  db: Db,
+  today: string,
+): Omit<PanelSpending["subscriptions"], "cents"> {
   const ctx = loadContext(db, today);
   const rows = rowsFor(ctx, today.slice(0, 7)).bills.filter(
     (r) => r.status !== "STOPPED" && isSubscription(ctx, r.categoryId),
@@ -153,7 +156,8 @@ export function subscriptionsOf(db: Db, today: string): PanelSpending["subscript
  *
  * La ficha «Préstamos» enseña lo cargado (lo que ya está dentro de `totalCents`), no lo previsto:
  * así nunca supera el gasto del mes, y una cuota que el banco cobra unos días tarde cuenta en el mes
- * en que sale el dinero.
+ * en que sale el dinero. «Suscripciones», igual (022): lo cargado, y lo que cuestan al mes va de
+ * apoyo. Las tres fichas suman siempre la cifra del mes: el resto es lo que queda.
  */
 export function panelSpending(
   db: Db,
@@ -168,12 +172,10 @@ export function panelSpending(
   const top = current.categories.filter((c) => c.kind === "EXPENSE" && c.parentId === null);
   const own = new Set([LOANS_CATEGORY_ID, SUBSCRIPTIONS_CATEGORY_ID]);
   const restRows = top.filter((c) => c.categoryId === null || !own.has(c.categoryId));
-  const restCents =
-    current.totals.expenseCents -
-    top
-      .filter((c) => c.categoryId !== null && own.has(c.categoryId))
-      .reduce((n, c) => n + c.totalCents, 0);
-  const loansCents = top.find((c) => c.categoryId === LOANS_CATEGORY_ID)?.totalCents ?? 0;
+  const chargedOf = (id: string) => top.find((c) => c.categoryId === id)?.totalCents ?? 0;
+  const loansCents = chargedOf(LOANS_CATEGORY_ID);
+  const subscriptionsCents = chargedOf(SUBSCRIPTIONS_CATEGORY_ID);
+  const restCents = current.totals.expenseCents - loansCents - subscriptionsCents;
   const loanCount = loanCounts.paidCount + loanCounts.pendingCount;
   const heaviest = restRows
     .filter((c) => c.categoryId !== null && c.totalCents > 0)
@@ -187,7 +189,7 @@ export function panelSpending(
       loanCount === 0 && loansCents === 0
         ? null
         : { cents: loansCents, count: loanCount, paidCount: loanCounts.paidCount },
-    subscriptions: subscriptionsOf(db, today),
+    subscriptions: { cents: subscriptionsCents, ...subscriptionsOf(db, today) },
     rest: {
       cents: restCents,
       top: heaviest

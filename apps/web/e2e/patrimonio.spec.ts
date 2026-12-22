@@ -146,7 +146,7 @@ test("El simulador calcula con el teclado y no apunta nada (H10, H16)", async ({
   expect(despues.entries.length).toBe(antes.entries.length);
 });
 
-test("Inicio: la ficha de préstamos lleva a «Debo» y las cuentas a sus movimientos (H5, H13; 014)", async ({
+test("Inicio: la ficha de préstamos lleva a las cuotas del mes y las cuentas a sus movimientos (H5, H13; 014)", async ({
   page,
 }) => {
   await entrar(page);
@@ -156,11 +156,13 @@ test("Inicio: la ficha de préstamos lleva a «Debo» y las cuentas a sus movimi
   await expect(page.getByTestId("gasto-mes")).toContainText("841,96");
   await expect(page.getByTestId("gasto-mes").getByTestId("ficha-LOANS")).toBeVisible();
 
-  // La ficha de préstamos lleva a Patrimonio, a la zona «Debo», donde está la hipoteca.
+  // La ficha de préstamos lleva a las cuotas cargadas del mes, no a la deuda (022).
   await page.getByTestId("ficha-LOANS").click();
-  await expect(page).toHaveURL(/#\/patrimonio\?zona=debo$/);
-  await expect(page.getByRole("heading", { name: "Debo" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Hipoteca de prueba/ })).toBeVisible();
+  await expect(page).toHaveURL(/#\/mes\?categoria=prestamos$/);
+  await expect(page.getByTestId("mes-categoria").filter({ hasText: "Préstamos" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
 
   // Tocar una ficha de cuenta en Inicio lleva a los movimientos de esa cuenta.
   await page.goto("/#/inicio");

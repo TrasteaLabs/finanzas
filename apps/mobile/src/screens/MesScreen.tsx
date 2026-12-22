@@ -83,6 +83,7 @@ export function useMes(api: DetalleMesApi, mes: string) {
 export function MesScreen({
   api,
   mes: inicial,
+  categoria = null,
   cuenta = (id) => id,
   onBack,
   onChanged,
@@ -90,6 +91,8 @@ export function MesScreen({
   api: DetalleMesApi;
   /** `YYYY-MM`. */
   mes: string;
+  /** La categoría que llega abierta (la ficha Préstamos de Inicio, 022). */
+  categoria?: string | null;
   /** El nombre de una cuenta (los movimientos dicen de cuál son). */
   cuenta?: (id: string) => string;
   onBack: () => void;
@@ -106,7 +109,7 @@ export function MesScreen({
   }, [onBack]);
   const [mes, setMes] = useState(inicial);
   const { datos, error, recargar } = useMes(api, mes);
-  const [abierta, setAbierta] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<string | null>(categoria);
   /** El movimiento con la hoja abierta. */
   const [mov, setMov] = useState<string | null>(null);
   const hoja = api.hoja;

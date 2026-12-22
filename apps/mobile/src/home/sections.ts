@@ -1,4 +1,11 @@
-import type { AlertTarget, BillTab, HomeView, IconName, SpendingTarget } from "@finanzas/panel";
+import {
+  type AlertTarget,
+  type BillTab,
+  type HomeView,
+  type IconName,
+  LOANS_CATEGORY,
+  type SpendingTarget,
+} from "@finanzas/panel";
 
 /**
  * Inicio en el móvil (encargo 002, H6, H8): qué piezas se pintan y en qué orden, a partir de
@@ -87,17 +94,18 @@ export function alertDestination(target: AlertTarget): AlertDestination {
 
 /**
  * A dónde lleva cada ficha del gasto en el móvil (015), lo mismo que `SPENDING_HREF` de la web:
- * Préstamos, a la zona «Debo» de Patrimonio; Suscripciones, a esa pestaña de Recibos; el resto, al
- * detalle del mes en curso (`mes`, que Inicio abre encima).
+ * Préstamos, al detalle del mes en curso con esa categoría abierta (022: son las cuotas cargadas, no
+ * la deuda); Suscripciones, a esa pestaña de Recibos; el resto, al detalle del mes (`mes`, que
+ * Inicio abre encima).
  */
 export type SpendingDestination =
   | Exclude<HomeTarget, { kind: "retry" } | { kind: "web" }>
-  | { kind: "mes" };
+  | { kind: "mes"; categoria?: string };
 
 export function spendingDestination(target: SpendingTarget): SpendingDestination {
   switch (target) {
     case "LOANS":
-      return { kind: "tab", tab: "worth", zona: "debo" };
+      return { kind: "mes", categoria: LOANS_CATEGORY };
     case "SUBSCRIPTIONS":
       return { kind: "tab", tab: "bills", ver: "SUBSCRIPTIONS" };
     case "MONTH":

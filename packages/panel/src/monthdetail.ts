@@ -116,19 +116,20 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
       key: c.categoryId ?? "sin",
       categoryId: c.categoryId,
       name: c.name,
-      value: formatEuros(c.totalCents),
+      // Céntimos, como el total: así se ve que las categorías lo suman (022).
+      value: formatCents(c.totalCents),
       part: top === 0 ? 0 : Math.max(0, c.totalCents) / top,
       mark: c.normalCents > 0 ? c.normalCents / top : null,
       compare: compareText(c.totalCents, c.normalCents),
       details: c.details.map((x) => ({
         key: x.categoryId,
         name: x.name,
-        value: formatEuros(x.totalCents),
+        value: formatCents(x.totalCents),
       })),
       merchants: c.merchants.map((m) => ({
         key: m.name,
         name: m.name,
-        value: formatEuros(m.totalCents),
+        value: formatCents(m.totalCents),
         count: plural(m.count),
       })),
       entries: c.entries.map((e) => ({

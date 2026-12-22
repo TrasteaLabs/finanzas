@@ -12,7 +12,13 @@ export interface SpendingData {
   totalCents: number;
   normalCents: number | null;
   loans: { cents: number; count: number; paidCount: number } | null;
-  subscriptions: { monthlyCents: number; count: number; proratedCount: number };
+  /** `cents`, lo cargado en el periodo; `monthlyCents`, lo que cuestan al mes (022). */
+  subscriptions: {
+    cents?: number | undefined;
+    monthlyCents: number;
+    count: number;
+    proratedCount: number;
+  };
   rest: {
     cents: number;
     top: { categoryId: string | null; name: string; cents: number } | null;
@@ -29,8 +35,14 @@ export interface SpendingData {
   };
 }
 
-/** A dónde lleva cada ficha: el cliente decide la ruta. */
+/**
+ * A dónde lleva cada ficha: el cliente decide la ruta. Préstamos abre el detalle del mes en esa
+ * categoría (022): la ficha son las cuotas cargadas, no la deuda.
+ */
 export type SpendingTarget = "LOANS" | "SUBSCRIPTIONS" | "MONTH";
+
+/** La categoría de los préstamos en el detalle del mes. */
+export const LOANS_CATEGORY = "prestamos";
 
 export interface SpendingCardView {
   target: SpendingTarget;
@@ -64,7 +76,10 @@ export interface ChartMonthView {
   noData: boolean;
   totalCents: number;
   totalText: string;
-  /** De abajo arriba, en el orden de la leyenda; sin tramos a cero. */
+  /**
+   * De abajo arriba, en el orden de la leyenda; sin tramos a cero. Uno negativo (te devolvieron más
+   * de lo que gastaste) sale en la lista pero no se pinta: `segmentGrow` le da 0 (022).
+   */
   segments: { slot: ChartSlot; name: string; cents: number; text: string }[];
 }
 
@@ -110,16 +125,15 @@ function loansCard(loans: NonNullable<SpendingData["loans"]>): SpendingCardView 
 }
 
 function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
+  // El importe es lo cargado; lo que cuestan al mes (las anuales, prorrateadas) va de apoyo (022).
   const line =
     s.count === 0
       ? "Ningún recibo en Suscripciones"
-      : s.proratedCount === 0
-        ? `${plural(s.count, "activa", "activas")} · al mes`
-        : `${plural(s.count, "activa", "activas")} · ${s.proratedCount === 1 ? "la no mensual, prorrateada" : `${s.proratedCount} no mensuales, prorrateadas`}`;
+      : `${plural(s.count, "activa", "activas")} · ${s.count === 1 ? "cuesta" : "cuestan"} ${formatCents(s.monthlyCents)} al mes`;
   return {
     target: "SUBSCRIPTIONS",
     title: "Suscripciones",
-    amount: formatCents(s.monthlyCents),
+    amount: formatCents(s.cents ?? s.monthlyCents),
     line,
   };
 }
@@ -133,7 +147,7 @@ function restCard(rest: SpendingData["rest"]): SpendingCardView {
   };
 }
 
-/** Media de céntimos con la mitad hacia arriba (los totales de la gráfica nunca son negativos). */
+/** Media de céntimos con la mitad hacia arriba. */
 function average(values: readonly number[]): number {
   const sum = values.reduce((a, b) => a + b, 0);
   return Math.floor((2 * sum + values.length) / (2 * values.length));
@@ -151,6 +165,9 @@ export function axisTicks(maxCents: number): number[] {
   const steps = Math.ceil(maxCents / step);
   return Array.from({ length: steps + 1 }, (_, i) => i * step);
 }
+
+/** Lo que ocupa un tramo al pintarlo: uno en negativo no se pinta (la barra mide el gasto real). */
+export const segmentGrow = (s: { cents: number }): number => Math.max(0, s.cents);
 
 /** La gráfica: las `CHART_SLOTS` categorías que más pesan en el año, «Otras» y «Sin clasificar». */
 export function yearChart(year: SpendingData["year"]): YearChartView {
@@ -174,7 +191,7 @@ export function yearChart(year: SpendingData["year"]): YearChartView {
       { slot: "OTHER" as const, name: "Otras", cents: total(others.map((s) => s.cents[i] ?? 0)) },
       { slot: "NONE" as const, name: "Sin clasificar", cents: none?.cents[i] ?? 0 },
     ]
-      .filter((s) => s.cents > 0)
+      .filter((s) => s.cents !== 0)
       .map((s) => ({ ...s, text: formatEuros(s.cents) }));
     const totalCents = segments.reduce((n, s) => n + s.cents, 0);
     const name = `${monthName(month)} de ${month.slice(0, 4)}`;

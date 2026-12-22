@@ -100,7 +100,14 @@ describe("Flujo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver octubre" }));
     await screen.findByTestId("flujo");
     await waitFor(() => expect(screen.queryByText("Este mes no hay movimientos")).toBeNull());
-    expect(calls.map((c) => c.body)).toEqual([undefined, { month: "2026-10" }]);
+    expect(calls.map((c) => c.body)).toEqual([{ month: "2026-11" }, { month: "2026-10" }]);
+  });
+
+  it("un mes pasado pide el suyo, no el de hoy (022)", async () => {
+    const { api, calls } = fakeApi({ "GET /api/reports/flow": FULL });
+    renderWithApi(<Flujo version="v" month="2026-08" />, api);
+    await screen.findByTestId("flujo");
+    expect(calls.map((c) => c.body)).toEqual([{ month: "2026-08" }]);
   });
 
   it("mes anterior también vacío: ofrece volver al actual", async () => {

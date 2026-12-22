@@ -394,7 +394,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     totalCents: 176840,
     normalCents: 150000,
     loans: { cents: 90000, count: 2, paidCount: 1 },
-    subscriptions: { monthlyCents: 2298, count: 2, proratedCount: 1 },
+    subscriptions: { cents: 2298, monthlyCents: 2298, count: 2, proratedCount: 1 },
     rest: { cents: 30000, top: { categoryId: "comida", name: "Comida", cents: 20000 } },
     year: {
       months,
@@ -506,7 +506,9 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(within(gasto).getByRole("heading", { name: "Gasto de noviembre" })).toBeTruthy();
     expect(within(gasto).getByText(`1.768,40${NB}€`)).toBeTruthy();
     expect(within(gasto).getByText(`Lo normal: 1.500${NB}€`)).toBeTruthy();
-    expect(screen.getByTestId("ficha-LOANS").getAttribute("href")).toBe("#/patrimonio?zona=debo");
+    expect(screen.getByTestId("ficha-LOANS").getAttribute("href")).toBe(
+      "#/mes?categoria=prestamos",
+    );
     expect(screen.getByTestId("ficha-LOANS").textContent).toContain("1 de 2 ya han pasado");
     expect(screen.getByTestId("ficha-SUBSCRIPTIONS").getAttribute("href")).toBe(
       "#/recibos?ver=suscripciones",
