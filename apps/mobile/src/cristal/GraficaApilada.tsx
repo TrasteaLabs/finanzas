@@ -1,6 +1,7 @@
 import {
   type ChartMonthView,
   type ChartSlot,
+  segmentGrow,
   seriesColor,
   spoken,
   type YearChartView,
@@ -21,7 +22,7 @@ const EJE = 44;
 /** Alto de un rótulo del eje o de la media (`labelSmall`/`labelMedium`). */
 const ROTULO = 14;
 
-/** El relleno de un tramo: liso o, en «Sin clasificar», rayado con su borde fino. */
+/** El relleno de un tramo: liso o, en «Sin categoría», rayado con su borde fino. */
 export function rellenoTramo(slot: ChartSlot, t: Tema): ViewStyle {
   const c = seriesColor(slot, t.mode);
   return slot === "NONE"
@@ -41,7 +42,7 @@ export function etiquetaBarra(m: ChartMonthView): string {
 }
 
 /**
- * «Gasto del año» en el móvil (015): barras apiladas por categoría de los 12 meses, el mes en curso
+ * «Gasto de los últimos 12 meses» en el móvil (015): barras apiladas por categoría de los 12 meses, el mes en curso
  * marcado y la media punteada, con los colores de la web (`SERIES`). Tocar una columna (la columna
  * entera, de arriba abajo: 12 barras no caben a 48 dp) la elige y enseña debajo su desglose con
  * «Ver mes». Sin pasar el dedo por encima: no hay ratón.
@@ -204,7 +205,10 @@ function Columna({
         {!m.noData && alto > 0 && (
           <View style={[styles.pila, { height: Math.max(2, alto) }]}>
             {[...m.segments].reverse().map((s) => (
-              <View key={String(s.slot)} style={[{ flexGrow: s.cents }, rellenoTramo(s.slot, t)]} />
+              <View
+                key={String(s.slot)}
+                style={[{ flexGrow: segmentGrow(s) }, rellenoTramo(s.slot, t)]}
+              />
             ))}
           </View>
         )}

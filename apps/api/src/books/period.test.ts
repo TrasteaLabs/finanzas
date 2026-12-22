@@ -96,6 +96,28 @@ describe("periodFor con PAYDAY (H7)", () => {
     });
   });
 
+  it("con la nómina retrasada, el mes que aún no ha empezado es el periodo abierto (022)", () => {
+    const open = periodFor(db, "2026-12-05");
+    expect(open.month).toBe("2026-11");
+    expect(periodFor(db, "2026-12-05", "2026-12")).toEqual(open);
+    expect(periodWithPrevious(db, "2026-12-05", "2026-12")).toEqual(
+      periodWithPrevious(db, "2026-12-05"),
+    );
+  });
+
+  it("un mes futuro empieza cuando acaba el periodo en curso (022)", () => {
+    const mid = openBillsDb();
+    for (const d of ["2026-09-15", "2026-10-15", "2026-11-16"]) {
+      movement(mid, d, 200_000, "TRANSFERENCIA DE EMPRESA GAMMA SL NOMINA", { category: "nomina" });
+    }
+    putAppSettings(mid, { monthStart: "PAYDAY" }, NOW);
+    const open = periodFor(mid, "2026-11-20");
+    const next = periodFor(mid, "2026-11-20", open.month === "2026-12" ? "2027-01" : "2026-12");
+    expect(open.to > "2026-12-01").toBe(true);
+    expect(next.from > open.to).toBe(true);
+    mid.close();
+  });
+
   it("una paga extra a mitad de mes no corta", () => {
     movement(db, "2026-10-15", 90_000, "PAGA EXTRA GAMMA SL", { category: "nomina" });
     expect(periodFor(db, "2026-11-12").from).toBe("2026-10-30");

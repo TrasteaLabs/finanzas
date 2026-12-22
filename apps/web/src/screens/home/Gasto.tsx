@@ -1,21 +1,28 @@
 import {
   type ChartSlot,
+  type Explanation,
+  LOANS_CATEGORY,
+  type SpendingPlace,
   type SpendingTarget,
   type SpendingView,
+  segmentGrow,
   spoken,
+  YEAR_CHART_TITLE,
   type YearChartView,
 } from "@finanzas/panel";
 import { useState } from "react";
 import { Cristal, Icono } from "../../cristal";
+import { Explica } from "../../explica";
 
 /** Adónde lleva cada ficha del gasto (encargo 014). */
-export const SPENDING_HREF: Record<SpendingTarget, string> = {
-  LOANS: "#/patrimonio?zona=debo",
+export const SPENDING_HREF: Record<SpendingPlace, string> = {
+  LOANS: `#/mes?categoria=${LOANS_CATEGORY}`,
+  LOAN_BILLS: "#/recibos?ver=prestamos",
   SUBSCRIPTIONS: "#/recibos?ver=suscripciones",
   MONTH: "#/mes",
 };
 
-/** La clase de color de un tramo: `s0`…`s4` las categorías, `so` «Otras», `sn` «Sin clasificar». */
+/** La clase de color de un tramo: `s0`…`s4` las categorías, `so` «Otras», `sn` «Sin categoría». */
 export const slotClass = (slot: ChartSlot) =>
   slot === "OTHER" ? "so" : slot === "NONE" ? "sn" : `s${slot}`;
 
@@ -27,7 +34,20 @@ export const OPEN_ALERTS = "finanzas:abrir-avisos";
  * suscripciones y el resto), cada una a la página que la explica. Debajo, si hay un aviso
  * importante, una franja con el primero.
  */
-export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | null }) {
+export function GastoMes({
+  view,
+  aviso,
+  explica,
+}: {
+  view: SpendingView;
+  aviso: string | null;
+  /** De dónde sale cada cifra (022). */
+  explica: {
+    total: Explanation;
+    normal: Explanation | null;
+    ficha: (target: SpendingTarget) => Explanation;
+  };
+}) {
   return (
     <Cristal
       as="section"
@@ -35,25 +55,37 @@ export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | 
       aria-labelledby="gasto-mes-t"
       data-testid="gasto-mes"
     >
-      <h2 className="zona-t" id="gasto-mes-t">
-        {view.title}
-      </h2>
       <div className="gm-cifra">
-        <span className="gm-v">{view.amount}</span>
-        {view.normal && <span className="gm-normal">{view.normal}</span>}
+        <div className="ex-zona">
+          <div className="ex-tit">
+            <h2 className="zona-t" id="gasto-mes-t">
+              {view.title}
+            </h2>
+            <Explica e={explica.total} cubre />
+          </div>
+          <span className="gm-v">{view.amount}</span>
+        </div>
+        {view.normal && (
+          <span className="gm-normal ex-tit">
+            {view.normal}
+            <Explica e={explica.normal} />
+          </span>
+        )}
       </div>
+      {view.range && <p className="gm-rango">{view.range}</p>}
       <ul className="gm-fichas">
         {view.cards.map((c) => (
-          <li key={c.target}>
+          <li key={c.target} className="ex-caja ficha-chip">
             <a
               className="gm-ficha t"
-              href={SPENDING_HREF[c.target]}
+              href={SPENDING_HREF[c.goesTo]}
               data-testid={`ficha-${c.target}`}
             >
               <span className="gm-ficha-n">{c.title}</span>
               <span className="gm-ficha-v">{c.amount}</span>
               <span className="gm-ficha-s">{c.line}</span>
             </a>
+            <Explica e={explica.ficha(c.target)} />
           </li>
         ))}
       </ul>
@@ -74,10 +106,11 @@ export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | 
   );
 }
 
-const pct = (part: number, whole: number) => `${whole <= 0 ? 0 : (part / whole) * 100}%`;
+const pct = (part: number, whole: number) =>
+  `${whole <= 0 ? 0 : Math.max(0, (part / whole) * 100)}%`;
 
 /**
- * «Gasto del año» (014): barras apiladas por categoría de los últimos 12 meses, con el mes en curso
+ * «Gasto de los últimos 12 meses» (014): barras apiladas por categoría de los últimos 12 meses, con el mes en curso
  * marcado y la media punteada. Al pasar el ratón o con el foco, el desglose del mes; al hacer clic,
  * su detalle. Una tabla oculta repite las cifras para el lector de pantalla.
  */
@@ -94,9 +127,9 @@ export function GastoAno({ chart }: { chart: YearChartView }) {
       titulo={
         <>
           <h2 className="zona-t" id="anual-t">
-            Gasto del año
+            {YEAR_CHART_TITLE}
           </h2>
-          {chart.averageText && <small>{chart.averageText} al mes</small>}
+          {chart.averageNote && <small>{chart.averageNote}</small>}
         </>
       }
     >
@@ -165,7 +198,7 @@ export function GastoAno({ chart }: { chart: YearChartView }) {
                             <i
                               key={String(s.slot)}
                               className={slotClass(s.slot)}
-                              style={{ flexGrow: s.cents }}
+                              style={{ flexGrow: segmentGrow(s) }}
                             />
                           ))}
                         </span>

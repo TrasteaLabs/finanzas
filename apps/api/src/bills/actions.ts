@@ -163,7 +163,7 @@ export function undismissProposal(db: Db, key: string, bandCents: number): void 
 /** Elige a mano cuál es la nómina (el origen de un ingreso que ya está en el libro). */
 export function choosePayday(db: Db, key: string, ctx: BillsActionContext): void {
   const known = loadContext(db, ctx.today).incomes.some((i) => i.key === key);
-  if (!known) throw invalid("No hay ningún ingreso con ese origen en el libro.");
+  if (!known) throw invalid("No hay ningún ingreso con ese origen.");
   setPayday(db, key, ctx.now);
 }
 

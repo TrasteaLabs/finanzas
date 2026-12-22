@@ -209,10 +209,13 @@ describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () =
   it("el héroe es un solo elemento para el lector: valor final y referencia (012)", async () => {
     pintar(() => Promise.resolve(ok()));
     await screen.findByText("Cómo va noviembre");
-    const heroe = screen.getByTestId("hero-saldo");
+    const heroe = screen.getByLabelText(/^Saldo total: /);
     expect(plain(heroe.getAttribute("aria-label"))).toBe(
-      "Saldo total: 16.885 €, 768 € menos que el 31 oct",
+      "Saldo total: 16.885 €, 768 € menos que el 31 oct. Toca para ver de dónde sale.",
     );
+    fireEvent.click(heroe);
+    expect(await screen.findByTestId("explica")).toBeTruthy();
+    expect(screen.getByText("Qué no cuenta")).toBeTruthy();
   });
 
   it("mientras carga, esqueletos y ningún texto de «Cargando…»", () => {
@@ -467,7 +470,7 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     const g = await screen.findByTestId("gasto-mes");
     expect(plain(g.textContent)).toContain("Gasto de noviembre");
     expect(plain(g.textContent)).toContain("1.768,40 €");
-    expect(plain(g.textContent)).toContain("Lo normal: 1.500 €");
+    expect(plain(g.textContent)).toContain("Lo normal en un mes entero: 1.500 €");
     expect(screen.getByTestId("grafica-anual")).toBeTruthy();
     expect(screen.queryByTestId("como-va")).toBeNull();
     // Las cuentas van después del gasto y de la gráfica.
@@ -496,7 +499,7 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
       "Préstamos1 de 2 ya han pasado",
     );
     expect(plain(screen.getByTestId("ficha-SUBSCRIPTIONS").textContent)).toBe(
-      "Suscripciones2 activas · la no mensual, prorrateada",
+      "Suscripciones2 activas · cuestan 22,98 € al mes",
     );
     expect(plain(screen.getByTestId("ficha-MONTH").textContent)).toBe(
       "Resto del gastoLo que más pesa: Comida",
@@ -504,13 +507,14 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     expect(screen.getByLabelText(/^Préstamos: 900,00 €/)).toBeTruthy();
   });
 
-  it("Préstamos lleva a «Debo» de Patrimonio y Suscripciones a esa pestaña de Recibos", async () => {
+  it("Préstamos abre el mes (022) y Suscripciones, esa pestaña de Recibos", async () => {
     const { ir } = pintar(async () => conGasto());
     await screen.findByTestId("gasto-mes");
-    fireEvent.click(screen.getByLabelText(/^Préstamos:/));
-    expect(ir).toHaveBeenLastCalledWith({ kind: "tab", tab: "worth", zona: "debo" });
     fireEvent.click(screen.getByLabelText(/^Suscripciones:/));
     expect(ir).toHaveBeenLastCalledWith({ kind: "tab", tab: "bills", ver: "SUBSCRIPTIONS" });
+    fireEvent.click(screen.getByLabelText(/^Préstamos:/));
+    await screen.findByTestId("detalle-mes");
+    expect(ir).toHaveBeenCalledTimes(1);
   });
 
   it("el resto abre el detalle del mes en curso, y «Volver» regresa a Inicio", async () => {
@@ -579,7 +583,7 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     pintar(async () =>
       conGasto({
         loans: null,
-        subscriptions: { monthlyCents: 0, count: 0, proratedCount: 0 },
+        subscriptions: { cents: 0, monthlyCents: 0, count: 0, proratedCount: 0 },
         rest: { cents: 0, top: null },
       }),
     );

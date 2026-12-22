@@ -4,8 +4,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Calendar
-import java.util.TimeZone
 
 data class HttpResult(val status: Int, val body: String)
 
@@ -42,7 +40,6 @@ class WidgetRefresher(
   private val snapshots: SnapshotStore,
   private val transport: Transport,
   private val now: () -> Long,
-  private val timeZone: () -> TimeZone = { TimeZone.getDefault() },
 ) {
   private class Failure(val outcome: Outcome) : Exception()
 
@@ -69,8 +66,12 @@ class WidgetRefresher(
       results[kind] = outcome
     }
 
-    section(Kind.SPEND) { snapshots.saveSpend(Snapshot(fetchSpend(connection), now())) }
-    section(Kind.ACCOUNTS) { snapshots.saveAccounts(Snapshot(fetchAccounts(connection), now())) }
+    // Las cifras de los dos salen de la misma respuesta, la de Inicio: se pide una sola vez (022).
+    var panel: PanelData? = null
+    fun panel(): PanelData = panel ?: Responses.panel(get(connection, "/api/panel")).also { panel = it }
+
+    section(Kind.SPEND) { snapshots.saveSpend(Snapshot(fetchSpend(connection, panel()), now())) }
+    section(Kind.ACCOUNTS) { snapshots.saveAccounts(Snapshot(Summaries.accounts(panel()), now())) }
     // El banco va el último y aparte: un servidor sin la fase 4 (404) no estropea los otros dos.
     section(Kind.BANK) { snapshots.saveBank(Snapshot(Responses.bank(get(connection, "/api/bank/status")), now())) }
     return results
@@ -104,20 +105,13 @@ class WidgetRefresher(
     }
   }
 
-  /** Dashboard del mes en curso y los borradores de ese mes (todas las páginas, como mucho 5). */
-  private fun fetchSpend(connection: Connection): SpendData {
-    val calendar = Calendar.getInstance(timeZone()).apply { timeInMillis = now() }
-    val year = calendar.get(Calendar.YEAR)
-    val month = calendar.get(Calendar.MONTH) + 1
-    val last = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
-    val monthText = "%04d-%02d".format(year, month)
-
-    val dashboard = Responses.dashboard(get(connection, "/api/dashboard?month=$monthText"))
+  /** El gasto del panel y los borradores de su mismo periodo (todas las páginas, como mucho 5). */
+  private fun fetchSpend(connection: Connection, panel: PanelData): SpendData {
     val drafts = mutableListOf<DraftEntry>()
     var cursor: String? = null
     var pages = 0
     do {
-      var path = "/api/entries?status=DRAFT&from=$monthText-01&to=$monthText-%02d&limit=500".format(last)
+      var path = "/api/entries?status=DRAFT&from=${panel.period.from}&to=${panel.period.to}&limit=500"
       if (cursor != null) path += "&cursor=" + URLEncoder.encode(cursor, "UTF-8")
       val page = Responses.drafts(get(connection, path))
       drafts += page.drafts
@@ -126,11 +120,8 @@ class WidgetRefresher(
     } while (cursor != null && pages < MAX_PAGES)
     // Con más borradores de los que caben en las páginas, el «en camino» sería falso: mejor no guardar nada.
     if (cursor != null) throw Failure(Outcome.UNEXPECTED)
-    return Summaries.spend(dashboard, drafts)
+    return Summaries.spend(panel, drafts)
   }
-
-  private fun fetchAccounts(connection: Connection): AccountsData =
-    Summaries.accounts(Responses.accounts(get(connection, "/api/accounts")))
 
   private companion object {
     const val MAX_PAGES = 5

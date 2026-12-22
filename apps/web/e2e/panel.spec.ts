@@ -102,9 +102,10 @@ test("Inicio: saldo total, una ficha por cuenta y «Gasto de noviembre» (H5, H7
   await expect(gastoMes.getByRole("heading", { name: "Gasto de noviembre" })).toBeVisible();
   await expect(gastoMes).toContainText(`841,96${NB}€`);
   await expect(gastoMes).toContainText("Lo normal");
+  // Este mes aún no se ha cobrado ninguna cuota: a las pendientes, en Recibos (022).
   await expect(gastoMes.getByTestId("ficha-LOANS")).toHaveAttribute(
     "href",
-    "#/patrimonio?zona=debo",
+    "#/recibos?ver=prestamos",
   );
   await expect(gastoMes.getByTestId("ficha-SUBSCRIPTIONS")).toHaveAttribute(
     "href",
@@ -151,7 +152,7 @@ test("el detalle del mes (#/mes): categorías que se abren, un movimiento que ab
   // «En qué se ha ido»: cada categoría es una fila que se abre en su sitio.
   await expect(page.getByRole("heading", { name: "En qué se ha ido" })).toBeVisible();
   const casa = page.getByTestId("mes-categoria").filter({ hasText: "Casa" });
-  await expect(casa).toContainText(`750${NB}€`);
+  await expect(casa).toContainText(`750,00${NB}€`);
   await expect(casa).toHaveAttribute("aria-expanded", "false");
   await casa.click();
   await expect(casa).toHaveAttribute("aria-expanded", "true");

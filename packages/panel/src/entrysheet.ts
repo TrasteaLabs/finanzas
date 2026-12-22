@@ -211,7 +211,7 @@ export const ENTRY_TEXTS = {
   unlinked: "Desatado: las cifras vuelven a contarlo entero y recupera su categoría.",
   markTransfer: "Es un traspaso entre mis cuentas",
   transferNote: "Dinero que pasa a otra cuenta tuya: no es gasto ni ingreso.",
-  pickPair: "¿Cuál es la otra pata, en tu otra cuenta?",
+  pickPair: "¿Cuál es el otro movimiento, en tu otra cuenta?",
   noPair: "No hay en tus otras cuentas un movimiento del mismo importe al revés en esa semana.",
   onlyThisLeg: "Solo este: la otra cuenta no está en la app",
   markPair: "Marcar los dos",

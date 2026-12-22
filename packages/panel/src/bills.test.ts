@@ -3,14 +3,18 @@ import {
   amountText,
   BILL_TEXTS,
   type BillRowText,
+  billAmount,
   billLabel,
   billsOfflineText,
+  billsRange,
   billsSummary,
   changeText,
   chargesSummary,
   freeBreakdown,
+  freeLines,
   freeSummary,
   noBillsMonthText,
+  showsFree,
   statusLine,
 } from "./bills";
 import { MINUS, NNBSP } from "./format";
@@ -59,7 +63,23 @@ describe("estados con palabra y fecha", () => {
   it("el aria-label lleva nombre, estado e importe (pagado: lo cobrado)", () => {
     expect(billLabel(row())).toBe(`Luz: Pendiente, vence el 26 nov, 61,00${NNBSP}€`);
     expect(billLabel(row({ status: "PAID", paidOn: "2026-11-12", paidCents: 5900 }))).toBe(
-      `Luz: Pagado el 12 nov, 59,00${NNBSP}€`,
+      `Luz: Pagado el 12 nov, 59,00${NNBSP}€, esperaba 61,00${NNBSP}€`,
+    );
+  });
+});
+
+describe("lo cobrado y lo que se esperaba (022)", () => {
+  it("pendiente: lo previsto; pagado lo justo: lo cobrado; pagado otra cosa: también «esperaba»", () => {
+    expect(billAmount(row())).toEqual({ amount: `61,00${NNBSP}€`, expected: null });
+    const pagado = row({ status: "PAID", paidOn: "2026-11-26", paidCents: 6100 });
+    expect(billAmount(pagado)).toEqual({ amount: `61,00${NNBSP}€`, expected: null });
+    expect(billAmount({ ...pagado, paidCents: 6640 })).toEqual({
+      amount: `66,40${NNBSP}€`,
+      expected: `esperaba 61,00${NNBSP}€`,
+    });
+    expect(billAmount({ ...pagado, paidCents: null }).expected).toBeNull();
+    expect(billLabel({ ...pagado, paidCents: 6640 })).toBe(
+      `Luz: Pagado el 26 nov, 66,40${NNBSP}€, esperaba 61,00${NNBSP}€`,
     );
   });
 });
@@ -98,6 +118,41 @@ describe("resúmenes en texto (H11)", () => {
     expect(freeSummary({ ...free, freeCents: -21430 })).toBe(
       `Te faltan 214,30${NNBSP}€ hasta la nómina del 4 dic`,
     );
+  });
+
+  it("las líneas del desglose suman lo libre, con lo contado aparte y la cuenta por su nombre", () => {
+    const con = {
+      ...free,
+      accountName: "Banco alfa",
+      counts: { bills: 2, loans: 1, own: 1 },
+    };
+    for (const f of [free, con, { ...con, loansCents: 0, freeCents: 170000 }]) {
+      const lines = freeLines(f);
+      const parts = lines.filter((l) => l.key !== "FREE").reduce((n, l) => n + l.cents, 0);
+      expect(parts).toBe(lines.find((l) => l.key === "FREE")?.cents);
+    }
+    expect(freeLines(con).map((l) => l.label)).toEqual([
+      "Saldo de hoy en Banco alfa",
+      "Recibos (2)",
+      "Préstamos (1)",
+      "A tus cuentas (1)",
+      "Libre",
+    ]);
+    // Un servidor de antes no manda ni la cuenta ni el recuento.
+    expect(freeLines({ ...free, ownCents: 0 }).map((l) => l.label)).toEqual([
+      "Saldo de hoy",
+      "Recibos",
+      "Préstamos",
+      "Libre",
+    ]);
+    expect(freeBreakdown(con)).toContain("saldo de hoy en Banco alfa ");
+  });
+
+  it("libre es de hoy: solo sale en el mes de hoy; el rango, siempre el mes natural", () => {
+    expect(showsFree({ month: "2026-11", today: "2026-11-15" })).toBe(true);
+    expect(showsFree({ month: "2026-10", today: "2026-11-15" })).toBe(false);
+    expect(showsFree({ month: "2026-12", today: "2026-11-15" })).toBe(false);
+    expect(billsRange("2026-11")).toBe("del 1 al 30 nov");
   });
 
   it("el desglose omite lo que vale cero", () => {

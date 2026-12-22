@@ -9,34 +9,20 @@
  *   PIAS a su valor). Aquí se reparte ese mismo total en filas y se le suma la vivienda y se le resta
  *   la deuda.
  */
-import { lastDayOfMonth, shiftMonth, textoEstimacionVivienda } from "@finanzas/panel";
+import { shiftMonth, textoEstimacionVivienda } from "@finanzas/panel";
 import type { LoanSummary, NetWorthItem, NetWorthResponse } from "@finanzas/schema";
-import type { AccountSummary } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
 import { FUND } from "../fund/config";
 import { fundPosition } from "../fund/position";
-import { loadAccounts } from "../import/ledger";
 import type { Manifest } from "../import/manifest";
 import { listLoanSummaries } from "../loans/detail";
 import { loanDebtCents } from "../loans/ledger";
-import { listLoans, loanSchemaReady } from "../loans/store";
-import { monthlyCloses } from "../panel/history";
+import { type LoanRow, listLoans, loanSchemaReady } from "../loans/store";
+import { isComparable, monthlyCloses } from "../panel/history";
+import { getAppSettings } from "../plan/settings";
 import { accountSummaries } from "../server/accounts";
-import { PIAS_ACCOUNT_ID, valuationInfo } from "./valuations";
-
-/** Lo que vale una cuenta en el total: el fondo a su precio (si se cuenta), o su previsión, valor de mercado o saldo. */
-export function moneyValueOf(a: AccountSummary, fundCents: number | null): number {
-  return a.id === FUND.accountId && fundCents !== null
-    ? fundCents
-    : (a.projection?.cents ?? a.marketValueCents ?? a.balanceCents);
-}
-
-/** El fondo cuenta lo aportado + previstas + ganancia (como el saldo total); `null` si no hay cuenta de MyInvestor. */
-export function fundTotalCents(db: Db, today: string): number | null {
-  if (!loadAccounts(db).some((a) => a.id === FUND.cashAccountId)) return null;
-  const p = fundPosition(db, today);
-  return p.contributedCents + p.plannedCents + (p.gainCents ?? 0);
-}
+import { fundTotalCents, moneyValueOf } from "./total";
+import { homeValueOn, PIAS_ACCOUNT_ID, valuationInfo } from "./valuations";
 
 /** Lo que llevan todas las filas menos la vivienda: sin hipoteca vinculada. */
 const noOwnership = (): Pick<
@@ -54,18 +40,60 @@ const noOwnership = (): Pick<
 /** Mi parte de `cents`, en % entero, redondeada a la mitad hacia arriba. */
 const share = (cents: number, pct: number) => Math.floor((2 * cents * pct + 100) / 200);
 
-/** El último valor de la vivienda con fecha hasta `date`, o `null`. */
-function homeValueOn(db: Db, date: string): number | null {
-  const row = db
-    .prepare(
-      "SELECT value_cents FROM valuations WHERE target = 'home' AND as_of <= ? ORDER BY as_of DESC, rowid DESC LIMIT 1",
-    )
-    .get(date) as { value_cents: number } | undefined;
-  return row?.value_cents ?? null;
+/**
+ * Mi parte de la vivienda en % (022): la que se ha dicho o, sin decirla, la del préstamo al que va
+ * unida (con varios, la del que más debe). Sin préstamo, entera.
+ */
+export function homeSharePct(db: Db, loans: readonly LoanSummary[]): number {
+  const set = getAppSettings(db).homeSharePct;
+  if (set !== null) return set;
+  const linked = loans.filter((l) => l.securesHome);
+  linked.sort((a, b) => (b.pendingCents ?? 0) - (a.pendingCents ?? 0));
+  return linked[0]?.sharePct ?? 100;
 }
 
 /**
- * Lo que ya es mío de la vivienda: su valor menos lo que queda de las deudas vinculadas (mi parte;
+ * Lo que se debía de un préstamo a `date`, o `null` si no se sabe: con un saldo puesto después de
+ * esa fecha que corrigió lo que decía el libro, el libro de antes no vale para comparar (022).
+ */
+function loanDebtOn(db: Db, loan: LoanRow, date: string): number | null {
+  const corrected = db
+    .prepare(
+      `SELECT 1 FROM loan_events WHERE loan_id = ? AND kind = 'BALANCE_SET'
+          AND entry_id IS NOT NULL AND effective_on > ?`,
+    )
+    .get(loan.id, date);
+  return corrected === undefined ? loanDebtCents(db, loan.accountId, date) : null;
+}
+
+/** El neto al cierre del mes anterior con la misma vara que hoy; importe `null` si falta algún dato. */
+function previousNet(
+  db: Db,
+  today: string,
+  homePct: number,
+  manifest?: Manifest,
+): Pick<NetWorthResponse, "previousNetCents" | "previousNetDate"> {
+  const month = shiftMonth(today.slice(0, 7), -1);
+  const close = monthlyCloses(db, today, 2, manifest).find((c) => c.month === month);
+  if (close === undefined) return { previousNetCents: null, previousNetDate: null };
+  const home = homeValueOn(db, close.date);
+  const debts = loanSchemaReady(db)
+    ? listLoans(db).map((l) => {
+        const debt = l.terms.signedOn > close.date ? 0 : loanDebtOn(db, l, close.date);
+        return debt === null ? null : share(debt, l.sharePct);
+      })
+    : [];
+  const known = isComparable(close) && home !== null && !debts.includes(null);
+  return {
+    previousNetDate: close.date,
+    previousNetCents: known
+      ? close.closeCents + share(home, homePct) - debts.reduce<number>((n, d) => n + (d ?? 0), 0)
+      : null,
+  };
+}
+
+/**
+ * Lo que ya es mío de la vivienda: mi parte de su valor menos lo que queda de las deudas vinculadas (mi parte;
  * una deuda pagada cuenta 0). Si falta el valor, el saldo de una deuda o no hay deuda vinculada,
  * no se inventa nada: `ownedMissing` dice qué falta.
  */
@@ -130,15 +158,23 @@ export function netWorth(
     },
   ];
   if (fundValue !== null) {
+    const position = fundPosition(db, today);
     assets.push({
       id: "fund",
       kind: "FUND",
       name: "Fondo de MyInvestor",
       valueCents: fundValue,
-      asOf: fundPosition(db, today).price?.date ?? null,
+      asOf: position.price?.date ?? null,
       stale: false,
       note: null,
       ...noOwnership(),
+      fund: {
+        contributedCents: position.contributedCents,
+        plannedCents: position.plannedCents,
+        gainCents: position.gainCents,
+        gainBasisPoints: position.gainBasisPoints,
+        price: position.price === null ? null : { date: position.price.date },
+      },
     });
   }
   if (piasValue !== null) {
@@ -154,12 +190,17 @@ export function netWorth(
       ...noOwnership(),
     });
   }
+  const all = loanSchemaReady(db) ? listLoanSummaries(db, today) : [];
   const home = valuationInfo(db, "home", today);
+  const homePct = homeSharePct(db, all);
+  const myHomeCents = home.valueCents === null ? null : share(home.valueCents, homePct);
   const homeItem: NetWorthItem = {
     id: "home",
     kind: "HOME",
     name: "Vivienda",
-    valueCents: home.valueCents,
+    valueCents: myHomeCents,
+    fullValueCents: home.valueCents,
+    sharePct: homePct,
     asOf: home.asOf,
     stale: home.stale,
     note:
@@ -174,30 +215,14 @@ export function netWorth(
   assets.push(homeItem);
   const assetsCents = assets.reduce((n, a) => n + (a.valueCents ?? 0), 0);
 
-  const all = loanSchemaReady(db) ? listLoanSummaries(db, today) : [];
   const paidOff = all.filter((l) => l.closedOn !== null || l.pendingCents === 0);
   const open = all.filter((l) => !paidOff.includes(l));
   const debtsCents = open.reduce((n, l) => n + (l.myPendingCents ?? 0), 0);
   const missingPending = open.filter((l) => l.pendingCents === null).map((l) => l.name);
 
-  // La vivienda y su hipoteca (P9): lo que ya es mío = valor − mi parte de lo que queda. No cambia
+  // La vivienda y su hipoteca (P9): lo que ya es mío = mi parte del valor − mi parte de lo que queda. No cambia
   // el neto ni el saldo total: es otra forma de leer las mismas cifras.
-  Object.assign(homeItem, homeOwnership(home.valueCents, all));
-
-  // El neto del cierre del mes anterior, con los saldos del libro (el fondo a coste, los PIAS por saldo).
-  const previousMonth = shiftMonth(today.slice(0, 7), -1);
-  const previousClose = monthlyCloses(db, today, 2).find((c) => c.month === previousMonth);
-  let previousNetCents: number | null = null;
-  if (previousClose) {
-    const date = lastDayOfMonth(previousMonth);
-    const debts = loanSchemaReady(db)
-      ? listLoans(db).reduce(
-          (n, l) => n + share(loanDebtCents(db, l.accountId, date), l.sharePct),
-          0,
-        )
-      : 0;
-    previousNetCents = previousClose.closeCents + (homeValueOn(db, date) ?? 0) - debts;
-  }
+  Object.assign(homeItem, homeOwnership(myHomeCents, all));
 
   return {
     netCents: assetsCents - debtsCents,
@@ -207,7 +232,7 @@ export function netWorth(
     loans: open,
     paidOff,
     missingPending,
-    previousNetCents,
+    ...previousNet(db, today, homePct, manifest),
     dataAt: new Date(now).toISOString(),
   };
 }

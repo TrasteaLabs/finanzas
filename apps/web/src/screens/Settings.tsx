@@ -17,7 +17,10 @@ import {
   estadoCuentas,
   estadoPrivacidad,
   estadoRevision,
+  explainCap,
+  GOAL_TEXTS,
   GRUPOS_AJUSTES,
+  parseMoney,
   SELLO,
   versionTexto,
 } from "@finanzas/panel";
@@ -27,6 +30,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { useApi } from "../ApiContext";
 import { ApiRequestError, getAlertSettings, getPlan, putAlertSettings } from "../api";
 import { Icono, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { usePrivacy } from "../privacy";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -83,10 +87,9 @@ function toForm(s: AlertSettings): Form {
   };
 }
 
-/** «7500,50» o «7500.5» → céntimos; `NaN` si no es un número (el esquema lo rechaza). */
+/** `parseMoney`, con `NaN` si no es un importe (el esquema lo rechaza). */
 function cents(text: string): number {
-  const n = Number(text.trim().replace(",", "."));
-  return text.trim() === "" ? Number.NaN : Math.round(n * 100);
+  return parseMoney(text) ?? Number.NaN;
 }
 
 const toNumber = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));
@@ -410,15 +413,13 @@ function TechoGrupo() {
       <div className="t-cab">
         <h3>Techo de gasto del mes</h3>
       </div>
-      <p className="pie">
-        Lo que no quieres pasar de gasto corriente en el mes. Te aviso al 90 % y al pasarte.
-      </p>
+      <p className="pie">{GOAL_TEXTS.capHelp}</p>
       {plan.data?.cap.on && (
         <p className="techo-linea" data-testid="techo">
           {capText(plan.data.cap).state && (
             <b className="techo-estado">{capText(plan.data.cap).state} · </b>
           )}
-          {capText(plan.data.cap).line}
+          {capText(plan.data.cap).line} <Explica e={explainCap(plan.data.cap)} />
         </p>
       )}
       {plan.data && <TechoAjuste cap={plan.data.cap} onChanged={plan.reload} />}

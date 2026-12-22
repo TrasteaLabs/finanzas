@@ -197,11 +197,11 @@ describe("Home nuevo (013): saldo, cuentas y «cómo va el mes»", () => {
     expect(mes.getAttribute("href")).toBe("#/mes");
     expect(within(mes).getByRole("heading", { name: "Cómo va noviembre" })).toBeTruthy();
     expect(within(mes).getByText(`1.768${NB}€`)).toBeTruthy();
-    expect(within(mes).getByText(`lo normal en un mes: 1.000${NB}€`)).toBeTruthy();
+    expect(within(mes).getByText(`lo normal en un mes entero: 1.000${NB}€`)).toBeTruthy();
     expect(
       within(mes).getByText(`Entra 1.000${NB}€ · sale 768${NB}€ más de lo que entra`),
     ).toBeTruthy();
-    expect(within(mes).getByText(`Quedan 2 recibos por pasar: 169${NB}€`)).toBeTruthy();
+    expect(within(mes).getByText(`Queda por pagar 169${NB}€ en 2 pagos`)).toBeTruthy();
     // Lo que se fue de Inicio.
     for (const fuera of [
       "Gasto del mes",
@@ -394,7 +394,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     totalCents: 176840,
     normalCents: 150000,
     loans: { cents: 90000, count: 2, paidCount: 1 },
-    subscriptions: { monthlyCents: 2298, count: 2, proratedCount: 1 },
+    subscriptions: { cents: 2298, monthlyCents: 2298, count: 2, proratedCount: 1 },
     rest: { cents: 30000, top: { categoryId: "comida", name: "Comida", cents: 20000 } },
     year: {
       months,
@@ -407,7 +407,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
           cents: [...at(9, 50000)].map((v, j) => (j === 10 ? 60000 : j === 11 ? 120000 : v)),
         },
         { categoryId: "suscripciones", name: "Suscripciones", color: null, cents: at(11, 56840) },
-        { categoryId: null, name: "Sin clasificar", color: null, cents: at(10, 4000) },
+        { categoryId: null, name: "Sin categoría", color: null, cents: at(10, 4000) },
       ],
     },
   };
@@ -505,8 +505,10 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(screen.queryByTestId("como-va")).toBeNull();
     expect(within(gasto).getByRole("heading", { name: "Gasto de noviembre" })).toBeTruthy();
     expect(within(gasto).getByText(`1.768,40${NB}€`)).toBeTruthy();
-    expect(within(gasto).getByText(`Lo normal: 1.500${NB}€`)).toBeTruthy();
-    expect(screen.getByTestId("ficha-LOANS").getAttribute("href")).toBe("#/patrimonio?zona=debo");
+    expect(within(gasto).getByText(`Lo normal en un mes entero: 1.500${NB}€`)).toBeTruthy();
+    expect(screen.getByTestId("ficha-LOANS").getAttribute("href")).toBe(
+      "#/mes?categoria=prestamos",
+    );
     expect(screen.getByTestId("ficha-LOANS").textContent).toContain("1 de 2 ya han pasado");
     expect(screen.getByTestId("ficha-SUBSCRIPTIONS").getAttribute("href")).toBe(
       "#/recibos?ver=suscripciones",
@@ -527,7 +529,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
         .getAllByRole("listitem")
         .map((l) => l.textContent)
         .slice(0, 3),
-    ).toEqual(["Casa", "Suscripciones", "Sin clasificar"]);
+    ).toEqual(["Casa", "Suscripciones", "Sin categoría"]);
     // Antes de septiembre no hay barra que pulsar: no es un cero.
     const barras = within(anual).getAllByRole("button");
     expect(barras).toHaveLength(3);
@@ -541,7 +543,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     // Con el teclado, igual.
     const oct = within(anual).getByRole("button", { name: /^octubre de 2026/ });
     oct.focus();
-    expect((await within(anual).findByTestId("anual-tip")).textContent).toContain("Sin clasificar");
+    expect((await within(anual).findByTestId("anual-tip")).textContent).toContain("Sin categoría");
     await user.click(oct);
     expect(window.location.hash).toBe("#/mes?mes=2026-10");
     // Una tabla para el lector repite las cifras.
@@ -562,7 +564,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
       "LLuz inventada",
     ]);
     expect(filas[0]?.textContent).toContain("Retrasado");
-    expect(filas[2]?.textContent).toContain("Pasado");
+    expect(filas[2]?.textContent).toContain("Pagado");
     expect(within(tabla).getByRole("link", { name: "Ver todos" }).getAttribute("href")).toBe(
       "#/recibos",
     );

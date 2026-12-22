@@ -665,41 +665,49 @@ const PANEL_BEFORE_010 = {
       month: "2025-12",
       date: "2025-12-31",
       closeCents: 420000,
+      incomplete: true,
     },
     {
       month: "2026-01",
       date: "2026-01-31",
       closeCents: 580000,
+      incomplete: true,
     },
     {
       month: "2026-02",
       date: "2026-02-28",
       closeCents: 740000,
+      incomplete: true,
     },
     {
       month: "2026-03",
       date: "2026-03-31",
       closeCents: 900000,
+      incomplete: true,
     },
     {
       month: "2026-04",
       date: "2026-04-30",
       closeCents: 1060000,
+      incomplete: true,
     },
     {
       month: "2026-05",
       date: "2026-05-31",
       closeCents: 1220000,
+      incomplete: true,
     },
     {
       month: "2026-06",
       date: "2026-06-30",
       closeCents: 1380000,
+      incomplete: true,
     },
     {
       month: "2026-07",
       date: "2026-07-31",
       closeCents: 1540000,
+      incomplete: true,
     },
     {
       month: "2026-08",
@@ -878,7 +886,8 @@ const PANEL_BEFORE_010 = {
 describe("el mes de nómina (010, H6 y H8)", () => {
   it("H6: con DAY_1 el panel completo es idéntico al de antes (salvo el campo nuevo period)", async () => {
     await load();
-    // `spending` es del 014: un campo nuevo, como `period`; lo de antes no cambia.
+    // `spending` es del 014: un campo nuevo, como `period`; lo de antes no cambia. `incomplete` es del
+    // 022: la cuenta b se dio de alta en agosto con dinero dentro, y a los cierres de antes les falta.
     const { period, spending, ...rest } = buildPanel(db, NOW, manifest);
     expect(spending?.totalCents).toBe(rest.incomeExpense.expenseCents);
     // `inTotalCents` y `leftCount` son del 013: lo de antes no cambia, y la suma de las cuentas es el total.
@@ -953,13 +962,13 @@ describe("el mes de nómina (010, H6 y H8)", () => {
       expect(panel().month).toBe("2026-11");
     });
 
-    it("PAYDAY con el nombre distinto del mes natural: el cierre es el del mes anterior al nombre", () => {
+    it("PAYDAY con el nombre distinto del mes natural: el cierre sigue siendo el del último mes acabado (022)", () => {
       putAppSettings(db, { monthStart: "PAYDAY" }, TODAY_NOW);
       const now = "2026-10-31T10:00:00.000Z";
       const p = buildPanel(db, now);
       // Hoy es 31 oct (mes natural: octubre), pero el periodo desde el 30 oct se llama «noviembre».
       expect(p.period?.month).toBe("2026-11");
-      expect(p.balance.previousCloseDate?.slice(0, 7)).toBe("2026-10");
+      expect(p.balance.previousCloseDate).toBe("2026-09-30");
     });
 
     it("PAYDAY: ingresos y gasto del periodo", () => {

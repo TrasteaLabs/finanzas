@@ -21,6 +21,16 @@ export function periodShort(p: PeriodData): string {
 }
 
 /**
+ * El rango que va bajo cada cifra de gasto (022), igual en Inicio, el detalle, el techo y el widget:
+ * «del 1 al 30 nov», «del 27 oct al 26 nov»; abierto por retraso, «desde el 30 oct».
+ */
+export function periodRange(p: { from: string; to: string; late?: boolean | undefined }): string {
+  if (p.late) return `desde el ${shortDate(p.from)}`;
+  const sameMonth = p.from.slice(0, 7) === p.to.slice(0, 7);
+  return `del ${sameMonth ? Number(p.from.slice(8, 10)) : shortDate(p.from)} al ${shortDate(p.to)}`;
+}
+
+/**
  * El chip de Inicio: «Noviembre · 30 oct – 27 nov»; con la nómina retrasada, «Noviembre · desde el
  * 30 oct · nómina retrasada»; con el mes natural, solo «Noviembre».
  */

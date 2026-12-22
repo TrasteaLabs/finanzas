@@ -39,7 +39,7 @@ describe("la gráfica del año", () => {
     expect(year.series.map((s) => [s.categoryId, s.name, s.cents[10], s.cents[11]])).toEqual([
       ["compras", "Compras", 10000, 0],
       ["comida", "Comida", 0, 5000],
-      [null, "Sin clasificar", 0, 700],
+      [null, "Sin categoría", 0, 700],
     ]);
     // El último mes suma lo mismo que la cifra del mes y que el dashboard.
     const last = year.series.reduce((n, s) => n + (s.cents[11] ?? 0), 0);
@@ -51,6 +51,8 @@ describe("la gráfica del año", () => {
     movement(db, "2026-09-10", -1000, "SUPER INVENTADO", { category: "supermercado" });
     const { year } = spending();
     expect(year.firstMonth).toBe("2026-09");
+    // Septiembre empezó el día 10: se pinta, pero la media cuenta desde octubre (022).
+    expect(year.firstWholeMonth).toBe("2026-10");
     // Un mes con datos y sin gasto (octubre) sí es cero.
     expect(year.series[0]?.cents.slice(9)).toEqual([1000, 0, 0]);
   });
@@ -59,6 +61,7 @@ describe("la gráfica del año", () => {
     const { year, normalCents, rest } = spending();
     expect(year.series).toEqual([]);
     expect(year.firstMonth).toBeNull();
+    expect(year.firstWholeMonth).toBeNull();
     expect(normalCents).toBeNull();
     expect(rest).toEqual({ cents: 0, top: null });
   });
@@ -72,7 +75,7 @@ describe("la gráfica del año", () => {
   });
 
   it("«lo normal» es la media de los 3 meses anteriores con datos", () => {
-    movement(db, "2026-08-10", -1000, "A", { category: "compras" });
+    movement(db, "2026-08-02", -1000, "A", { category: "compras" });
     movement(db, "2026-09-10", -2000, "B", { category: "compras" });
     movement(db, "2026-10-10", -4000, "C", { category: "compras" });
     movement(db, "2026-11-10", -9000, "D", { category: "compras" });
@@ -86,7 +89,7 @@ describe("las tres fichas", () => {
     movement(db, "2026-11-02", -3000, "SUPER INVENTADO", { category: "supermercado" });
     const s = spending();
     expect(s.loans).toBeNull();
-    expect(s.subscriptions).toEqual({ monthlyCents: 0, count: 0, proratedCount: 0 });
+    expect(s.subscriptions).toEqual({ cents: 0, monthlyCents: 0, count: 0, proratedCount: 0 });
     expect(s.rest).toEqual({
       cents: 3000,
       top: { categoryId: "comida", name: "Comida", cents: 3000 },
@@ -106,7 +109,14 @@ describe("las tres fichas", () => {
     createFromEntry(db, luz, "MONTHLY", ctx);
     const s = spending();
     // 12,99 + 119,88 / 12 = 12,99 + 9,99
-    expect(s.subscriptions).toEqual({ monthlyCents: 2298, count: 2, proratedCount: 1 });
+    // Este mes solo se ha cargado la mensual: la ficha es lo cargado y las tres suman el mes (022).
+    expect(s.subscriptions).toEqual({
+      cents: 1299,
+      monthlyCents: 2298,
+      count: 2,
+      proratedCount: 1,
+    });
+    expect((s.loans?.cents ?? 0) + (s.subscriptions.cents ?? 0) + s.rest.cents).toBe(s.totalCents);
     expect(s.rest).toEqual({ cents: 6000, top: { categoryId: "casa", name: "Casa", cents: 6000 } });
   });
 

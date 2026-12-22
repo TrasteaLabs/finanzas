@@ -1,10 +1,15 @@
-import { GOAL_TEXTS, goalsProgress, goalText, sharedText } from "@finanzas/panel";
+import {
+  GOAL_TEXTS,
+  goalsProgress,
+  goalText,
+  parsePositiveMoney,
+  sharedText,
+} from "@finanzas/panel";
 import type { GoalView, PlanResponse } from "@finanzas/schema";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { Cristal, campo, Hoja, Pildora, Texto as Text, Tocable, texto, useTema } from "../cristal";
 import type { PanelApi } from "./client";
-import { eurosToCents } from "./Techo";
 
 export type PlanApi = Pick<
   PanelApi,
@@ -48,7 +53,7 @@ function NuevoObjetivo({
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    const cents = eurosToCents(target);
+    const cents = parsePositiveMoney(target);
     if (name.trim() === "") return setError("Ponle un nombre al objetivo");
     if (cents === null) return setError("La meta tiene que ser mayor que 0");
     if (due !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(due)) {
@@ -135,7 +140,7 @@ function ObjetivoHoja({
   const [error, setError] = useState<string | null>(null);
 
   function edit() {
-    const cents = eurosToCents(target);
+    const cents = parsePositiveMoney(target);
     if (name.trim() === "") return setError("Ponle un nombre al objetivo");
     if (cents === null) return setError("La meta tiene que ser mayor que 0");
     if (due !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(due)) {
@@ -164,7 +169,7 @@ function ObjetivoHoja({
   }
 
   function moveAmount(kind: "save" | "release") {
-    const cents = eurosToCents(move);
+    const cents = parsePositiveMoney(move);
     if (cents === null) return setError("El importe tiene que ser mayor que 0");
     void run(async () => {
       const r =

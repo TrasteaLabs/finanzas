@@ -1,5 +1,10 @@
 import {
   alertText,
+  explainBalance,
+  explainCard,
+  explainNet,
+  explainNormal,
+  explainSpent,
   type HomeInput,
   homeView,
   type ReadyView,
@@ -59,7 +64,8 @@ function avisoImportante(panel: PanelResponse): string | null {
  * servidor anterior (sin `spending`), «cómo va el mes» del 013 ocupa el sitio del gasto.
  */
 function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
-  const spending = panel.spending ? spendingView(panel.spending) : null;
+  const gasto = panel.spending;
+  const spending = gasto ? spendingView(gasto, panel.period) : null;
   const tonos = new Map<string, string>();
   for (const l of spending?.year.legend ?? []) {
     if (l.categoryId !== null) tonos.set(l.categoryId, slotClass(l.slot));
@@ -76,8 +82,16 @@ function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
       <div className="inicio-rejilla">
         <div className="inicio-izq">
           <div className="o-gasto">
-            {spending ? (
-              <GastoMes view={spending} aviso={avisoImportante(panel)} />
+            {spending && gasto ? (
+              <GastoMes
+                view={spending}
+                aviso={avisoImportante(panel)}
+                explica={{
+                  total: explainSpent(gasto, panel.period),
+                  normal: explainNormal(gasto),
+                  ficha: (target) => explainCard(gasto, target, panel.period),
+                }}
+              />
             ) : (
               <MesCard view={view} />
             )}
@@ -93,14 +107,17 @@ function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
         </div>
         <div className="inicio-der">
           <div className="o-saldo">
-            <Saldo view={view} />
+            <Saldo view={view} explica={explainBalance(panel)} />
           </div>
           <div className="o-cuentas">
             <Cuentas view={view} />
           </div>
-          {view.worth && (
+          {view.worth && panel.netWorth && (
             <div className="o-patrimonio">
-              <PatrimonioCard worth={view.worth} />
+              <PatrimonioCard
+                worth={view.worth}
+                explica={explainNet(panel.netWorth, panel.today)}
+              />
             </div>
           )}
         </div>

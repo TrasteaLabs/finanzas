@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiRequestError } from "../api";
 import { fakeApi, renderWithApi } from "../testUtils";
-import { formatUnits, Investment, parseEuros, parseUnits } from "./Investment";
+import { formatUnits, Investment, parseUnits } from "./Investment";
 
 const TODAY = new Date("2026-11-12T10:00:00Z");
 
@@ -52,17 +52,6 @@ const fund = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("ayudas de números", () => {
-  it("parseEuros: 50, 50,5 y 50.25; nada más", () => {
-    expect(parseEuros("50")).toBe(5000);
-    expect(parseEuros(" 50,5 ")).toBe(5050);
-    expect(parseEuros("50.25")).toBe(5025);
-    expect(parseEuros("0,05")).toBe(5);
-    expect(parseEuros("")).toBeNull();
-    expect(parseEuros("50,555")).toBeNull();
-    expect(parseEuros("-5")).toBeNull();
-    expect(parseEuros("cincuenta")).toBeNull();
-  });
-
   it("parseUnits: hasta 6 decimales, sin perder ninguno", () => {
     expect(parseUnits("695,513")).toBe(695_513_000);
     expect(parseUnits("0.000001")).toBe(1);
@@ -113,6 +102,21 @@ describe("Investment", () => {
     await screen.findByText("Aportación guardada.");
     const put = calls.find((c) => c.key === "PUT /api/fund/rule");
     expect(put?.body).toEqual({ amountCents: 5050, weekday: 5 });
+  });
+
+  it("«7.500» son siete mil quinientos euros, no siete y medio", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = fakeApi({
+      "GET /api/fund": fund({ rule: null, planned: [] }),
+      "PUT /api/fund/rule": fund(),
+    });
+    renderWithApi(<Investment today={TODAY} />, api);
+    await screen.findByText("Aún no hay ninguna aportación programada.");
+    await user.type(screen.getByLabelText("Importe (€)"), "7.500");
+    await user.click(screen.getByRole("button", { name: "Programar" }));
+    await screen.findByText("Aportación guardada.");
+    const put = calls.find((c) => c.key === "PUT /api/fund/rule");
+    expect(put?.body).toMatchObject({ amountCents: 750_000 });
   });
 
   it("un importe que no es un importe no se manda", async () => {

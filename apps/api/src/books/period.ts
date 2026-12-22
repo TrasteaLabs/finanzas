@@ -4,7 +4,7 @@
  * natural con la nota `NO_PAYDAY`. Para un mes pedido que no tiene periodo de nómina (anterior al
  * primer cobro), el mes natural sin nota: es historia, no un aviso.
  */
-import { calendarPeriod, nextPayday, payPeriods, periodOf } from "@finanzas/ledger-engine";
+import { addDays, calendarPeriod, nextPayday, payPeriods, periodOf } from "@finanzas/ledger-engine";
 import type { Period } from "@finanzas/schema";
 import { loadContext, paydayCobros } from "../bills/month";
 import type { Db } from "../db/db";
@@ -15,6 +15,32 @@ import { shiftMonth } from "./dashboard";
 function paydayPeriods(db: Db, today: string): Period[] {
   const cobros = paydayCobros(loadContext(db, today));
   return payPeriods(cobros, today, nextPayday(cobros, today));
+}
+
+/**
+ * El periodo de `month`. Sin uno con ese nombre, el mes natural, sin contar ningún día dos veces: el
+ * de justo antes del primer cobro acaba la víspera; uno que ya ha empezado dentro de un periodo de
+ * nómina (la siguiente se retrasa, o un mes no hubo) es ese periodo; y uno futuro empieza cuando
+ * acaba el periodo en curso.
+ */
+function periodNamed(periods: readonly Period[], month: string, today: string): Period {
+  const named = periods.find((p) => p.month === month);
+  if (named !== undefined) return named;
+  const natural = calendarPeriod(month);
+  const around = periodOf(periods, natural.from);
+  if (around !== null) {
+    return natural.from <= today ? around : { ...natural, from: addDays(around.to, 1) };
+  }
+  const first = periods[0];
+  return first !== undefined && natural.from < first.from && natural.to >= first.from
+    ? { ...natural, to: addDays(first.from, -1) }
+    : natural;
+}
+
+/** El periodo de cada mes, leyendo la nómina una sola vez (los resultados piden hasta 8). */
+export function periodFinder(db: Db, today: string): (month: string) => Period {
+  const periods = getAppSettings(db).monthStart === "DAY_1" ? [] : paydayPeriods(db, today);
+  return (month) => periodNamed(periods, month, today);
 }
 
 /**
@@ -37,11 +63,9 @@ export function periodWithPrevious(
   const periods = paydayPeriods(db, today);
   if (periods.length === 0) return natural(target, "NO_PAYDAY");
   const found =
-    month === undefined
-      ? periodOf(periods, today)
-      : (periods.find((p) => p.month === month) ?? null);
-  if (found === null) return natural(target);
+    (month === undefined ? periodOf(periods, today) : null) ?? periodNamed(periods, target, today);
   const at = periods.indexOf(found);
+  if (at < 0) return { ...natural(target), period: found };
   return { period: found, previous: periods.slice(Math.max(0, at - n), at) };
 }
 

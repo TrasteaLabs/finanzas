@@ -1,6 +1,6 @@
 /**
  * `GET /api/dashboard?month=YYYY-MM` (requisito 5): por categoría, el total del mes y la media de
- * los 3 meses anteriores; y los totales de gasto e ingreso.
+ * los meses anteriores con datos, hasta 3 (`normal.ts`); y los totales de gasto e ingreso.
  *
  * - Solo `POSTED` y `RECONCILED` (regla 10), por fecha efectiva (regla 9), sin `TRANSFER` (y, por
  *   tanto, sin la cuenta puente). Las patas de una transferencia propuesta tampoco cuentan
@@ -23,6 +23,7 @@ import { FUND } from "../fund/config";
 import { UNCATEGORIZED_REVENUE_ID } from "../import/importer";
 import { listCategories } from "./categories";
 import { EFFECTIVE_DATE_SQL } from "./entries";
+import { averageCents, normalRanges } from "./normal";
 import { allReimbursements } from "./reimbursements";
 
 /** Mes `YYYY-MM` desplazado `delta` meses. */
@@ -31,9 +32,6 @@ export function shiftMonth(month: string, delta: number): string {
   const year = Math.floor(index / 12);
   return `${String(year).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
-
-/** División entre 3 redondeada al céntimo, mitades hacia arriba, con enteros. */
-export const averageOfThree = (sum: number) => Math.floor((2 * sum + 3) / 6);
 
 interface Totals {
   current: number;
@@ -104,15 +102,16 @@ export function dashboard(db: Db, month: string): DashboardResponse {
 
 /**
  * El dashboard de un rango (encargo 010): el mes natural o un periodo de nómina. `current` es lo que
- * se suma y `previous` los rangos con los que se hace la media (los 3 anteriores). `month` es el
- * nombre con el que se devuelve.
+ * se suma y `anteriores` los rangos candidatos para la media, del más viejo al más reciente: cuentan
+ * los que tienen datos y se divide entre ellos (022). `month` es el nombre con el que se devuelve.
  */
 export function dashboardRange(
   db: Db,
   month: string,
   current: DateRange,
-  previous: DateRange[],
+  anteriores: readonly DateRange[],
 ): DashboardResponse {
+  const previous = normalRanges(db, anteriores);
   const from = [current, ...previous].map((r) => r.from).sort()[0] as string;
   const until = nextDay(current.to);
   const inRange = (date: string, r: DateRange) => date >= r.from && date <= r.to;
@@ -157,7 +156,7 @@ export function dashboardRange(
 
   const result: DashboardCategory[] = [];
   for (const [key, t] of sums) {
-    const average = averageOfThree(t.previous);
+    const average = averageCents(t.previous, previous.length);
     if (t.current === 0 && average === 0) continue;
     const category = categories.get(key);
     result.push(

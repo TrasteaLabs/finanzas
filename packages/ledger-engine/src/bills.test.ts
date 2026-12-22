@@ -799,30 +799,40 @@ describe("freeUntilPayday (H8)", () => {
   ];
 
   it("saldo menos recibos, cuotas y a tus cuentas hasta la nómina; lo de después no cuenta", () => {
-    expect(freeUntilPayday(250000, items, "2026-12-04")).toEqual({
+    expect(freeUntilPayday(250000, items, "2026-12-04", "2026-11-19")).toEqual({
       balanceCents: 250000,
       billsCents: 9990,
       loansCents: 70000,
       ownCents: 20000,
       freeCents: 150010,
       count: 4,
+      counts: { bills: 2, loans: 1, own: 1 },
       until: "2026-12-04",
     });
   });
 
   it("el día de la nómina entra; negativo cuando falta dinero", () => {
-    const out = freeUntilPayday(50000, items, "2026-12-05");
+    const out = freeUntilPayday(50000, items, "2026-12-05", "2026-11-19");
     expect(out.count).toBe(5);
     expect(out.freeCents).toBe(50000 - 9990 - 99999 - 70000 - 20000);
     expect(out.freeCents).toBeLessThan(0);
   });
 
   it("sin nada pendiente, todo el saldo es libre", () => {
-    expect(freeUntilPayday(12345, [], "2026-12-04")).toMatchObject({ freeCents: 12345, count: 0 });
-    expect(freeUntilPayday(12345, items, "2026-11-01")).toMatchObject({
+    expect(freeUntilPayday(12345, [], "2026-12-04", "2026-11-19")).toMatchObject({
       freeCents: 12345,
       count: 0,
     });
+    expect(freeUntilPayday(12345, items, "2026-11-01", "2026-10-20")).toMatchObject({
+      freeCents: 12345,
+      count: 0,
+    });
+  });
+
+  it("con la nómina retrasada cuenta lo que vence hasta hoy, y sigue diciendo la fecha esperada (022)", () => {
+    const out = freeUntilPayday(250000, items, "2026-11-27", "2026-12-02");
+    expect(out).toMatchObject({ loansCents: 70000, billsCents: 9990, ownCents: 0, count: 3 });
+    expect(out.until).toBe("2026-11-27");
   });
 });
 

@@ -112,7 +112,8 @@ object WidgetRuntime {
       views.setTextViewText(id, text.orEmpty())
       views.setViewVisibility(id, if (text == null) android.view.View.GONE else android.view.View.VISIBLE)
     }
-    line(R.id.average, view.average)
+    line(R.id.range, view.range)
+    line(R.id.normal, view.normal)
     line(R.id.percent, view.percent)
     line(R.id.in_transit, view.inTransit)
     views.setTextViewText(R.id.footer, view.footer)

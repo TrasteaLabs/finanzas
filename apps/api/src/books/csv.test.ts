@@ -50,7 +50,7 @@ describe("entriesCsv", () => {
     expect(lines[0]).toBe(CSV_HEADER.join(";"));
     expect(CSV_HEADER.join(";")).toBe("Fecha;Cuenta;Concepto;Categoría;Importe;Estado");
     expect(lines[1]).toBe(
-      "2026-11-05;Cuenta del banco;Café del rincón;Supermercado;-12,50;Asentado",
+      "2026-11-05;Cuenta del banco;Café del rincón;Supermercado;-12,50;Confirmado",
     );
   });
 
@@ -58,8 +58,8 @@ describe("entriesCsv", () => {
     movement(db, "2026-11-05", -100, "A;B");
     movement(db, "2026-11-06", -200, 'Dijo "hola"');
     const lines = rows(entriesCsv(db, {}));
-    expect(lines).toContain('2026-11-06;Cuenta del banco;"Dijo ""hola""";;-2,00;Asentado');
-    expect(lines).toContain('2026-11-05;Cuenta del banco;"A;B";;-1,00;Asentado');
+    expect(lines).toContain('2026-11-06;Cuenta del banco;"Dijo ""hola""";;-2,00;Confirmado');
+    expect(lines).toContain('2026-11-05;Cuenta del banco;"A;B";;-1,00;Confirmado');
   });
 
   it("los conceptos con =, +, - o @ delante llevan apóstrofo; el importe negativo no", () => {
@@ -69,18 +69,18 @@ describe("entriesCsv", () => {
     movement(db, "2026-11-04", -400, "@alguien");
     movement(db, "2026-11-05", -500, '=A;"B"');
     const lines = rows(entriesCsv(db, {}));
-    expect(lines).toContain("2026-11-01;Cuenta del banco;'=1+1;;-1,00;Asentado");
-    expect(lines).toContain("2026-11-02;Cuenta del banco;'+34 600;;-12,34;Asentado");
-    expect(lines).toContain("2026-11-03;Cuenta del banco;'-;;-3,00;Asentado");
-    expect(lines).toContain("2026-11-04;Cuenta del banco;'@alguien;;-4,00;Asentado");
-    expect(lines).toContain(`2026-11-05;Cuenta del banco;"'=A;""B""";;-5,00;Asentado`);
+    expect(lines).toContain("2026-11-01;Cuenta del banco;'=1+1;;-1,00;Confirmado");
+    expect(lines).toContain("2026-11-02;Cuenta del banco;'+34 600;;-12,34;Confirmado");
+    expect(lines).toContain("2026-11-03;Cuenta del banco;'-;;-3,00;Confirmado");
+    expect(lines).toContain("2026-11-04;Cuenta del banco;'@alguien;;-4,00;Confirmado");
+    expect(lines).toContain(`2026-11-05;Cuenta del banco;"'=A;""B""";;-5,00;Confirmado`);
   });
 
   it("la categoría y la cuenta también llevan apóstrofo", () => {
     movement(db, "2026-11-01", -100, "Algo", { category: "supermercado" });
     db.exec("UPDATE categories SET name = '=Super' WHERE id = 'supermercado'");
     db.exec(`UPDATE accounts SET name = '+Banco' WHERE id = '${BANK}'`);
-    expect(rows(entriesCsv(db, {}))[1]).toBe("2026-11-01;'+Banco;Algo;'=Super;-1,00;Asentado");
+    expect(rows(entriesCsv(db, {}))[1]).toBe("2026-11-01;'+Banco;Algo;'=Super;-1,00;Confirmado");
   });
 
   it("periodo vacío: solo la cabecera", () => {

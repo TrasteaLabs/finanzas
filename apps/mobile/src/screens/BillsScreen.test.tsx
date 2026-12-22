@@ -97,8 +97,8 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
 
   it("lo que queda con su barra «Pagado», libre, la banda de propuestas y los grupos por estado", async () => {
     pintar();
-    await screen.findByText("Queda por pagar de recibos");
-    const hero = screen.getByLabelText(/Queda por pagar de recibos 103,90/);
+    await screen.findByText("Queda por pagar");
+    const hero = screen.getByLabelText(/Queda por pagar 103,90/);
     expect(plain(hero.getAttribute("aria-label"))).toContain("Pagado 25 %: 35,00 € de 138,90 €");
     expect(screen.getByRole("progressbar").getAttribute("aria-label")).toContain("Pagado 25 %");
     expect(hasText("2 posibles recibos nuevos")).toHaveLength(1);
@@ -117,7 +117,7 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
   it("cambia de mes pidiendo el mes que toca", async () => {
     const a = api();
     pintar(a);
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("‹"));
     await waitFor(() => expect(a.getBills).toHaveBeenLastCalledWith("2026-10"));
   });
@@ -138,7 +138,7 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
       }),
     );
     expect(await screen.findByText(/Necesito al menos 3 meses/)).toBeTruthy();
-    expect(screen.queryByText("Queda por pagar de recibos")).toBeNull();
+    expect(screen.queryByText("Queda por pagar")).toBeNull();
   });
 
   it("sin recibos este mes pero con historial: remite a los posibles recibos", async () => {
@@ -161,14 +161,14 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
 
   it("sin nómina: la tarjeta de libre pide elegirla y no inventa la cifra; sin saldo, lo dice", async () => {
     pintar(api({ getBills: async () => ok(mesRecibos({ payday: null, free: null })) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     expect(hasText("—")).toHaveLength(1);
     expect(
       plain(screen.getByLabelText(/^Libre hasta la nómina\./).getAttribute("aria-label")),
     ).toContain("Aún no sé cuándo cobras");
     cleanup();
     pintar(api({ getBills: async () => ok(mesRecibos({ free: null })) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     expect(
       plain(screen.getByLabelText(/^Libre hasta la nómina\./).getAttribute("aria-label")),
     ).toContain("No sé el saldo de esa cuenta");
@@ -187,7 +187,7 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
           ),
       }),
     );
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     expect(hasText("Te faltan 214,30 €")).toHaveLength(1);
     expect(hasPart("se retrasa")).toHaveLength(1);
   });
@@ -214,8 +214,9 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
           ok(mesRecibos({ loans: [cuota], own: [propia], bills: [parado, ...mesRecibos().bills] })),
       }),
     );
-    await screen.findByText("Queda por pagar de recibos");
-    expect(hasPart("Cuotas de préstamo")).toHaveLength(1);
+    await screen.findByText("Queda por pagar");
+    // Dos: la pestaña y el título del apartado se llaman igual.
+    expect(hasPart("Préstamos")).toHaveLength(2);
     expect(hasText("Las cuotas se gestionan en Patrimonio.")).toHaveLength(1);
     expect(hasText("No es gasto: es dinero que pasa a otra cuenta tuya.")).toHaveLength(1);
     expect(screen.getByLabelText(/Gimnasio viejo: Parado/)).toBeTruthy();
@@ -231,7 +232,7 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
     expect(hasPart("El servidor respondió 503.")).toHaveLength(1);
     expect(screen.queryByText(/El servidor de casa no contesta/)).toBeNull();
     fireEvent.click(screen.getByText("Reintentar"));
-    expect(await screen.findByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
   });
 });
 
@@ -249,7 +250,7 @@ describe("Recibos en el móvil: sin conexión (011, H10)", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/No he podido calcular/)).toBeNull();
     fireEvent.click(screen.getByText("Reintentar"));
-    expect(await screen.findByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
     expect(screen.queryByText(/El servidor de casa no contesta/)).toBeNull();
   });
 
@@ -283,7 +284,7 @@ describe("Recibos en el móvil: sin conexión (011, H10)", () => {
       .mockResolvedValueOnce(mal("No llego al servidor."))
       .mockResolvedValue(ok(mesRecibos()));
     pintar(api({ getBills }));
-    expect(await screen.findByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
     // Nada recarga solo: se fuerza quitando un recibo, que recarga el mes.
     fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
     await screen.findByText(/Sube: de 39,90 € a 42,90 €/);
@@ -293,11 +294,11 @@ describe("Recibos en el móvil: sin conexión (011, H10)", () => {
         /El servidor de casa no contesta\. Te enseño los recibos de las \d\d:\d\d\./,
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(screen.getByText("Queda por pagar")).toBeTruthy();
     expect(screen.queryByText(/No he podido calcular/)).toBeNull();
     fireEvent.click(screen.getByText("Reintentar"));
     await waitFor(() => expect(screen.queryByText(/El servidor de casa no contesta/)).toBeNull());
-    expect(screen.getByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(screen.getByText("Queda por pagar")).toBeTruthy();
   });
 
   it("al cambiar de mes sin red no se enseñan los datos de otro mes", async () => {
@@ -306,10 +307,10 @@ describe("Recibos en el móvil: sin conexión (011, H10)", () => {
       .mockResolvedValueOnce(ok(mesRecibos()))
       .mockResolvedValue(mal("No llego al servidor."));
     pintar(api({ getBills }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("›"));
     expect(await screen.findByText(/Reintenta cuando vuelva/)).toBeTruthy();
-    expect(screen.queryByText("Queda por pagar de recibos")).toBeNull();
+    expect(screen.queryByText("Queda por pagar")).toBeNull();
   });
 });
 
@@ -318,7 +319,7 @@ describe("Recibos en el móvil: los logos", () => {
     const m = mesRecibos();
     const netflix = filaRecibo({ id: "netflix", name: "Netflix", dueOn: "2026-11-20" });
     pintar(api({ getBills: async () => ok({ ...m, bills: [...m.bills, netflix] }) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     // Otros dibujos de la pantalla también usan Path: se busca el de Netflix por su color.
     const hex = marcaDe("Netflix")?.hex;
     expect(hex).toBeTruthy();
@@ -353,7 +354,7 @@ describe("Recibos en el móvil: el color del logo (015)", () => {
           } as never),
       }),
     );
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     await waitFor(() => {
       const circulo = hasText("A")[0]?.parentElement as HTMLElement;
       expect(getComputedStyle(circulo).borderTopColor).toBe("rgb(18, 52, 86)");
@@ -364,7 +365,7 @@ describe("Recibos en el móvil: el color del logo (015)", () => {
 describe("Recibos en el móvil: la agenda (H7)", () => {
   it("un renglón por día con recibos, hoy marcado y el día de cobrar", async () => {
     pintar();
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("Agenda"));
     expect(await screen.findByTestId("dia-2026-11-15")).toBeTruthy();
     expect(plain(screen.getByTestId("dia-2026-11-15").textContent)).toContain("hoy");
@@ -382,7 +383,7 @@ describe("Recibos en el móvil: la agenda con días del mes siguiente", () => {
     const m = mesRecibos();
     const sig = filaRecibo({ id: "seguro", name: "Seguro anual", dueOn: "2026-12-03" });
     pintar(api({ getBills: async () => ok({ ...m, upcoming: [sig] }) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("Agenda"));
     expect(await screen.findByTestId("dia-2026-12-03")).toBeTruthy();
     expect(hasPart("Cargos en 3 días en noviembre")).toHaveLength(1);
@@ -392,7 +393,7 @@ describe("Recibos en el móvil: la agenda con días del mes siguiente", () => {
 describe("Recibos en el móvil: las hojas", () => {
   it("la hoja de un recibo: estado, subida, cargos y «No es un recibo» lo quita y recarga", async () => {
     const { a } = pintar();
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
     expect(await screen.findByText(/Sube: de 39,90 € a 42,90 €/)).toBeTruthy();
     expect(
@@ -406,7 +407,7 @@ describe("Recibos en el móvil: las hojas", () => {
 
   it("un fallo al quitar se enseña y no cierra la hoja", async () => {
     pintar(api({ deleteBill: async () => mal("No va.") }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
     fireEvent.click(await screen.findByText("No es un recibo"));
     expect(await screen.findByText("No va.")).toBeTruthy();
@@ -414,7 +415,7 @@ describe("Recibos en el móvil: las hojas", () => {
 
   it("no poder leer los cargos se dice sin romper la hoja", async () => {
     pintar(api({ getBill: async () => mal("Sin red.") }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
     expect(await screen.findByText(/No he podido leer los cargos \(Sin red.\)/)).toBeTruthy();
   });
@@ -431,7 +432,7 @@ describe("Recibos en el móvil: las hojas", () => {
     const { onFicha, a } = pintar(
       api({ getBills: async () => ok(mesRecibos({ loans: [cuota] })) }),
     );
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByLabelText(/Hipoteca de prueba: Pendiente/));
     fireEvent.click(await screen.findByText("Abrir préstamo"));
     expect(onFicha).toHaveBeenCalledWith("h");
@@ -441,17 +442,24 @@ describe("Recibos en el móvil: las hojas", () => {
 
   it("el desglose de libre: la cuenta en una línea y que la nómina es estimada", async () => {
     pintar();
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByLabelText(/^Libre hasta la nómina\./));
-    expect(
-      await screen.findByText(/saldo de hoy 2\.500,00 € − recibos 103,90 € = 2\.396,10 €/),
-    ).toBeTruthy();
-    expect(hasPart("Sin contar el gasto del día a día")).toHaveLength(1);
+    expect(await screen.findByText("Saldo de hoy")).toBeTruthy();
+    expect(hasText("2.500,00 €")).toHaveLength(1);
+    expect(hasText("−103,90 €")).toHaveLength(1);
+    expect(hasPart("Tus otras cuentas y el gasto del día a día")).toHaveLength(1);
+  });
+
+  it("en otro mes no sale «libre»: es una cifra de hoy (022)", async () => {
+    pintar(api({ getBills: async () => ok(mesRecibos({ today: "2026-12-03" })) }));
+    await screen.findByText("Queda por pagar");
+    expect(screen.queryByLabelText(/^Libre hasta la nómina\./)).toBeNull();
+    expect(hasPart("del 1 al 30 nov")).toHaveLength(1);
   });
 
   it("el desglose sin nómina o sin saldo dice qué falta", async () => {
     pintar(api({ getBills: async () => ok(mesRecibos({ payday: null, free: null })) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByLabelText(/^Libre hasta la nómina\./));
     expect((await screen.findAllByText(/Aún no sé cuándo cobras/)).length).toBeGreaterThan(0);
   });
@@ -459,7 +467,7 @@ describe("Recibos en el móvil: las hojas", () => {
   it("las propuestas: Añadir crea el recibo y la quita; «No es un recibo» la descarta y Deshacer la devuelve", async () => {
     const dos = [propuestaRecibo(), propuestaRecibo({ key: "OTRA", bandCents: 0, name: "Otra" })];
     const { a } = pintar(api({ getBillProposals: async () => ok(dos) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("Revisar"));
     expect(await screen.findByText("Streamflix")).toBeTruthy();
     fireEvent.click(screen.getAllByText("Añadir")[0] as HTMLElement);
@@ -471,7 +479,7 @@ describe("Recibos en el móvil: las hojas", () => {
     await waitFor(() => expect(screen.queryByText("Streamflix")).toBeNull());
     // Recargar no desmonta la pantalla: la hoja sigue abierta con las demás propuestas.
     await waitFor(() => expect(a.getBills).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(screen.queryByText("Queda por pagar")).toBeTruthy();
     fireEvent.click(screen.getByText("No es un recibo"));
     await waitFor(() => expect(a.dismissProposal).toHaveBeenCalledWith("OTRA", 0));
     const deshacer = await screen.findByText("Deshacer");
@@ -485,17 +493,17 @@ describe("Recibos en el móvil: las hojas", () => {
 
   it("propuestas: vacío, error de lectura y error al añadir", async () => {
     pintar(api({ getBillProposals: async () => ok([]) }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("Revisar"));
     expect(await screen.findByText("No he visto nada nuevo que se repita.")).toBeTruthy();
     cleanup();
     pintar(api({ getBillProposals: async () => mal("Sin red.") }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("Revisar"));
     expect(await screen.findByText("Sin red.")).toBeTruthy();
     cleanup();
     pintar(api({ createBill: async () => mal("Ya no existe.") }));
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     fireEvent.click(screen.getByText("Revisar"));
     fireEvent.click(await screen.findByText("Añadir"));
     expect(await screen.findByText("Ya no existe.")).toBeTruthy();

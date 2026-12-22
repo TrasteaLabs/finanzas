@@ -94,11 +94,32 @@ describe("Worth: Patrimonio", () => {
     expect(screen.getByText(/datos de las 07:02/)).toBeTruthy();
     const card = screen.getByRole("button", { name: /Hipoteca de prueba/ });
     expect(within(card).getByText(`−142.518${NB}€`)).toBeTruthy();
-    expect(within(card).getByRole("progressbar", { name: /^Pagado 15/ })).toBeTruthy();
+    expect(within(card).getByRole("progressbar", { name: /^Devuelto el 15/ })).toBeTruthy();
     expect(within(card).getByText("Quedan 254 cuotas · acaba el 31 ene 2048")).toBeTruthy();
     expect(screen.getByText("valor del 14 mar")).toBeTruthy();
     expect(screen.getByText(/valor del 2 oct · ya es viejo/)).toBeTruthy();
     expect(screen.getByText("Fondo de MyInvestor")).toBeTruthy();
+  });
+
+  it("un préstamo a medias enseña tu parte, la misma que suma en Debo, y de cuánto en total (022)", async () => {
+    const { api } = fakeApi({
+      "GET /api/net-worth": worth({
+        loans: [loan({ sharePct: 50, pendingCents: 1_000_000, myPendingCents: 500_000 })],
+        debtsCents: 500_000,
+      }),
+    });
+    renderWithApi(<Worth />, api);
+    const card = await screen.findByRole("button", { name: /Hipoteca de prueba/ });
+    expect(within(card).getByText(`−5.000${NB}€`)).toBeTruthy();
+    expect(within(card).getByText(`de 10.000${NB}€ en total`)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "De dónde sale: Debo" }));
+    const hoja = screen.getByRole("dialog", { name: "Debo" });
+    // Fuera de la tarjeta de cristal, que la encerraría.
+    expect(hoja.closest(".cristal")).toBeNull();
+    expect(
+      within(hoja).getByRole("link", { name: /Hipoteca de prueba, tu parte: 50/ }),
+    ).toBeTruthy();
+    expect(within(hoja).getAllByText(`5.000,00${NB}€`)).toHaveLength(3);
   });
 
   it("la tarjeta de un préstamo se abre con el teclado y lleva a su ficha", async () => {

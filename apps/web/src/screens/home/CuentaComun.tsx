@@ -1,4 +1,10 @@
-import { GOAL_TEXTS, goalsProgress, goalText, sharedText } from "@finanzas/panel";
+import {
+  GOAL_TEXTS,
+  goalsProgress,
+  goalText,
+  parsePositiveMoney,
+  sharedText,
+} from "@finanzas/panel";
 import type { GoalView, PlanResponse } from "@finanzas/schema";
 import { useId, useState } from "react";
 import { useApi } from "../../ApiContext";
@@ -12,7 +18,6 @@ import {
   saveToGoal,
 } from "../../api";
 import { Cristal, Hoja, Pildora } from "../../cristal";
-import { eurosToCents } from "./Techo";
 
 const problem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -56,7 +61,7 @@ function NuevoObjetivo({ onClose, onDone }: { onClose: () => void; onDone: () =>
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    const cents = eurosToCents(target);
+    const cents = parsePositiveMoney(target);
     if (name.trim() === "") return setError("Ponle un nombre al objetivo");
     if (cents === null) return setError("La meta tiene que ser mayor que 0");
     try {
@@ -146,7 +151,7 @@ function ObjetivoHoja({
   }
 
   function moveAmount(kind: "save" | "release") {
-    const cents = eurosToCents(move);
+    const cents = parsePositiveMoney(move);
     if (cents === null) return setError("El importe tiene que ser mayor que 0");
     void run(async () => {
       await (kind === "save" ? saveToGoal : releaseFromGoal)(api, goal.id, cents);
@@ -155,7 +160,7 @@ function ObjetivoHoja({
   }
 
   function edit() {
-    const cents = eurosToCents(target);
+    const cents = parsePositiveMoney(target);
     if (cents === null) return setError("La meta tiene que ser mayor que 0");
     void run(
       () => patchGoal(api, goal.id, { name, targetCents: cents, dueOn: due === "" ? null : due }),

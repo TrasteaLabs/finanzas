@@ -51,7 +51,7 @@ const detail = (over: Partial<MonthDetailResponse> = {}): MonthDetailResponse =>
     },
     {
       categoryId: null,
-      name: "Sin clasificar",
+      name: "Sin categoría",
       color: null,
       totalCents: 20000,
       normalCents: 0,
@@ -78,11 +78,13 @@ describe("Mes: «¿en qué se me ha ido?» (014)", () => {
     renderWithApi(<Mes />, api);
     expect(await screen.findByRole("heading", { name: "Gasto de noviembre" })).toBeTruthy();
     expect(norm(screen.getByTestId("mes-total").textContent)).toBe(norm(formatCents(50000)));
-    expect(screen.getByText(norm(`Lo normal: ${formatEuros(45000)}`))).toBeTruthy();
+    expect(
+      screen.getByText(norm(`Lo normal en un mes entero: ${formatEuros(45000)}`)),
+    ).toBeTruthy();
     const filas = screen.getAllByTestId("mes-categoria");
     expect(filas.map((f) => f.querySelector(".mc-n")?.textContent)).toEqual([
       "Comida",
-      "Sin clasificar",
+      "Sin categoría",
     ]);
     expect(norm(filas[0]?.textContent)).toContain(norm(`${formatEuros(10000)} más que lo normal`));
     expect(screen.getByRole("link", { name: "Volver a Inicio" }).getAttribute("href")).toBe(

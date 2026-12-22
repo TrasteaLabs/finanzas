@@ -6,7 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeApi, renderWithApi } from "../../testUtils";
 import { CuentaComunAjustes } from "./Plan";
-import { eurosToCents } from "./Techo";
 
 afterEach(cleanup);
 
@@ -64,15 +63,6 @@ const show = (routes: Record<string, unknown>) => {
   renderWithApi(<CuentaComunAjustes />, f.api);
   return f;
 };
-
-describe("eurosToCents", () => {
-  it("acepta coma o punto, hasta dos decimales, y nada más", () => {
-    expect(eurosToCents("450")).toBe(45_000);
-    expect(eurosToCents(" 450,5 ")).toBe(45_050);
-    expect(eurosToCents("1.5")).toBe(150);
-    for (const bad of ["", "0", "abc", "1,234", "-3"]) expect(eurosToCents(bad)).toBeNull();
-  });
-});
 
 describe("Cuenta común en Ajustes", () => {
   it("si el plan no carga, no sale la tarjeta", async () => {

@@ -51,7 +51,7 @@ test("Recibos: añadir un posible recibo, ver el mes, la hoja y «libre», con t
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/recibos$/);
   await expect(page.getByRole("heading", { name: "Recibos", level: 2 })).toBeVisible();
-  await expect(page.getByText("Queda por pagar de recibos")).toBeVisible();
+  await expect(page.getByText("Queda por pagar")).toBeVisible();
 
   // Posibles recibos: la banda abre la hoja y «Añadir» se pulsa con el teclado.
   const proposals = (await (
@@ -91,7 +91,7 @@ test("Recibos: añadir un posible recibo, ver el mes, la hoja y «libre», con t
     expect(res.status()).toBe(201);
   }
   await page.reload();
-  await expect(page.getByText("Queda por pagar de recibos")).toBeVisible();
+  await expect(page.getByText("Queda por pagar")).toBeVisible();
   const mes = (await (await page.request.get("/api/bills", { headers: auth })).json()) as {
     bills: Array<{ id: string; name: string; status: string }>;
     totals: { bills: { paidCents: number; leftCents: number } };
@@ -139,8 +139,8 @@ test("Recibos: añadir un posible recibo, ver el mes, la hoja y «libre», con t
   await libre.focus();
   await page.keyboard.press("Enter");
   const desglose = page.getByRole("dialog", { name: "Libre hasta la nómina" });
-  await expect(desglose.getByText("= Libre")).toBeVisible();
-  await expect(desglose.getByText("Sin contar el gasto del día a día.")).toBeVisible();
+  await expect(desglose.getByText("De qué se compone")).toBeVisible();
+  await expect(desglose.getByText(/el gasto del día a día/)).toBeVisible();
   expect(mes.free).not.toBeNull();
   await quieta(page);
   await page.screenshot({ path: resolve(CAPTURAS, "libre-claro.png") });

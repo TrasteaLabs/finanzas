@@ -1,14 +1,16 @@
 import {
   BILL_TEXTS,
   type BillTab,
-  billsSummary,
+  billsRange,
   billTabs,
   dayName,
+  explainBills,
   formatCents,
   freeSummary,
   inBillTab,
   monthTitle,
   noBillsMonthText,
+  showsFree,
   spoken,
 } from "@finanzas/panel";
 import type { BillRow, BillsMonth } from "@finanzas/schema";
@@ -26,6 +28,7 @@ import {
   texto,
   useTema,
 } from "../../cristal";
+import { CifraTocable, HojaExplica } from "../../explica";
 import type { BillsApi } from "../BillsScreen";
 import { BarraPagado } from "../WorthScreen";
 import { styles } from "./estilos";
@@ -36,7 +39,12 @@ import { HojaRecibo } from "./HojaRecibo";
 
 const MIN_MONTHS = 3;
 
-type Abierta = { kind: "bill"; row: BillRow } | { kind: "free" } | { kind: "proposals" } | null;
+type Abierta =
+  | { kind: "bill"; row: BillRow }
+  | { kind: "free" }
+  | { kind: "left" }
+  | { kind: "proposals" }
+  | null;
 
 export function Listo({
   m,
@@ -65,14 +73,14 @@ export function Listo({
   const [pestana, setPestana] = useState<BillTab>(ver);
   const todas = [...m.bills, ...m.loans, ...m.own];
   const pestanas = billTabs(todas, topOf);
-  const elegida = pestanas.find((p) => p.tab === pestana);
+  const elegida =
+    pestanas.find((p) => p.tab === pestana) ?? (pestanas[0] as (typeof pestanas)[number]);
   const deja = (r: BillRow) => inBillTab(r, pestana, topOf);
   const recibos = m.bills.filter(deja);
   const tarde = recibos.filter((r) => r.status === "LATE");
   const pendientes = recibos.filter((r) => r.status === "PENDING");
   const pagados = recibos.filter((r) => r.status === "PAID");
   const parados = recibos.filter((r) => r.status === "STOPPED" || r.status === "NOT_THIS_MONTH");
-  const { pct, label } = billsSummary(m.totals.bills.paidCents, m.totals.bills.leftCents);
   const poco = m.historyMonths < MIN_MONTHS && todas.length === 0;
   const suma = (rs: readonly BillRow[]) =>
     rs.reduce(
@@ -118,40 +126,60 @@ export function Listo({
         </Cristal>
       ) : (
         <>
+          <View style={styles.pestanas} testID="pestanas-recibos">
+            <View style={styles.pildoras}>
+              {pestanas.map((p) => (
+                <Pildora
+                  key={p.tab}
+                  label={`${p.label} ${p.count}`}
+                  mini
+                  elegida={pestana === p.tab}
+                  accessibilityLabel={`${p.label}: ${p.count}, ${p.monthly}`}
+                  onPress={() => setPestana(p.tab)}
+                />
+              ))}
+            </View>
+            <Text style={tx.sub}>{elegida.monthly}</Text>
+          </View>
           <Cristal halo>
             {/* La cifra de la pantalla, en cristal con su halo (013); sin desenfoque fuera de Inicio. */}
-            <View
-              style={styles.hero}
-              accessible
-              accessibilityLabel={spoken(
-                `${BILL_TEXTS.left} ${formatCents(m.totals.bills.leftCents)}. ${label}.`,
+            <CifraTocable
+              titulo={<Text style={[tx.boton, { color: tx.sub.color }]}>{elegida.leftTitle}</Text>}
+              etiqueta={spoken(
+                `${elegida.leftTitle} ${formatCents(elegida.leftCents)}, ${billsRange(m.month)}. ${elegida.what}. ${elegida.paidLabel}`,
               )}
+              onPress={() => setAbierta({ kind: "left" })}
+              style={styles.hero}
             >
-              <Text style={[tx.boton, { color: tx.sub.color }]}>{BILL_TEXTS.left}</Text>
-              <Cifra cents={m.totals.bills.leftCents} />
-              <BarraPagado pct={pct} frase={label} />
-              <LineaDatos tramos={[`${m.bills.length} recibos`]} />
-            </View>
+              <Cifra cents={elegida.leftCents} />
+              <BarraPagado pct={elegida.pct} frase={elegida.paidLabel} />
+              <LineaDatos tramos={[billsRange(m.month), elegida.what]} />
+            </CifraTocable>
           </Cristal>
-          <Tocable
-            onPress={() => setAbierta({ kind: "free" })}
-            accessibilityLabel={spoken(`${BILL_TEXTS.free}. ${libre}`)}
-            style={[styles.libre, { backgroundColor: t.c.chip }]}
-          >
-            <Text style={tx.sub}>{BILL_TEXTS.free}</Text>
-            <Text style={tx.pantalla}>
-              {m.free
-                ? m.free.freeCents < 0
-                  ? `Te faltan ${formatCents(-m.free.freeCents)}`
-                  : formatCents(m.free.freeCents)
-                : "—"}
-            </Text>
-            <Text style={tx.sub}>
-              {m.payday
-                ? `hasta el ${dayName(m.payday.on)} (estimada)${m.payday.late ? " · se retrasa" : ""}`
-                : BILL_TEXTS.noPayday}
-            </Text>
-          </Tocable>
+          {showsFree(m) && (
+            <Tocable
+              onPress={() => setAbierta({ kind: "free" })}
+              accessibilityLabel={spoken(`${BILL_TEXTS.free}. ${libre}`)}
+              style={[styles.libre, { backgroundColor: t.c.chip }]}
+            >
+              <Text style={tx.sub}>{BILL_TEXTS.free}</Text>
+              <Text style={tx.pantalla}>
+                {m.free
+                  ? m.free.freeCents < 0
+                    ? `Te faltan ${formatCents(-m.free.freeCents)}`
+                    : formatCents(m.free.freeCents)
+                  : "—"}
+              </Text>
+              <Text style={tx.sub}>
+                {m.payday
+                  ? `hasta el ${dayName(m.payday.on)} (estimada)${m.payday.late ? " · se retrasa" : ""}`
+                  : BILL_TEXTS.noPayday}
+              </Text>
+              {m.free?.accountName && (
+                <Text style={tx.sub}>Mira solo {m.free.accountName}, donde cobras.</Text>
+              )}
+            </Tocable>
+          )}
           {m.proposalsCount > 0 && (
             <Banda
               texto={
@@ -168,21 +196,6 @@ export function Listo({
               />
             </Banda>
           )}
-          <View style={styles.pestanas} testID="pestanas-recibos">
-            <View style={styles.pildoras}>
-              {pestanas.map((p) => (
-                <Pildora
-                  key={p.tab}
-                  label={`${p.label} ${p.count}`}
-                  mini
-                  elegida={pestana === p.tab}
-                  accessibilityLabel={`${p.label}: ${p.count}, ${p.monthly}`}
-                  onPress={() => setPestana(p.tab)}
-                />
-              ))}
-            </View>
-            {elegida && pestana !== "ALL" && <Text style={tx.sub}>{elegida.monthly}</Text>}
-          </View>
           {vista === "agenda" ? (
             <Agenda m={m} rows={[...todas, ...m.upcoming].filter(deja)} onOpen={abrir} />
           ) : (
@@ -242,6 +255,13 @@ export function Listo({
           onQuitado={recargar}
           onClose={() => setAbierta(null)}
           onFicha={onFicha}
+        />
+      )}
+      {abierta?.kind === "left" && (
+        <HojaExplica
+          e={explainBills(elegida, todas.filter(deja), billsRange(m.month))}
+          onIr={(t) => (t.kind === "loan" ? () => onFicha(t.id) : null)}
+          onClose={() => setAbierta(null)}
         />
       )}
       {abierta?.kind === "free" && <HojaLibre m={m} onClose={() => setAbierta(null)} />}

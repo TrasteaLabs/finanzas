@@ -80,7 +80,7 @@ describe("alertText (H10, H16)", () => {
   it("escribe una frase con cifra para cada tipo, con importes con signo y €", () => {
     expect(alertText(view(PACE)).title).toBe("Vas un 31 % por encima de tu gasto habitual");
     expect(alertText(view(PACE)).detail).toBe(
-      "Llevas 1.284,50 € este mes; a estas alturas solías llevar 980,00 €. Sobre todo en Comida.",
+      "Llevas 1.284,50 € este mes, sin préstamos ni lo que falta por clasificar; a estas alturas solías llevar 980,00 €. Sobre todo en Comida.",
     );
     expect(alertText(view({ ...PACE, topCategory: null } as AlertFactsText)).detail).not.toContain(
       "Sobre todo",
@@ -200,7 +200,7 @@ describe("weekLines (H13)", () => {
   it("da entre 4 y 6 líneas con todo", () => {
     const lines = weekLines(week);
     expect(lines).toEqual([
-      "Gastaste 214,60 € del 16 nov al 22 nov, un 12 % más que la media de las 4 anteriores.",
+      "Gastaste 214,60 € del 16 nov al 22 nov, sin préstamos ni lo que falta por clasificar, un 12 % más que la media de las 4 anteriores.",
       "Se cobraron 3 recibos y cuotas por 120,00 €.",
       "Esta semana vienen 4 recibos por 1.209,30 €.",
       "Salieron 2 avisos y 1 sigue abierto.",
@@ -249,13 +249,13 @@ describe("weekLines (H13)", () => {
       good: [],
     });
     expect(lines).toEqual([
-      "Gastaste 214,60 € del 16 nov al 22 nov.",
+      "Gastaste 214,60 € del 16 nov al 22 nov, sin préstamos ni lo que falta por clasificar.",
       "No se cobró ningún recibo ni cuota.",
       "Esta semana no viene ningún recibo.",
       "No salió ningún aviso.",
       "Tu patrimonio neto se queda igual.",
     ]);
-    expect(weekLines({ ...week, avg4Cents: 0 })[0]).toBe("Gastaste 214,60 € del 16 nov al 22 nov.");
+    expect(weekLines({ ...week, avg4Cents: 0 })[0]).toBe(lines[0]);
   });
 
   it("la notificación del lunes", () => {
@@ -339,7 +339,12 @@ describe("los avisos del 010 (techo y cuenta común)", () => {
 
   it("el techo al 90 % y al 100 % dicen cada uno lo suyo", () => {
     expect(alertText(view(CAP90)).title).toBe("Llevas el 90 % de tu techo de gasto");
-    expect(alertText(view(CAP90)).detail).toBe("900,00 € de 1.000,00 € en este periodo.");
+    expect(alertText(view(CAP90)).detail).toBe(
+      "900,00 € de 1.000,00 € en este periodo, sin préstamos ni lo que falta por clasificar.",
+    );
+    expect(alertText(view(CAP100)).detail).toBe(
+      "Llevas el 102 % de tu techo del periodo, sin préstamos ni lo que falta por clasificar.",
+    );
     expect(alertText(view(CAP100)).title).toBe(
       "Te has pasado del techo de gasto: 1.015,00 € de 1.000,00 €",
     );

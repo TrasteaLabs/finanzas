@@ -1,6 +1,6 @@
 /** El detalle del mes (encargo 014). Datos inventados. */
 import { describe, expect, it } from "vitest";
-import { formatCents, formatEuros } from "./format";
+import { formatCents, formatEuros, formatSignedCents } from "./format";
 import { type MonthDetailData, monthDetailView } from "./monthdetail";
 
 const cat = (
@@ -33,7 +33,7 @@ describe("monthDetailView", () => {
       title: "Gasto de noviembre",
       range: "del 1 al 30 nov",
       total: formatCents(50000),
-      normal: `Lo normal: ${formatEuros(45000)}`,
+      normal: `Lo normal en un mes entero: ${formatEuros(45000)}`,
       income: `Entraron ${formatEuros(200000)}`,
       previous: "2026-10",
       next: null,
@@ -51,9 +51,26 @@ describe("monthDetailView", () => {
     expect(payday.range).toBe("del 27 oct al 26 nov");
   });
 
+  it("«nuevo este mes» dice los meses que hay de verdad, y en el primero no lo dice", () => {
+    const compare = (over: object) =>
+      monthDetailView({
+        ...base,
+        ...over,
+        categories: [cat({ totalCents: 3000, normalCents: 0 })],
+      }).rows[0]?.compare;
+    expect(compare({ normalMonths: [1, 2] })).toBe(
+      "nuevo este mes: sin gasto en los 2 meses anteriores",
+    );
+    expect(compare({ normalMonths: [1] })).toBe("nuevo este mes: sin gasto en el mes anterior");
+    expect(compare({ normalCents: null })).toBe(
+      "aún no hay un mes entero antes con el que comparar",
+    );
+  });
+
   it("cada categoría con su barra, su marca y la comparación con lo normal", () => {
     const v = monthDetailView({
       ...base,
+      month: "2026-10",
       categories: [
         cat({ categoryId: "casa", name: "Casa", totalCents: 40000, normalCents: 20000 }),
         cat({ totalCents: 10000, normalCents: 10500 }),
@@ -61,19 +78,37 @@ describe("monthDetailView", () => {
         cat({ categoryId: "ropa", name: "Ropa", totalCents: 2000, normalCents: 8000 }),
         cat({ categoryId: "x", name: "X", totalCents: 0, normalCents: 0 }),
         cat({ categoryId: "y", name: "Y", totalCents: 10300, normalCents: 10000 }),
-        cat({ categoryId: null, name: "Sin clasificar", totalCents: -500, normalCents: 0 }),
+        cat({ categoryId: null, name: "Sin categoría", totalCents: -500, normalCents: 0 }),
       ],
     });
     expect(v.rows.map((r) => [r.key, r.part, r.mark, r.compare])).toEqual([
       ["casa", 1, 0.5, `${formatEuros(20000)} más que lo normal`],
       ["comida", 0.25, 10500 / 40000, "como siempre"],
-      ["ocio", 3000 / 40000, null, "nuevo este mes"],
+      ["ocio", 3000 / 40000, null, "nuevo este mes: sin gasto en los 3 meses anteriores"],
       ["ropa", 2000 / 40000, 0.2, `${formatEuros(6000)} menos que lo normal`],
       ["x", 0, null, "como siempre"],
       ["y", 10300 / 40000, 0.25, "como siempre"],
       ["sin", 0, null, "como siempre"],
     ]);
     expect(v.empty).toBeNull();
+  });
+
+  it("en el mes en curso no se dice «menos que lo normal»: la media es de meses enteros (022)", () => {
+    const v = monthDetailView({
+      ...base,
+      categories: [
+        cat({ categoryId: "casa", totalCents: 40000, normalCents: 20000 }),
+        cat({ categoryId: "ropa", totalCents: 2000, normalCents: 8000 }),
+        cat({ categoryId: "y", totalCents: 10300, normalCents: 10000 }),
+        cat({ categoryId: "ocio", totalCents: 3000, normalCents: 0 }),
+      ],
+    });
+    expect(v.rows.map((r) => r.compare)).toEqual([
+      `${formatEuros(20000)} más que lo normal`,
+      `lo normal en un mes entero: ${formatEuros(8000)}`,
+      `lo normal en un mes entero: ${formatEuros(10000)}`,
+      "nuevo este mes: sin gasto en los 3 meses anteriores",
+    ]);
   });
 
   it("detalles, comercios con sus veces y gastos con lo devuelto a la vista", () => {
@@ -111,11 +146,36 @@ describe("monthDetailView", () => {
       ],
     }).rows;
     expect(row?.details).toEqual([
-      { key: "restaurantes", name: "Restaurantes", value: formatEuros(5000) },
+      { key: "restaurantes", name: "Restaurantes", value: formatCents(5000) },
     ]);
     expect(row?.merchants.map((m) => m.count)).toEqual(["1 vez", "2 veces"]);
     expect(row?.entries[0]?.refund).toBe(`${formatCents(4000)} − ${formatCents(3000)} devueltos`);
     expect(row?.entries[1]?.refund).toBeNull();
+  });
+
+  it("lo que está fuera del análisis sale aparte, con su signo y su cuenta", () => {
+    const v = monthDetailView({
+      ...base,
+      excluded: [
+        {
+          id: "e1",
+          date: "2026-11-07",
+          description: "RECARGA INVENTADA",
+          accountId: "cuenta",
+          amountCents: -18000,
+        },
+      ],
+    });
+    expect(v.excluded).toEqual([
+      {
+        id: "e1",
+        date: "2026-11-07",
+        description: "RECARGA INVENTADA",
+        accountId: "cuenta",
+        value: formatSignedCents(-18000),
+        refund: null,
+      },
+    ]);
   });
 
   it("sin nada en ninguna categoría, sin barras", () => {

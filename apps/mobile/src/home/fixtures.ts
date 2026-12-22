@@ -713,7 +713,7 @@ export const gasto = (
   totalCents: 176840,
   normalCents: 150000,
   loans: { cents: 90000, count: 2, paidCount: 1 },
-  subscriptions: { monthlyCents: 2298, count: 2, proratedCount: 1 },
+  subscriptions: { cents: 2298, monthlyCents: 2298, count: 2, proratedCount: 1 },
   rest: { cents: 30000, top: { categoryId: "comida", name: "Comida", cents: 20000 } },
   year: {
     months: MESES_ANO,
@@ -728,7 +728,7 @@ export const gasto = (
         ),
       },
       { categoryId: "suscripciones", name: "Suscripciones", color: null, cents: enMes(11, 56840) },
-      { categoryId: null, name: "Sin clasificar", color: null, cents: enMes(10, 4000) },
+      { categoryId: null, name: "Sin categoría", color: null, cents: enMes(10, 4000) },
     ],
   },
   ...over,
@@ -787,7 +787,7 @@ export const detalleMes = (over: Record<string, unknown> = {}) => ({
     },
     {
       categoryId: null,
-      name: "Sin clasificar",
+      name: "Sin categoría",
       color: null,
       totalCents: 20000,
       normalCents: 0,

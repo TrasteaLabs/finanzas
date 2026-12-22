@@ -4,48 +4,47 @@ import java.util.TimeZone
 
 /** Lo ya calculado del widget de gasto; es lo que se guarda como instantánea. */
 data class SpendData(
-  /** `YYYY-MM`. */
-  val month: String,
+  /** El mismo periodo de Inicio: el mes natural o el de nómina. */
+  val period: PeriodData,
   val spentCents: Long,
-  val averageCents: Long,
+  /** «Lo normal» de Inicio; `null` sin meses anteriores. */
+  val normalCents: Long?,
   val inTransitCents: Long,
   val inTransitCount: Int,
 )
 
 data class AccountRow(val name: String, val balanceCents: Long)
 
-data class AccountsData(val accounts: List<AccountRow>)
+/** `totalCents` es el «Saldo total» de Inicio, no una suma hecha aquí. */
+data class AccountsData(val totalCents: Long, val accounts: List<AccountRow>)
 
 object Summaries {
   /**
    * Gasto del mes + lo «en camino»: borradores del móvil de tipo gasto (R10: no cuentan en el gasto
    * hasta que llega el extracto). La pata en borrador de un cajero no es `NOTIFICATION`, no entra.
    */
-  fun spend(dashboard: DashboardData, drafts: List<DraftEntry>): SpendData {
+  fun spend(panel: PanelData, drafts: List<DraftEntry>): SpendData {
     val inTransit = drafts.filter { it.origin == "NOTIFICATION" && it.type == "WITHDRAWAL" && it.amountCents < 0 }
     return SpendData(
-      month = dashboard.month,
-      spentCents = dashboard.expenseCents,
-      averageCents = dashboard.averageCents,
+      period = panel.period,
+      spentCents = panel.spentCents,
+      normalCents = panel.normalCents,
       inTransitCents = -inTransit.sumOf { it.amountCents },
       inTransitCount = inTransit.size,
     )
   }
 
-  /** Cuentas propias de activo; una que aún no se ha importado y está a 0 no dice nada. */
-  fun accounts(accounts: List<AccountData>): AccountsData =
-    AccountsData(
-      accounts
-        .filter { it.type == "ASSET" && (it.imported || it.balanceCents != 0L) }
-        .map { AccountRow(it.name, it.balanceCents) },
-    )
+  /** Cada cuenta con lo que cuenta en el saldo total (el fondo, a su precio): las filas lo suman. */
+  fun accounts(panel: PanelData): AccountsData = AccountsData(panel.totalCents, panel.accounts)
 }
 
 /** Textos del widget de gasto, listos para pintar. `null` = esa línea no se muestra. */
 data class SpendView(
   val title: String,
   val main: String,
-  val average: String?,
+  /** «del 1 al 30 nov», como en Inicio. */
+  val range: String?,
+  val normal: String?,
   val percent: String?,
   val inTransit: String?,
   val footer: String,
@@ -77,20 +76,32 @@ object Views {
     return MONTHS.getOrNull(index) ?: month
   }
 
+  /** «2026-11-05» → «5 nov». */
+  private fun shortDate(date: String): String =
+    "${date.takeLast(2).toIntOrNull() ?: date.takeLast(2)} ${monthName(date.take(7)).take(3)}"
+
+  /** Los días del periodo, con el mismo texto que la app (`periodRange` de `@finanzas/panel`). */
+  fun range(p: PeriodData): String {
+    if (p.late) return "desde el ${shortDate(p.from)}"
+    val from = if (p.from.take(7) == p.to.take(7)) shortDate(p.from).substringBefore(' ') else shortDate(p.from)
+    return "del $from al ${shortDate(p.to)}"
+  }
+
   fun spend(snapshot: Snapshot<SpendData>?, status: Status?, now: Long, tz: TimeZone): SpendView {
     val footer = Footer.of(status, snapshot?.fetchedAt, now, tz)
-    val data = snapshot?.data ?: return SpendView("Gasto del mes", "—", null, null, null, footer.text, footer.warning)
-    val hasAverage = data.averageCents > 0
+    val data = snapshot?.data ?: return SpendView("Gasto del mes", "—", null, null, null, null, footer.text, footer.warning)
+    val normal = data.normalCents?.takeIf { it > 0 }
     // Entero, con las mitades hacia arriba; sin decimales.
     val percent =
-      if (hasAverage) "${Math.floorDiv(data.spentCents * 100 + data.averageCents / 2, data.averageCents)} % de la media" else null
+      if (normal != null) "${Math.floorDiv(data.spentCents * 100 + normal / 2, normal)} % de lo normal" else null
     val inTransit =
       // Una sola línea corta: en un widget de 2×2 celdas no cabe más (el número de pagos se quedó fuera).
       if (data.inTransitCount > 0) "+ ${Money.format(data.inTransitCents)} en camino" else null
     return SpendView(
-      title = "Gasto de ${monthName(data.month)}",
+      title = "Gasto de ${monthName(data.period.month)}",
       main = Money.format(data.spentCents),
-      average = if (hasAverage) "Media: ${Money.format(data.averageCents)}" else null,
+      range = range(data.period),
+      normal = if (normal != null) "Lo normal: ${Money.format(normal)}" else null,
       percent = percent,
       inTransit = inTransit,
       footer = footer.text,
@@ -103,7 +114,7 @@ object Views {
   private const val STALE_MS = 48 * 60 * 60 * 1000L
 
   /**
-   * La línea del banco del widget «Saldo de cuentas», de `GET /api/bank/status`. Las mismas reglas que
+   * La línea del banco del widget «Saldo total», de `GET /api/bank/status`. Las mismas reglas que
    * la banda de la app: caducada o revocada, o más de 48 h sin sincronizar bien → «sin conexión»;
    * 15 días o menos para caducar → «Renovar … en N días». Una conexión que nunca se hizo no avisa.
    */
@@ -133,15 +144,14 @@ object Views {
     bank: Snapshot<BankData>? = null,
   ): AccountsView {
     val footer = Footer.of(status, snapshot?.fetchedAt, now, tz)
-    val data = snapshot?.data ?: return AccountsView("Saldo de cuentas", "—", emptyList(), null, bankLine(bank, now), footer.text, footer.warning)
+    val data = snapshot?.data ?: return AccountsView("Saldo total", "—", emptyList(), null, bankLine(bank, now), footer.text, footer.warning)
     // En el orden que eligió quien la usa (Ajustes > Cuentas, encargo 020), como en la app.
     val sorted = data.accounts
     val rows = sorted.take(MAX_ACCOUNT_ROWS).map { it.name to Money.format(it.balanceCents) }
     val hidden = sorted.size - rows.size
     return AccountsView(
-      title = "Saldo de cuentas",
-      // El total suma todas las cuentas, aunque no quepan en la lista.
-      total = Money.format(sorted.sumOf { it.balanceCents }),
+      title = "Saldo total",
+      total = Money.format(data.totalCents),
       rows = rows,
       more = if (hidden > 0) "y $hidden más" else null,
       bank = bankLine(bank, now),

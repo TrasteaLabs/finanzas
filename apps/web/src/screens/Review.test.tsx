@@ -522,7 +522,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
     const accept = await screen.findByRole("button", { name: "Aceptar" });
     fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-10" } });
     expect((await screen.findByTestId("review-rate")).textContent).toBe(
-      "Octubre de 2026: 13 % a revisión",
+      "Octubre de 2026: el 13 % necesitó tu ayuda",
     );
     fireEvent.click(await screen.findByRole("button", { name: "Aceptar" }));
     await screen.findByText(
@@ -531,7 +531,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
     expect(calls.some((c) => c.key === "POST /api/review/proposals/cp_7/accept")).toBe(true);
     await waitFor(() =>
       expect(screen.getByTestId("review-rate").textContent).toBe(
-        "Octubre de 2026: 15 % a revisión",
+        "Octubre de 2026: el 15 % necesitó tu ayuda",
       ),
     );
     expect(accept).toBeTruthy();
@@ -566,7 +566,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
     });
     renderWithApi(<Review />, api);
     const line = await screen.findByTestId("review-rate");
-    expect(line.textContent).toMatch(/^[A-Z][a-z]+ de \d{4}: 33 % a revisión$/);
+    expect(line.textContent).toMatch(/^[A-Z][a-z]+ de \d{4}: el 33 % necesitó tu ayuda$/);
     expect(calls.find((c) => c.key === "GET /api/stats/review-rate")?.body).toEqual({
       months: "12",
     });

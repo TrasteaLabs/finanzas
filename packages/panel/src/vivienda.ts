@@ -3,6 +3,7 @@
  * API (la nota de Patrimonio), la web y el móvil, para que digan lo mismo.
  */
 
+import { type FundData, fundView, homeShareText } from "./patrimonio";
 import { loanTexts, TEXTS } from "./view";
 
 const ORDINAL: Record<string, string> = { "1": "1.er", "2": "2.º", "3": "3.er", "4": "4.º" };
@@ -27,14 +28,29 @@ export interface FilaTengoDatos {
   stale: boolean;
   note: string | null;
   estimatedQuarter?: string | null | undefined;
+  /** De la vivienda: lo que vale entera y mi parte (022). */
+  fullValueCents?: number | null | undefined;
+  sharePct?: number | undefined;
+  /** Del fondo: lo puesto y lo ganado (022). */
+  fund?: FundData | undefined;
 }
 
 /**
  * El texto bajo el nombre de una fila de «Tengo», igual en la web y el móvil: sin valor, que falta;
  * la vivienda estimada, de dónde sale; con fecha, de cuándo es (y si ya es viejo); si no, su nota.
+ * Una vivienda a medias dice primero qué parte es tuya, y el fondo, lo puesto y lo ganado (022).
  */
 export function subTengo(item: FilaTengoDatos): string {
   if (item.valueCents === null) return TEXTS.noValue;
+  if (item.fund) {
+    const v = fundView(item.fund);
+    return [v.put, v.gain, v.price].filter(Boolean).join(" · ");
+  }
+  const share = homeShareText(item);
+  return share === null ? fechaTengo(item) : `${share} · ${fechaTengo(item)}`;
+}
+
+function fechaTengo(item: FilaTengoDatos): string {
   if (item.estimatedQuarter) {
     return `${textoEstimacionVivienda(item.estimatedQuarter)}${item.stale ? " · ya es viejo" : ""}`;
   }

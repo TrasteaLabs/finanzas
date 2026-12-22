@@ -21,6 +21,7 @@ import {
   shortDate,
 } from "./format";
 import { ICONS, type IconName } from "./icons";
+import { compareClose, compareNet } from "./patrimonio";
 import { type PeriodData, periodLabel, periodNote } from "./period";
 import { spoken } from "./privacy";
 import type { SpendingData } from "./spending";
@@ -55,7 +56,15 @@ export interface PanelData {
     /** Espera su primer extracto (019): sin cifra. */
     pending?: boolean | undefined;
   }[];
-  history: readonly { month: string; date: string; closeCents: number }[];
+  history: readonly {
+    month: string;
+    date: string;
+    closeCents: number;
+    /** A esa fecha no había precio del fondo o valor de los PIAS: van por lo aportado (022). */
+    atCost?: boolean | undefined;
+    /** Falta una cuenta que se dio de alta después con dinero dentro (022). */
+    incomplete?: boolean | undefined;
+  }[];
   incomeExpense: {
     incomeCents: number;
     expenseCents: number;
@@ -80,6 +89,8 @@ export interface PanelData {
         assetsCents: number;
         debtsCents: number;
         previousNetCents: number | null;
+        /** El día de ese cierre (022); ausente en un servidor anterior. */
+        previousNetDate?: string | null | undefined;
       }
     | null
     | undefined;
@@ -112,12 +123,12 @@ export interface MonthSummaryView {
     /** Ancho de la barra de lo gastado y marca de lo normal, de 0 a 1; `mark` es `null` sin media. */
     part: number;
     mark: number | null;
-    /** «lo normal en un mes: 1.500 €»; `null` sin media. */
+    /** «lo normal en un mes entero: 1.500 €»; `null` sin media. */
     normal: string | null;
   };
   /** «Entra 1.000 € · sale 768 € más de lo que entra»: lo que entra y la diferencia. */
   io: string;
-  /** «Quedan 3 recibos por pasar: 120 €»; `null` sin recibos ni nómina. */
+  /** «Queda por pagar 120 € en 3 pagos»; `null` sin recibos ni nómina. */
   bills: string | null;
   /** Todo el bloque en una frase, para el lector de pantalla. */
   label: string;
@@ -255,7 +266,7 @@ export interface WorthCardView {
   label: string;
 }
 
-/** Una cuota en «Cuotas de préstamo». */
+/** Una cuota en «Préstamos». */
 export interface LoanPaymentRow {
   key: string;
   loanId: string;
@@ -271,7 +282,7 @@ export interface LoanPaymentRow {
   interest: string | null;
 }
 
-/** El grupo «Cuotas de préstamo» del gasto del mes (encargo 006, H5). */
+/** El grupo «Préstamos» del gasto del mes (encargo 006, H5). */
 export interface LoansView {
   title: string;
   rows: LoanPaymentRow[];
@@ -282,7 +293,7 @@ export interface LoansView {
 export interface GroupDetailView {
   title: string;
   total: string;
-  /** «Lo normal en un mes: 386 € (media de 3 meses). Llevas el 37 %, del 1 al 7 nov.» */
+  /** «Lo normal en un mes entero: 386 €. Llevas el 37 %, del 1 al 7 nov.» */
   summary: string;
   rows: GroupRow[];
   /** «Todo va a Suscripciones, sin detalle.»; `null` si tiene detalle. */
@@ -400,7 +411,7 @@ export const TEXTS = {
   worthTitle: "Patrimonio neto",
   have: "Tengo",
   owe: "Debo",
-  loanFees: "Cuotas de préstamo",
+  loanFees: "Préstamos",
   currentSpend: "Gastos corrientes",
   monthTotal: "Total del mes",
   loanFeesNote: "La cuota entera cuenta como gasto; lo que baja tu deuda es el capital.",
@@ -414,7 +425,7 @@ export const TEXTS = {
 
 /** Frases con cifras de préstamos y patrimonio (las pintan la web y el móvil sin decidir textos). */
 export const loanTexts = {
-  paid: (pct: number) => `Pagado ${formatPercent(pct)}`,
+  paid: (pct: number) => `Devuelto el ${formatPercent(pct)}`,
   left: (n: number) => `Quedan ${n} ${n === 1 ? "cuota" : "cuotas"}`,
   ends: (date: string) => `acaba el ${shortDate(date)} ${date.slice(0, 4)}`,
   share: (pct: number) => `tu parte: ${formatPercent(pct)}`,
@@ -547,12 +558,8 @@ function balanceSpoken(panel: PanelData): string {
 }
 
 function reference(panel: PanelData): string | null {
-  const { previousCloseCents, previousCloseDate } = panel.balance;
-  if (previousCloseCents === null || previousCloseDate === null) return null;
-  const diff = panel.balance.totalCents - previousCloseCents;
-  const date = shortDate(previousCloseDate);
-  if (Math.abs(diff) < 50) return `igual que el ${date}`;
-  return `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${date}`;
+  const { totalCents, previousCloseCents, previousCloseDate } = panel.balance;
+  return compareClose(totalCents, previousCloseCents, previousCloseDate);
 }
 
 interface Barred {
@@ -591,7 +598,7 @@ export function spendGroups(panel: PanelData): PanelGroupData[] {
 
 const loansGroup = (panel: PanelData) => panel.groups.find((g) => g.section === "LOANS");
 
-/** «Cuotas de préstamo» del mes; `null` si no hay cuotas que contar. */
+/** «Préstamos» del mes; `null` si no hay cuotas que contar. */
 function loansView(panel: PanelData): LoansView | null {
   const payments = panel.loanPayments ?? [];
   const group = loansGroup(panel);
@@ -627,17 +634,10 @@ function loansView(panel: PanelData): LoansView | null {
 function worthView(panel: PanelData): WorthCardView | null {
   const w = panel.netWorth;
   if (w == null) return null;
-  const date = panel.balance.previousCloseDate;
-  let reference: string | null = null;
-  if (w.previousNetCents !== null && date !== null) {
-    const diff = w.netCents - w.previousNetCents;
-    reference =
-      Math.abs(diff) < 50
-        ? `igual que el ${shortDate(date)}`
-        : `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${shortDate(date)}`;
-  }
-  const tengo = `+${formatEuros(w.assetsCents)}`;
-  const debo = w.debtsCents === 0 ? formatEuros(0) : `${MINUS}${formatEuros(w.debtsCents)}`;
+  const reference = compareNet(w, panel.balance.previousCloseDate);
+  // La palabra ya dice si suma o resta: sin otro signo (022).
+  const tengo = formatEuros(w.assetsCents);
+  const debo = formatEuros(w.debtsCents);
   return {
     title: TEXTS.worthTitle,
     net: formatEuros(w.netCents),
@@ -658,7 +658,7 @@ export function groupDetail(group: PanelGroupData, today: string): GroupDetailVi
     summary = "Es un grupo nuevo: aún no tengo media con la que compararlo.";
   } else {
     const percent = Math.round((Math.max(0, group.totalCents) * 100) / group.averagePrevious3Cents);
-    summary = `Lo normal en un mes: ${formatEuros(group.averagePrevious3Cents)} (media de 3 meses). Llevas el ${formatPercent(percent)}, ${range}.`;
+    summary = `Lo normal en un mes entero: ${formatEuros(group.averagePrevious3Cents)}. Llevas el ${formatPercent(percent)}, ${range}.`;
   }
   const details = group.details.filter((d) => d.totalCents !== 0 || d.averagePrevious3Cents);
   return {
@@ -707,10 +707,11 @@ function billsLine(bills: PanelData["bills"]): string | null {
   if (bills == null) return null;
   const n = bills.leftCount;
   if (bills.leftCents === 0 && (n === undefined || n === 0)) {
-    return "Ya han pasado todos los recibos del mes";
+    return "Ya está todo pagado este mes";
   }
-  if (n === undefined) return `Quedan ${formatEuros(bills.leftCents)} de recibos por pasar`;
-  return `Quedan ${n} ${n === 1 ? "recibo" : "recibos"} por pasar: ${formatEuros(bills.leftCents)}`;
+  // Recibos, cuotas y traspasos a tus cuentas: lo mismo que «Todo» en Recibos (022).
+  if (n === undefined) return `Queda por pagar ${formatEuros(bills.leftCents)}`;
+  return `Queda por pagar ${formatEuros(bills.leftCents)} en ${n} ${n === 1 ? "pago" : "pagos"}`;
 }
 
 /** «Cómo va el mes» (013): lo gastado frente a lo normal, lo que entra y sale, y los recibos. */
@@ -718,7 +719,8 @@ function monthSummary(panel: PanelData, month: string, averageCents: number): Mo
   const { incomeCents, expenseCents } = panel.incomeExpense;
   const spentCents = Math.max(0, expenseCents);
   const max = Math.max(1, spentCents, averageCents);
-  const normal = averageCents > 0 ? `lo normal en un mes: ${formatEuros(averageCents)}` : null;
+  const normal =
+    averageCents > 0 ? `lo normal en un mes entero: ${formatEuros(averageCents)}` : null;
   const value = formatEuros(spentCents);
   // Sin repetir lo gastado (una cifra, un sitio): lo que entra y la diferencia con lo que sale.
   const net = incomeCents - spentCents;
@@ -762,7 +764,11 @@ function ready(panel: PanelData): ReadyView {
   const rest = shown.slice(visible.length);
   const max = maxOf(shown);
   const { incomeCents, expenseCents, previous } = panel.incomeExpense;
-  const expenseAverage = panel.groups.reduce((n, g) => n + (g.averagePrevious3Cents ?? 0), 0);
+  // La media del total la da el servidor (022); sin ella (uno de antes), la suma de los grupos.
+  const expenseAverage =
+    panel.spending === undefined
+      ? panel.groups.reduce((n, g) => n + (g.averagePrevious3Cents ?? 0), 0)
+      : (panel.spending.normalCents ?? 0);
   const loansCents = Math.max(0, loansGroup(panel)?.totalCents ?? 0);
   const currentCents = expenseCents - loansCents;
 
@@ -794,7 +800,10 @@ function ready(panel: PanelData): ReadyView {
     history: panel.history.map((h) => ({
       date: h.date,
       cents: h.closeCents,
-      label: h === lastHistory ? `Hoy, ${shortDate(h.date)}` : `Cierre del ${shortDate(h.date)}`,
+      label:
+        h === lastHistory
+          ? `Hoy, ${shortDate(h.date)}`
+          : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}${h.incomplete ? ", sin alguna cuenta que empieza después" : ""}`,
     })),
     historyLabel: "Saldo total al cierre de cada mes",
     reviewBanner:
@@ -809,7 +818,7 @@ function ready(panel: PanelData): ReadyView {
         expenseCents < 0
           ? "Sin gasto este mes"
           : expenseAverage > 0
-            ? `${formatEuros(expenseCents)} · media de 3 meses: ${formatEuros(expenseAverage)}`
+            ? `${formatEuros(expenseCents)} · lo normal en un mes entero: ${formatEuros(expenseAverage)}`
             : formatEuros(expenseCents),
       rows: currentCents > 0 ? rowsOf(visible, max, "g:") : [],
       more:

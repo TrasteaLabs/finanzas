@@ -1,4 +1,4 @@
-import { billLabel, dayName, formatCents, monthName, spoken, statusLine } from "@finanzas/panel";
+import { billAmount, billLabel, dayName, monthName, spoken, statusLine } from "@finanzas/panel";
 import type { BillRow, BillsMonth } from "@finanzas/schema";
 import { createContext, useContext } from "react";
 import { View } from "react-native";
@@ -33,12 +33,7 @@ export const ColorCategoria = createContext<(categoryId: string | null) => strin
 export function FilaRecibo({ row, onPress }: { row: BillRow; onPress: () => void }) {
   const label = billLabel(row);
   const colorDe = useContext(ColorCategoria);
-  const importe =
-    row.status === "PAID" && row.paidCents !== null
-      ? formatCents(row.paidCents)
-      : row.variable
-        ? `unos ${formatCents(row.expectedCents).replace(/,\d{2}/, "")}`
-        : formatCents(row.expectedCents);
+  const { amount, expected } = billAmount(row);
   return (
     <Tocable
       onPress={onPress}
@@ -49,8 +44,9 @@ export function FilaRecibo({ row, onPress }: { row: BillRow; onPress: () => void
         icono={ICONO[row.status]}
         logo={<Logo name={row.name} color={colorDe(row.categoryId)} />}
         nombre={row.name}
-        sub={`${statusLine(row)}${row.change ? ` · ${row.change.direction === "UP" ? "sube" : "baja"}` : ""}`}
-        importe={importe}
+        sub={`${statusLine(row)}${row.change ? ` · ${row.change.direction === "UP" ? "sube" : "baja"}` : ""}${expected ? ` · ${expected}` : ""}`}
+        lineasSub={2}
+        importe={amount}
       />
     </Tocable>
   );

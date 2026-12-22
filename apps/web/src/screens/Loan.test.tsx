@@ -168,7 +168,7 @@ describe("Loan: la ficha", () => {
     expect(await screen.findByRole("heading", { name: "Hipoteca de prueba" })).toBeTruthy();
     expect(screen.getByText("Lo que debes")).toBeTruthy();
     expect(screen.getByText("Quedan 4 cuotas")).toBeTruthy();
-    expect(screen.getByRole("progressbar", { name: /^Pagado 30/ })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: /^Devuelto el 30/ })).toBeTruthy();
     expect(screen.getByText("Intereses pagados")).toBeTruthy();
     expect(screen.getByText("Intereses por pagar")).toBeTruthy();
     expect(screen.getByText("2,35 %")).toBeTruthy();
@@ -184,7 +184,7 @@ describe("Loan: la ficha", () => {
   it("el cuadro marca «Pagado» con su icono y la próxima con «Próxima»; tocar una fecha abre su detalle", async () => {
     const { api } = fakeApi(routes());
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "Cuadro de amortización" });
+    await screen.findByRole("heading", { name: "Todas las cuotas" });
     expect(screen.getAllByText("Pagado")).toHaveLength(2);
     expect(screen.getAllByText("Próxima")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "30/11/2026" }));
@@ -205,7 +205,7 @@ describe("Loan: la ficha", () => {
     );
     const { api } = fakeApi(routes({ "GET /api/loans/hipoteca": detail({ rows: many }) }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "Cuadro de amortización" });
+    await screen.findByRole("heading", { name: "Todas las cuotas" });
     expect(screen.getByText("Y 52 cuotas más.")).toBeTruthy();
     const before = screen.getAllByRole("row").length;
     fireEvent.click(screen.getByRole("button", { name: "Mostrar las 100 cuotas" }));
@@ -222,7 +222,7 @@ describe("Loan: la ficha", () => {
     });
     const { api } = fakeApi(routes({ "GET /api/loans/hipoteca": free }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "Cuadro de amortización" });
+    await screen.findByRole("heading", { name: "Todas las cuotas" });
     expect(screen.queryByRole("columnheader", { name: "Intereses" })).toBeNull();
     expect(screen.getByText("Tipo 0 % sin intereses")).toBeTruthy();
     expect(screen.queryByRole("img", { name: /Quedan/ })).toBeNull();
@@ -263,7 +263,7 @@ describe("Loan: la ficha", () => {
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
     expect(await screen.findByText("Lo que debías")).toBeTruthy();
     expect(screen.getByText("Pagado el 05/11/2026")).toBeTruthy();
-    expect(screen.getByRole("progressbar", { name: /^Pagado 100/ })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: /^Devuelto el 100/ })).toBeTruthy();
     expect(screen.getByText(/ya no aparece en Debo/)).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "¿Y si amortizo?" })).toBeNull();
     expect(screen.getAllByText("Pagado")).toHaveLength(6);

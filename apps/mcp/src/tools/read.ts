@@ -150,7 +150,7 @@ export const readTools: readonly ToolSpec[] = [
     name: "spending_by_category",
     title: "Gasto por categoría",
     description:
-      "Gasto e ingreso por categoría en un periodo (los dos días incluidos), con las mismas cuentas que el resumen de la web: gasto en positivo, una devolución resta, y cada detalle (p. ej. Supermercado) suma también en su grupo (Comida). Para un mes, del día 1 al último.",
+      "Gasto e ingreso por categoría en un periodo (los dos días incluidos), con las mismas cuentas que el resumen de la web: gasto en positivo, una devolución resta, y cada detalle (p. ej. Supermercado) suma también en su grupo (Comida). Para un mes, pide antes «get_results» de ese mes y usa sus fechas («from» y «to»): si el usuario cuenta los meses de nómina a nómina, no van del día 1 al último.",
     input: SpendingQuery,
     readOnly: true,
     run: (api, args) =>

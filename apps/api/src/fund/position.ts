@@ -6,6 +6,7 @@
  */
 import {
   computePosition,
+  daysBetween,
   type FundBuy,
   valueOf as fundValue,
   gainBasisPoints,
@@ -188,9 +189,80 @@ export function fundPosition(db: Db, today: string): FundPosition {
     valueCents,
     gainCents: valueCents === null ? null : valueCents - cost,
     gainBasisPoints: valueCents === null ? null : gainBasisPoints(valueCents, cost),
+    pendingCents: pendingCents + plannedCents - pricedPlannedCents,
     pendingPriceCount: real.pendingPriceCount,
     lastStatementDate: lastStatementDate(db),
   };
+}
+
+/** Un precio de hasta estos días antes de una fecha sirve para valorar el fondo en ella. */
+const CLOSE_PRICE_DAYS = 10;
+
+/**
+ * Lo que contaba el fondo en el saldo total a `date` (022), con la misma vara que hoy: las
+ * participaciones de entonces al precio de entonces, más lo que aún no tenía precio a su coste.
+ * `plannedCents` es lo previsto hasta esa fecha, que se resta de la cuenta de la que sale.
+ * `null` si había participaciones y ningún precio de esos días: no se inventa.
+ */
+export function fundTotalOn(
+  db: Db,
+  date: string,
+): { totalCents: number; plannedCents: number } | null {
+  const prices = loadPrices(db);
+  const { buys, contributedCents, lines } = loadBuys(db);
+  const adjustment = latestAdjustment(db);
+  const planned = plannedRows(db).filter((p) => p.dueDate <= date);
+  const plannedCents = planned.reduce((n, p) => n + p.amountCents, 0);
+
+  const latest = prices.reduce<FundPrice | null>(
+    (best, p) => (best === null || p.date > best.date ? p : best),
+    null,
+  );
+  // Sin ningún precio, hoy también cuenta por lo aportado: la misma vara.
+  if (latest === null) {
+    const after = lines.filter((l) => l.valueDate > date).reduce((n, l) => n + l.amountCents, 0);
+    const base =
+      adjustment?.investedCents == null
+        ? contributedCents
+        : adjustment.investedCents +
+          lines.filter((l) => l.valueDate > adjustment.asOf).reduce((n, l) => n + l.amountCents, 0);
+    return { totalCents: base - after + plannedCents, plannedCents };
+  }
+
+  // Participaciones a esa fecha: las del último ajuste, más las compras posteriores a él o, si la
+  // fecha es anterior, menos las que se hicieron entre medias.
+  let unitsE6 = adjustment?.unitsE6 ?? 0;
+  let unpricedCents = 0;
+  const from = adjustment?.asOf ?? "";
+  for (const buy of buys) {
+    const later = buy.valueDate > from && buy.valueDate <= date;
+    const undone = buy.valueDate <= from && buy.valueDate > date;
+    if (!later && !undone) continue;
+    const price = priceOn(prices, buy.valueDate);
+    if (undone) {
+      if (price === undefined) return null;
+      unitsE6 -= unitsForAmount(buy.amountCents, price.navE4);
+    } else if (price === undefined) unpricedCents += buy.amountCents;
+    else unitsE6 += unitsForAmount(buy.amountCents, price.navE4);
+  }
+  for (const p of planned) {
+    const units = plannedUnits(prices, p.dueDate, p.amountCents);
+    if (units === null) unpricedCents += p.amountCents;
+    else unitsE6 += units;
+  }
+  if (unitsE6 < 0) return null;
+  if (unitsE6 === 0) return { totalCents: unpricedCents, plannedCents };
+
+  const price = prices
+    .filter((p) => p.date <= date)
+    .reduce<FundPrice | null>((best, p) => (best === null || p.date > best.date ? p : best), null);
+  if (
+    price === null ||
+    (price.date !== latest.date && daysBetween(price.date, date) > CLOSE_PRICE_DAYS)
+  ) {
+    return null;
+  }
+  return { totalCents: fundValue(unitsE6, price.navE4) + unpricedCents, plannedCents };
 }
 
 export interface AdjustmentInput {

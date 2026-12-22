@@ -1,4 +1,4 @@
-import { formatCents, formatEuros, loanTexts } from "@finanzas/panel";
+import { formatCents, formatEuros, loanTexts, myDebt } from "@finanzas/panel";
 import type { LoanDetail, LoanRowState } from "@finanzas/schema";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
@@ -36,6 +36,7 @@ function Ficha({
   >(null);
   const [message, setMessage] = useState<string | null>(null);
   const known = detail.pendingCents !== null;
+  const debt = myDebt(detail);
   const paidOff = known && (detail.pendingCents === 0 || detail.closedOn !== null);
   const lastPaid = detail.rows.filter((r) => r.paid).at(-1)?.dueOn ?? null;
   const hasInterest = detail.interestPaidCents + detail.interestLeftCents > 0;
@@ -53,7 +54,7 @@ function Ficha({
         {detail.sharePct < 100 ? ` · ${loanTexts.share(detail.sharePct)}` : ""}
       </p>
 
-      {!known ? (
+      {debt === null ? (
         <Cristal as="section">
           <Empty
             acciones={
@@ -70,7 +71,7 @@ function Ficha({
         <Cristal as="section" halo className="hero tarjeta" aria-label="Lo que debes">
           <div className="izq">
             <p className="muted">{paidOff ? "Lo que debías" : "Lo que debes"}</p>
-            <Cifra cents={detail.pendingCents as number} />
+            <Cifra cents={debt.cents} />
             {paidOff ? (
               <LineaDatos
                 tramos={[`Pagado el ${formatDate(detail.closedOn ?? lastPaid ?? today)}`]}
@@ -78,6 +79,7 @@ function Ficha({
             ) : (
               <LineaDatos
                 tramos={[
+                  debt.of,
                   loanTexts.left(detail.installmentsLeft),
                   detail.endsOn ? loanTexts.ends(detail.endsOn) : null,
                 ]}

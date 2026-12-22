@@ -147,6 +147,31 @@ describe("el mes (H4, H5, H6)", () => {
     expect(m.totals.bills.leftCents).toBe(4290);
     expect(m.free?.loansCents).toBe(m.loans[0]?.expectedCents);
   });
+
+  it("una cuota pagada dice cuándo y cuánto, y «Tu semana» la cuenta aunque venciera el mes anterior", () => {
+    // La de octubre vence el viernes 30 y el banco la cobra el lunes 2 de noviembre.
+    movement(db, "2026-11-02", -51577, "ADEUDO PRESTAMO 0001 BANCO DE PRUEBA");
+    createLoan(db, loanInput(), { today: TODAY, now: NOW, newId: counter("l") });
+    expect(month("2026-10").loans[0]).toMatchObject({
+      status: "PAID",
+      dueOn: "2026-10-30",
+      paidOn: "2026-11-02",
+      paidCents: 51577,
+    });
+    const sin = openBillsDb();
+    seedLedger(sin);
+    const semana = { from: "2026-11-02", to: "2026-11-08" };
+    const antes = billsForWeek(sin, "2026-11-08", semana).paid;
+    sin.close();
+    const recibos = month().bills.filter(
+      (r) => r.paidOn !== null && r.paidOn >= semana.from && r.paidOn <= semana.to,
+    );
+    expect(antes.count).toBe(0);
+    expect(billsForWeek(db, "2026-11-08", semana).paid).toEqual({
+      count: recibos.length + 1,
+      cents: recibos.reduce((n, r) => n + (r.paidCents ?? 0), 0) + 51577,
+    });
+  });
 });
 
 describe("la nómina y «libre» (H8)", () => {
@@ -169,12 +194,14 @@ describe("la nómina y «libre» (H8)", () => {
     const balance = computeBalances(db, TODAY).get(BANK) as number;
     expect(m.free).toEqual({
       accountId: BANK,
+      accountName: "Cuenta del banco",
       balanceCents: balance,
       billsCents: 4290 + 3500, // el teléfono del 26 y el gimnasio del 1 de diciembre
       loansCents: 0,
       ownCents: 0, // el traspaso del 5 de diciembre llega después de cobrar
       freeCents: balance - 4290 - 3500,
       count: 2,
+      counts: { bills: 2, loans: 0, own: 0 },
       until: "2026-12-04",
     });
     expect(m.upcoming.map((r) => [r.name, r.dueOn])).toEqual([["Gimnasio forma", "2026-12-01"]]);
@@ -190,7 +217,51 @@ describe("la nómina y «libre» (H8)", () => {
       late: true,
       chosen: true,
     });
+    // Lo que vence hasta hoy; el teléfono del 26 aún no.
     expect(m.free).toMatchObject({ until: "2026-08-31", billsCents: 0, count: 0 });
+  });
+
+  it("con la nómina retrasada, lo que vence hoy también sale de ahí (022)", () => {
+    const at = billsMonth(db, "2026-12", "2026-12-07", null);
+    expect(at.payday).toMatchObject({ on: "2026-12-04", late: true });
+    const due = [...at.bills, ...at.own].filter(
+      (r) =>
+        (r.status === "PENDING" || r.status === "LATE") &&
+        r.dueOn !== null &&
+        r.dueOn <= "2026-12-07",
+    );
+    // El traspaso del 5 vence entre el cobro esperado (4) y hoy (7).
+    expect(due.map((r) => r.name)).toContain("Traspaso cuenta ahorro");
+    expect(at.free?.ownCents).toBe(20000);
+  });
+
+  it("una cuota del mes pasado sin cobrar se sigue restando el día 1 (022)", () => {
+    createLoan(db, loanInput(), { today: TODAY, now: NOW, newId: counter("l") });
+    // La del 30 de noviembre, vista la víspera y el día 1, con la nómina el 4 de diciembre.
+    const seen = (on: string) => billsMonth(db, on.slice(0, 7), on, null);
+    const due = month().loans[0];
+    expect(due).toMatchObject({ status: "PENDING", dueOn: "2026-11-30" });
+    expect(seen("2026-11-30").free?.loansCents).toBe(due?.expectedCents);
+    expect(seen("2026-12-01").free).toMatchObject({
+      loansCents: due?.expectedCents,
+      counts: { loans: 1 },
+      until: "2026-12-04",
+    });
+  });
+
+  it("un recibo del mes pasado sin cargo cuenta mientras aún puede llegar, no más (022)", () => {
+    const free = (on: string) => billsMonth(db, on.slice(0, 7), on, null).free;
+    expect(free("2026-11-01")?.billsCents).toBe(0);
+    db.prepare(
+      "DELETE FROM splits WHERE entry_id IN (SELECT id FROM journal_entries WHERE settled_date = '2026-10-26')",
+    ).run();
+    db.prepare("DELETE FROM journal_entries WHERE settled_date = '2026-10-26'").run();
+    // La nómina se espera el 6 de noviembre: solo el teléfono de octubre, por lo que costaba.
+    expect(free("2026-11-01")).toMatchObject({ billsCents: 3990, counts: { bills: 1 } });
+    expect(free("2026-11-02")?.billsCents).toBe(3990);
+    // Cobrado con 10 días de retraso no se enlaza: seguir restándolo sería contarlo dos veces.
+    movement(db, "2026-11-05", -3990, "RECIBO MOVITEL TELECOM SA");
+    expect(month().free).toMatchObject({ billsCents: 3990 + 3500, counts: { bills: 2 } });
   });
 
   it("los traspasos a otras cuentas propias que caen antes de cobrar restan como «a tus cuentas»", () => {

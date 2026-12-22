@@ -1,7 +1,7 @@
 /** La vista del gasto del panel de escritorio (encargo 014). Datos inventados. */
 import { describe, expect, it } from "vitest";
 import { formatCents, formatEuros, shortMonth } from "./format";
-import { axisTicks, type SpendingData, spendingView, yearChart } from "./spending";
+import { axisTicks, type SpendingData, segmentGrow, spendingView, yearChart } from "./spending";
 
 const months = [
   "2025-12",
@@ -25,7 +25,7 @@ const base: SpendingData = {
   totalCents: 123456,
   normalCents: 110000,
   loans: { cents: 90000, count: 3, paidCount: 1 },
-  subscriptions: { monthlyCents: 2298, count: 2, proratedCount: 1 },
+  subscriptions: { cents: 3456, monthlyCents: 2298, count: 2, proratedCount: 1 },
   rest: { cents: 30000, top: { categoryId: "comida", name: "Comida", cents: 20000 } },
   year: { months, firstMonth: "2025-12", series: [] },
 };
@@ -35,10 +35,21 @@ describe("spendingView", () => {
     const v = spendingView(base);
     expect(v.title).toBe("Gasto de noviembre");
     expect(v.amount).toBe(formatCents(123456));
-    expect(v.normal).toBe(`Lo normal: ${formatEuros(110000)}`);
+    expect(v.normal).toBe(`Lo normal en un mes entero: ${formatEuros(110000)}`);
+    // Sin periodo (un servidor de antes) no se inventa el rango.
+    expect(v.range).toBeNull();
+    const payday = { from: "2026-10-30", to: "2026-11-29", kind: "PAYDAY" as const };
+    expect(
+      spendingView(base, { ...payday, month: "2026-11", late: false, expectedOn: null, note: null })
+        .range,
+    ).toBe("del 30 oct al 29 nov");
+    expect(v.cards.map((c) => c.goesTo)).toEqual(["LOANS", "SUBSCRIPTIONS", "MONTH"]);
+    // Sin cuotas cobradas, el detalle del mes no enseñaría ninguna: a las pendientes de Recibos.
+    const none = spendingView({ ...base, loans: { cents: 0, count: 2, paidCount: 0 } });
+    expect(none.cards[0]?.goesTo).toBe("LOAN_BILLS");
     expect(v.cards.map((c) => [c.target, c.title, c.line])).toEqual([
       ["LOANS", "Préstamos", "1 de 3 ya han pasado"],
-      ["SUBSCRIPTIONS", "Suscripciones", "2 activas · la no mensual, prorrateada"],
+      ["SUBSCRIPTIONS", "Suscripciones", `2 activas · cuestan ${formatCents(2298)} al mes`],
       ["MONTH", "Resto del gasto", "Lo que más pesa: Comida"],
     ]);
   });
@@ -48,7 +59,7 @@ describe("spendingView", () => {
       ...base,
       loans: null,
       normalCents: null,
-      subscriptions: { monthlyCents: 0, count: 0, proratedCount: 0 },
+      subscriptions: { cents: 0, monthlyCents: 0, count: 0, proratedCount: 0 },
       rest: { cents: 0, top: null },
     });
     expect(v.normal).toBeNull();
@@ -66,15 +77,23 @@ describe("spendingView", () => {
     expect(line({ loans: { cents: 1, count: 0, paidCount: 0 } })).toBe("Pagos sin cuota asignada");
     const subs = (s: SpendingData["subscriptions"]) =>
       spendingView({ ...base, loans: null, subscriptions: s }).cards[0]?.line;
-    expect(subs({ monthlyCents: 1, count: 1, proratedCount: 0 })).toBe("1 activa · al mes");
-    expect(subs({ monthlyCents: 1, count: 3, proratedCount: 2 })).toBe(
-      "3 activas · 2 no mensuales, prorrateadas",
+    expect(subs({ cents: 0, monthlyCents: 1, count: 1, proratedCount: 0 })).toBe(
+      `1 activa · cuesta ${formatCents(1)} al mes`,
     );
+  });
+
+  it("las fichas suman la cifra: Suscripciones enseña lo cargado, no lo que cuestan al mes (022)", () => {
+    const v = spendingView(base);
+    expect(v.cards.map((c) => c.amount)).toEqual([90000, 3456, 30000].map((c) => formatCents(c)));
+    expect(90000 + 3456 + 30000).toBe(base.totalCents);
+    // Un servidor de antes no manda lo cargado: se enseña lo que tenía.
+    const { cents: _, ...old } = base.subscriptions;
+    expect(spendingView({ ...base, subscriptions: old }).cards[1]?.amount).toBe(formatCents(2298));
   });
 });
 
 describe("yearChart", () => {
-  it("cinco categorías con color, «Otras» y «Sin clasificar» al final; meses con su etiqueta", () => {
+  it("cinco categorías con color, «Otras» y «Sin categoría» al final; meses con su etiqueta", () => {
     const series = [
       { categoryId: "a", name: "A", color: null, cents: flat(600) },
       { categoryId: "b", name: "B", color: null, cents: flat(500) },
@@ -83,7 +102,7 @@ describe("yearChart", () => {
       { categoryId: "e", name: "E", color: null, cents: flat(200) },
       { categoryId: "f", name: "F", color: null, cents: flat(100) },
       { categoryId: "g", name: "G", color: null, cents: only(11, 50) },
-      { categoryId: null, name: "Sin clasificar", color: null, cents: only(11, 70) },
+      { categoryId: null, name: "Sin categoría", color: null, cents: only(11, 70) },
     ];
     const chart = yearChart({ months, firstMonth: "2025-12", series });
     expect(chart.legend.map((l) => [l.slot, l.name])).toEqual([
@@ -93,7 +112,7 @@ describe("yearChart", () => {
       [3, "D"],
       [4, "E"],
       ["OTHER", "Otras"],
-      ["NONE", "Sin clasificar"],
+      ["NONE", "Sin categoría"],
     ]);
     const nov = chart.months[11];
     expect(nov).toMatchObject({ label: shortMonth("2026-11"), current: true, totalCents: 2220 });
@@ -108,8 +127,10 @@ describe("yearChart", () => {
     ]);
     expect(nov?.title).toBe(`noviembre de 2026: ${formatEuros(2220)}`);
     expect(chart.maxCents).toBe(2220);
-    expect(chart.averageCents).toBe(Math.floor((2100 * 11 + 2220) / 12 + 0.5));
-    expect(chart.averageText).toMatch(/^media /);
+    // La media, sin el mes en curso: aún no está entero (022).
+    expect(chart.averageCents).toBe(2100);
+    expect(chart.averageText).toBe(`media ${formatEuros(2100)}`);
+    expect(chart.averageNote).toBe(`Media de 11 meses enteros: ${formatEuros(2100)}`);
     expect(chart.empty).toBe(false);
   });
 
@@ -123,7 +144,37 @@ describe("yearChart", () => {
     expect(chart.months[10]).toMatchObject({ noData: false, totalCents: 0, segments: [] });
     expect(chart.averageCents).toBeNull();
     expect(chart.averageText).toBeNull();
+    expect(chart.averageNote).toBeNull();
+    // Tres con datos contando el que está a medias siguen siendo dos enteros.
+    const three = yearChart({
+      months,
+      firstMonth: "2026-09",
+      series: [{ categoryId: "a", name: "A", color: null, cents: flat(1000) }],
+    });
+    expect(three.averageCents).toBeNull();
     expect(chart.legend.map((l) => l.slot)).toEqual([0]);
+  });
+
+  it("la media empieza en el primer mes entero, no en el primero con datos (022)", () => {
+    const year = {
+      months,
+      firstMonth: "2026-07",
+      series: [
+        {
+          categoryId: "a",
+          name: "A",
+          color: null,
+          cents: months.map((_, i) => (i === 7 ? 40 : 1000)),
+        },
+      ],
+    };
+    const chart = yearChart({ ...year, firstWholeMonth: "2026-08" });
+    expect(chart.months[7]).toMatchObject({ month: "2026-07", noData: false, totalCents: 40 });
+    expect(chart.averageCents).toBe(1000);
+    expect(chart.averageNote).toContain("Media de 3 meses enteros");
+    expect(yearChart({ ...year, firstWholeMonth: null }).averageCents).toBeNull();
+    // Un servidor de antes no lo manda: cuenta desde el primero con datos.
+    expect(yearChart(year).averageCents).toBe(760);
   });
 
   it("libro vacío: todo sin datos, vacío y tope 0", () => {
@@ -134,15 +185,33 @@ describe("yearChart", () => {
     expect(chart.legend).toEqual([]);
   });
 
-  it("una devolución que deja un mes en negativo no pinta tramo ni baja de 0 el tope", () => {
+  it("una categoría en negativo resta de la barra: mide el gasto real y sale en la lista (022)", () => {
+    const chart = yearChart({
+      months,
+      firstMonth: "2025-12",
+      series: [
+        { categoryId: "a", name: "A", color: null, cents: only(11, 5000) },
+        { categoryId: "b", name: "B", color: null, cents: only(11, -1500) },
+      ],
+    });
+    const nov = chart.months[11];
+    expect(nov?.totalCents).toBe(3500);
+    expect(nov?.segments.map((s) => [s.name, s.cents, segmentGrow(s)])).toEqual([
+      ["A", 5000, 5000],
+      ["B", -1500, 0],
+    ]);
+    expect(nov?.segments[1]?.text).toBe(formatEuros(-1500));
+    expect(chart.maxCents).toBe(3500);
+  });
+
+  it("un mes entero en negativo no baja de 0 el tope", () => {
     const chart = yearChart({
       months,
       firstMonth: "2025-12",
       series: [{ categoryId: "a", name: "A", color: null, cents: only(0, -500) }],
     });
-    expect(chart.months[0]?.segments).toEqual([]);
+    expect(chart.months[0]?.totalCents).toBe(-500);
     expect(chart.maxCents).toBe(0);
-    expect(chart.averageCents).toBe(0);
   });
   it("una serie más corta que el año cuenta como cero en los meses que le faltan", () => {
     const short = (name: string) => ({ categoryId: name, name, color: null, cents: [100] });

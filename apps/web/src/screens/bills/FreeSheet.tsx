@@ -1,11 +1,9 @@
 import {
   BILL_TEXTS,
   dayName,
+  explainFree,
   formatCents,
-  freeBreakdown,
-  freeSummary,
   SIN_CONEXION_ESCRIBIR,
-  spoken,
 } from "@finanzas/panel";
 import type { FreeUntilPayday, Payday } from "@finanzas/schema";
 import { useState } from "react";
@@ -13,10 +11,9 @@ import { useApi } from "../../ApiContext";
 import { clearPayday, getPaydayCandidates, setPayday } from "../../api";
 import { useSinServidor } from "../../conexion";
 import { Hoja, Pildora } from "../../cristal";
+import { CuerpoExplica } from "../../explica";
 import { Status } from "../../ui";
 import { useLoad } from "../../useLoad";
-
-const MINUS = "−";
 
 function Candidatos({ onPick }: { onPick: (key: string) => void }) {
   const api = useApi();
@@ -27,7 +24,7 @@ function Candidatos({ onPick }: { onPick: (key: string) => void }) {
       {(r) => (
         <div role="toolbar" aria-label="Elegir mi nómina" className="cargos-l">
           {r.candidates.length === 0 && (
-            <p className="nota">Todavía no hay ingresos en el libro entre los que elegir.</p>
+            <p className="nota">Todavía no hay ingresos entre los que elegir.</p>
           )}
           {[...r.candidates]
             .sort((a, b) => Number(b.payroll) - Number(a.payroll))
@@ -89,34 +86,16 @@ export function FreeSheet({
       setError(e instanceof Error ? e.message : String(e));
     }
   }
-  const line = (label: string, value: string, total = false) => (
-    <div className={total ? "total" : undefined}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
   return (
     <Hoja titulo={BILL_TEXTS.free} onClose={onClose}>
       {free ? (
-        <>
-          <p className="h-resumen">{freeSummary(free)}</p>
-          <dl className="des-libre" aria-label={spoken(freeBreakdown(free))}>
-            {line("Saldo de hoy", formatCents(free.balanceCents))}
-            {line(`${MINUS} Recibos (${free.count})`, formatCents(free.billsCents))}
-            {line(`${MINUS} Cuotas de préstamo`, formatCents(free.loansCents))}
-            {line(`${MINUS} A tus cuentas`, formatCents(free.ownCents))}
-            {line("= Libre", formatCents(free.freeCents), true)}
-          </dl>
-          <p className="muted">Sin contar el gasto del día a día.</p>
-        </>
+        <>{payday && <CuerpoExplica e={explainFree(free, payday)} onIr={onClose} />}</>
       ) : (
         <p className="muted">{payday ? BILL_TEXTS.noBalance : BILL_TEXTS.noPayday}</p>
       )}
       {payday && (
         <p className="muted">
-          {payday.late
-            ? `La nómina se retrasa: esperaba cobrarla el ${dayName(payday.on)}. `
-            : `Cobras el ${dayName(payday.on)} (estimada, según tus últimos cobros de ${payday.name}). `}
+          {!free && `Cobras el ${dayName(payday.on)} (estimada). `}
           Una prestación temporal u otro ingreso suelto no la mueve.
         </p>
       )}

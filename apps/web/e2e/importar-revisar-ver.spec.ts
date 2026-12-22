@@ -167,5 +167,5 @@ test("notificaciones → pareja dudosa → confirmar en la web", async ({ page, 
   await page.getByLabel("Estado").selectOption("RECONCILED");
   await expect(
     page.getByTestId("fila-mov").filter({ hasText: "TIENDA CENTRO 0231" }),
-  ).toContainText("Conciliado");
+  ).toContainText("Comprobado con el banco");
 });

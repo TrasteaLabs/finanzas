@@ -64,7 +64,7 @@ export function Cuadro({
   return (
     <Cristal as="section" aria-labelledby="cuadro-t">
       <div className="t-cab">
-        <h3 id="cuadro-t">Cuadro de amortización</h3>
+        <h3 id="cuadro-t">Todas las cuotas</h3>
       </div>
       <div className="tabla">
         <table>

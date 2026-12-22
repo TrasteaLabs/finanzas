@@ -18,7 +18,7 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
   it("cargando: esqueleto; luego lo que queda, la barra «Pagado» con su texto y los grupos por estado", async () => {
     show();
     expect(screen.getByText("Cargando los datos")).toBeTruthy();
-    expect(await screen.findByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
     expect(screen.getByRole("progressbar", { name: /Pagado 25 %: 35,00/ })).toBeTruthy();
     const late = screen.getByRole("region", { name: "Retrasado" });
     expect(
@@ -39,6 +39,25 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
     expect(card.textContent).toContain("viernes 4 dic");
     await user.click(card);
     expect(await screen.findByRole("dialog", { name: "Libre hasta la nómina" })).toBeTruthy();
+  });
+
+  it("libre es de hoy: al mirar otro mes no sale, y el rango dice qué mes es (022)", async () => {
+    show({ "GET /api/bills": month({ today: "2026-12-03" }) });
+    expect(await screen.findByText(/del 1 al 30 nov/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Libre hasta la nómina/ })).toBeNull();
+  });
+
+  it("la cifra es la de la pestaña elegida (022)", async () => {
+    const user = userEvent.setup();
+    show({
+      "GET /api/bills": month({
+        loans: [row({ id: "loan:h", kind: "LOAN", name: "Hipoteca", expectedCents: 50_000 })],
+      }),
+    });
+    expect(await screen.findByText(/3 recibos y 1 cuota/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Préstamos/ }));
+    expect(screen.getByText("Queda por pagar de préstamos")).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: /de 500,00/ })).toBeTruthy();
   });
 
   it("libre negativo: «Te faltan …», con palabra", async () => {
@@ -111,7 +130,7 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
         bills: [row({ id: "old", name: "Antigua", status: "STOPPED" }), paid()],
       }),
     });
-    expect(await screen.findByRole("region", { name: "Cuotas de préstamo" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Préstamos" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "A tus cuentas" })).toBeTruthy();
     expect(screen.getByText(/No es gasto: es dinero que pasa a otra cuenta tuya/)).toBeTruthy();
     expect(screen.getByText(/Parados y que no tocan este mes \(1\)/)).toBeTruthy();
@@ -141,7 +160,7 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
     });
     expect(await screen.findByText(/No he podido calcular los recibos/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Queda por pagar de recibos")).toBeTruthy();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
   });
 
   it("sin conexión", async () => {
@@ -152,7 +171,7 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
   it("cambia de mes y de vista; el calendario resume el mes en texto", async () => {
     const user = userEvent.setup();
     const { calls } = show();
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     await user.click(screen.getByRole("button", { name: "Calendario" }));
     expect(screen.getByText(/En noviembre: 1 cargo pagado por 35,00/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Lista" }));
@@ -172,7 +191,7 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
       "GET /api/bills": (q: unknown) =>
         month({ month: (q as { month?: string })?.month ?? "2026-11" }),
     });
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     await user.click(screen.getByRole("button", { name: "Calendario" }));
     await user.click(screen.getByRole("button", { name: "Mes siguiente" }));
     await screen.findByLabelText("Calendario de diciembre");

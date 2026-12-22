@@ -2,12 +2,13 @@
 import { balances } from "@finanzas/ledger-engine";
 import { Account } from "@finanzas/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { bookStartOf } from "../books/normal";
 import { type Db, openDb } from "../db/db";
 import { FUND } from "../fund/config";
 import { loadEntries, saveAccount } from "../import/ledger";
 import { ownAccounts } from "../panel/history";
 import { PIAS_ACCOUNT_ID } from "../worth/valuations";
-import { bookStartOf, dailyCloses, idleAccounts, loadCache, readInputs } from "./inputs";
+import { dailyCloses, idleAccounts, loadCache, readInputs } from "./inputs";
 import { openAlertsDb } from "./test-support";
 
 let db: Db;

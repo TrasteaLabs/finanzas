@@ -168,7 +168,8 @@ function byDate(a: { date: string }, b: { date: string }): number {
   return a.date.localeCompare(b.date);
 }
 
-function windowDays(period: BillPeriod): number {
+/** Cuántos días antes o después de su fecha se reconoce un cargo como el de ese periodo. */
+export function windowDays(period: BillPeriod): number {
   return period === "MONTHLY" ? LINK_WINDOW_DAYS : Math.floor(PERIOD_DAYS[period] / 2);
 }
 
@@ -511,16 +512,19 @@ export function nextPayday(
 /**
  * «Libre hasta la nómina»: saldo de hoy menos lo pendiente y retrasado de la cuenta de la nómina
  * que vence hasta el día de cobro (incluido), repartido en recibos, cuotas y «a tus cuentas». Lo
- * que vence después de la nómina no cuenta. Puede ser negativo (entonces «te faltan X»).
+ * que vence después de la nómina no cuenta. Con la nómina retrasada el límite es hoy: lo que vence
+ * entre el cobro esperado y hoy también sale de ahí. Puede ser negativo (entonces «te faltan X»).
  */
 export function freeUntilPayday(
   balanceCents: number,
   items: { dueOn: string; cents: number; kind: "BILL" | "OWN_TRANSFER" | "LOAN" }[],
   payday: string,
-): Omit<FreeUntilPayday, "accountId"> {
-  const counted = items.filter((i) => i.dueOn <= payday);
-  const sum = (kind: string) =>
-    counted.filter((i) => i.kind === kind).reduce((a, i) => a + i.cents, 0);
+  today: string,
+): Omit<FreeUntilPayday, "accountId" | "accountName"> {
+  const limit = payday < today ? today : payday;
+  const counted = items.filter((i) => i.dueOn <= limit);
+  const of = (kind: string) => counted.filter((i) => i.kind === kind);
+  const sum = (kind: string) => of(kind).reduce((a, i) => a + i.cents, 0);
   const billsCents = sum("BILL");
   const loansCents = sum("LOAN");
   const ownCents = sum("OWN_TRANSFER");
@@ -531,6 +535,7 @@ export function freeUntilPayday(
     ownCents,
     freeCents: balanceCents - billsCents - loansCents - ownCents,
     count: counted.length,
+    counts: { bills: of("BILL").length, loans: of("LOAN").length, own: of("OWN_TRANSFER").length },
     until: payday,
   };
 }

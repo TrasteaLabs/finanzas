@@ -271,6 +271,51 @@ describe("la categoría heredada al atar", () => {
   });
 });
 
+describe("Movimientos filtrados cuadran con el mes (022)", () => {
+  const month = { from: "2026-12-01", to: "2026-12-31" };
+  const listed = (categoryId: string) =>
+    -listEntries(db, { ...month, categoryId }).entries.reduce((n, e) => n + e.amountCents, 0);
+  const inMonth = (categoryId: string | null) =>
+    monthDetail(db, "2026-12-10", "2026-12").categories.find((c) => c.categoryId === categoryId)
+      ?.totalCents;
+
+  it("un grupo trae lo suyo y lo de sus categorías de detalle, con las devoluciones", () => {
+    const spend = (entryId: string, cents: number, manualCategory: string) =>
+      addMovement(db, {
+        id: entryId,
+        date: "2026-12-06",
+        cents,
+        description: entryId,
+        manualCategory,
+      });
+    spend("super", -4300, "supermercado");
+    spend("bar", -1250, "restaurantes");
+    spend("suelto", -600, "comida");
+    correct("devolucion", "restaurantes");
+    expect(inMonth("comida")).toBe(4300 + 1250 + 600 - 80);
+    expect(listed("comida")).toBe(inMonth("comida"));
+    // Una de detalle sigue trayendo solo lo suyo.
+    expect(listed("supermercado")).toBe(4300);
+  });
+
+  it("«Sin categoría» no trae traspasos, ni confirmados ni propuestos", () => {
+    addMovement(db, { id: "raro", date: "2026-12-08", cents: -700, description: "RARO" });
+    addMovement(db, { id: "sale", date: "2026-12-08", cents: -900, description: "A OTRA CUENTA" });
+    addMovement(db, { id: "llega", date: "2026-12-08", cents: 900, description: "DE OTRA CUENTA" });
+    markTransfer(db, "recarga", NOW);
+    db.prepare(
+      `INSERT INTO transfer_candidates (id, outgoing_entry_id, incoming_entry_id, from_account_id,
+         to_account_id, amount_cents, business_days_apart, status, created_at)
+       VALUES ('tc_x', 'sale', 'llega', ?, ?, 900, 0, 'PROPOSED', ?)`,
+    ).run(BANK, BANK, NOW);
+    link("devolucion", "parking");
+    expect(listEntries(db, { ...month, categoryId: "none" }).entries.map((e) => e.id)).toEqual([
+      "raro",
+    ]);
+    expect(listed("none")).toBe(inMonth(null));
+  });
+});
+
 describe("fuera del análisis", () => {
   const exclude = (entryId: string, on = true) => setExcluded(db, entryId, on, NOW);
 

@@ -1,6 +1,14 @@
-import { type SpendingTarget, type SpendingView, spoken } from "@finanzas/panel";
+import {
+  type Explanation,
+  type SpendingPlace,
+  type SpendingTarget,
+  type SpendingView,
+  spoken,
+  YEAR_CHART_TITLE,
+} from "@finanzas/panel";
 import { StyleSheet, View } from "react-native";
 import { Cristal, GraficaApilada, RADIO, Texto as Text, Tocable, texto, useTema } from "../cristal";
+import { BotonExplica, CifraTocable } from "../explica";
 
 /**
  * «Gasto de <mes>» en el móvil (015), resumen del panel del PC (014): la cifra neta del mes con «lo
@@ -10,50 +18,73 @@ import { Cristal, GraficaApilada, RADIO, Texto as Text, Tocable, texto, useTema 
 export function GastoMes({
   view,
   onFicha,
+  explica,
+  onExplica,
 }: {
   view: SpendingView;
-  onFicha: (target: SpendingTarget) => void;
+  onFicha: (place: SpendingPlace) => void;
+  /** De dónde sale cada cifra (022). */
+  explica: {
+    total: Explanation;
+    normal: Explanation | null;
+    ficha: (target: SpendingTarget) => Explanation;
+  };
+  onExplica: (e: Explanation) => void;
 }) {
   const t = useTema();
   const tx = texto(t);
   return (
     <Cristal>
-      <View
-        accessible
-        accessibilityLabel={spoken(`${view.title}: ${view.amount}. ${view.normal ?? ""}`)}
-        testID="gasto-mes"
-      >
-        <Text style={tx.titulo} accessibilityRole="header">
-          {view.title}
-        </Text>
-        <Text style={[tx.pantalla, styles.cifra]}>{view.amount}</Text>
-        {view.normal && <Text style={tx.sub}>{view.normal}</Text>}
+      <View testID="gasto-mes">
+        <CifraTocable
+          titulo={<Text style={tx.titulo}>{view.title}</Text>}
+          etiqueta={spoken(`${view.title}${view.range ? `, ${view.range}` : ""}: ${view.amount}`)}
+          onPress={() => onExplica(explica.total)}
+        >
+          <Text style={[tx.pantalla, styles.cifra]}>{view.amount}</Text>
+          {view.range && <Text style={tx.sub}>{view.range}</Text>}
+        </CifraTocable>
+        {view.normal && explica.normal && (
+          <CifraTocable
+            titulo={<Text style={[tx.sub, styles.encoge]}>{view.normal}</Text>}
+            etiqueta={spoken(view.normal)}
+            onPress={() => explica.normal && onExplica(explica.normal)}
+            style={styles.normal}
+          />
+        )}
       </View>
       <View style={styles.fichas}>
         {view.cards.map((c, i) => (
-          <Tocable
+          <View
             key={c.target}
-            onPress={() => onFicha(c.target)}
-            accessibilityLabel={`${c.title}: ${c.amount}. ${c.line}`}
-            style={[styles.ficha, i > 0 && { borderTopColor: t.c.line, borderTopWidth: 1 }]}
+            style={[styles.fila, i > 0 && { borderTopColor: t.c.line, borderTopWidth: 1 }]}
           >
-            <View style={styles.centro} testID={`ficha-${c.target}`}>
-              {/* Sin «…»: los nombres y la línea pasan a otra línea si no caben (015). */}
-              <Text style={tx.cuerpo}>{c.title}</Text>
-              <Text style={tx.pie}>{c.line}</Text>
-            </View>
-            <Text style={[tx.fuerte, styles.cifra]}>{c.amount}</Text>
-          </Tocable>
+            <Tocable
+              onPress={() => onFicha(c.goesTo)}
+              accessibilityLabel={`${c.title}: ${c.amount}. ${c.line}`}
+              style={styles.ficha}
+            >
+              <View style={styles.centro} testID={`ficha-${c.target}`}>
+                {/* Sin «…»: los nombres y la línea pasan a otra línea si no caben (015). */}
+                <Text style={tx.cuerpo}>{c.title}</Text>
+                <Text style={tx.pie}>{c.line}</Text>
+              </View>
+              <Text style={[tx.fuerte, styles.cifra]}>{c.amount}</Text>
+            </Tocable>
+            <BotonExplica e={explica.ficha(c.target)} onPress={onExplica} />
+          </View>
         ))}
       </View>
     </Cristal>
   );
 }
 
-/** «Gasto del año» (015): la gráfica apilada de 12 meses con su media; «Ver mes» abre el detalle. */
+/** «Gasto de los últimos 12 meses» (015): la gráfica apilada de 12 meses con su media; «Ver mes» abre el detalle. */
 export function GastoAno({ view, onMes }: { view: SpendingView; onMes: (month: string) => void }) {
+  const tx = texto(useTema());
   return (
-    <Cristal titulo="Gasto del año">
+    <Cristal titulo={YEAR_CHART_TITLE}>
+      {view.year.averageNote && <Text style={tx.pie}>{view.year.averageNote}</Text>}
       <GraficaApilada chart={view.year} onMes={onMes} />
     </Cristal>
   );
@@ -61,8 +92,12 @@ export function GastoAno({ view, onMes }: { view: SpendingView; onMes: (month: s
 
 const styles = StyleSheet.create({
   cifra: { fontVariant: ["tabular-nums"] },
+  encoge: { flexShrink: 1 },
+  normal: { minHeight: 40, justifyContent: "center" },
   fichas: { marginTop: 4 },
+  fila: { flexDirection: "row", alignItems: "center", gap: 10 },
   ficha: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,

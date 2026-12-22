@@ -6,12 +6,14 @@
  * Todo sale de `ledgerRows` (neto de devoluciones), con una sola consulta para los 12 periodos: así
  * la barra del mes en curso suma lo mismo que `incomeExpense.expenseCents` y que el detalle del mes.
  */
+import { normalizeMerchant } from "@finanzas/categorizer";
 import { monthlyEquivalent } from "@finanzas/ledger-engine";
-import type { Category, Period } from "@finanzas/schema";
-import type { DashboardCategory, PanelSpending } from "@finanzas/schema/api";
+import type { Category, FigurePart, Period } from "@finanzas/schema";
+import type { DashboardCategory, NormalMonth, PanelSpending } from "@finanzas/schema/api";
 import { isSubscription, loadContext, rowsFor, SUBSCRIPTIONS_CATEGORY_ID } from "../bills/month";
 import { listCategories } from "../books/categories";
 import { type LedgerRow, ledgerRows, nextDay } from "../books/dashboard";
+import { averageCents, bookStartOf, isWhole, normalRanges } from "../books/normal";
 import { periodWithPrevious } from "../books/period";
 import type { Db } from "../db/db";
 import { UNCATEGORIZED_REVENUE_ID } from "../import/importer";
@@ -19,13 +21,9 @@ import { UNCATEGORIZED_REVENUE_ID } from "../import/importer";
 /** Categorías que tienen su propia ficha: lo demás es «Resto del gasto». */
 export const LOANS_CATEGORY_ID = "prestamos";
 
-/** Media al céntimo con las mitades hacia arriba (como `averagePrevious3Cents` del dashboard). */
-const average = (values: readonly number[]) =>
-  Math.floor((2 * values.reduce((a, b) => a + b, 0) + values.length) / (2 * values.length));
-
 /**
  * La serie de 12 periodos: el gasto neto de cada uno por categoría de primer nivel (una de
- * detalle suma en su grupo; lo que no tiene categoría, en «Sin clasificar»). Una sola consulta.
+ * detalle suma en su grupo; lo que no tiene categoría, en «Sin categoría»). Una sola consulta.
  */
 /**
  * La categoría de primer nivel de cada id (la propia si no tiene madre) y si un asiento cuenta como
@@ -76,39 +74,28 @@ export function yearSeries(db: Db, periods: readonly Period[]): PanelSpending["y
       const c = s.categoryId === null ? undefined : categories.get(s.categoryId);
       return {
         categoryId: s.categoryId,
-        name: c?.name ?? "Sin clasificar",
+        name: c?.name ?? "Sin categoría",
         color: c?.color ?? null,
         cents: s.cents,
       };
     })
     .sort((a, b) => {
       const total = (x: { cents: number[] }) => x.cents.reduce((n, v) => n + v, 0);
-      // «Sin clasificar» siempre al final: es lo que falta por revisar, no una categoría más.
+      // «Sin categoría» siempre al final: es lo que falta por revisar, no una categoría más.
       return (
         Number(a.categoryId === null) - Number(b.categoryId === null) ||
         total(b) - total(a) ||
         a.name.localeCompare(b.name)
       );
     });
-  const firstDate = firstBookDate(db);
+  const firstDate = bookStartOf(db);
   const firstPeriod = firstDate === null ? undefined : periods.find((p) => firstDate <= p.to);
   return {
     months: periods.map((p) => p.month),
     firstMonth: firstDate === null ? null : (firstPeriod?.month ?? last.month),
+    firstWholeMonth: periods.find((p) => isWhole(p, firstDate))?.month ?? null,
     series,
   };
-}
-
-/** El primer día con un asiento asentado del libro; `null` si no hay ninguno. */
-function firstBookDate(db: Db): string | null {
-  return (
-    db
-      .prepare(
-        `SELECT MIN(COALESCE(settled_date, substr(occurred_at, 1, 10))) AS d FROM journal_entries
-         WHERE status IN ('POSTED', 'RECONCILED')`,
-      )
-      .get() as { d: string | null }
-  ).d;
 }
 
 /**
@@ -122,20 +109,66 @@ export function yearPeriods(db: Db, today: string): Period[] {
 }
 
 /**
+ * Los meses que entran en «lo normal», con el gasto de cada uno: los 3 últimos de `previous` que
+ * tienen datos. Es la suma que se enseña en «de dónde sale esta cifra» (022).
+ */
+export function normalMonthsOf(db: Db, previous: readonly Period[]): NormalMonth[] {
+  const eligible = normalRanges(db, previous);
+  if (eligible.length === 0) return [];
+  const { series } = yearSeries(db, eligible);
+  return eligible.map((p, i) => ({
+    month: p.month,
+    cents: series.reduce((n, s) => n + (s.cents[i] as number), 0),
+  }));
+}
+
+/**
  * «Lo normal» de un mes: la media del gasto de los 3 últimos de `previous` que tienen datos (los
  * de antes del primer asiento no cuentan); `null` si ninguno. La misma cifra en el panel y en el
  * detalle del mes.
  */
-export function normalOf(db: Db, previous: readonly Period[]): number | null {
-  const firstDate = firstBookDate(db);
-  const eligible = previous.filter((p) => firstDate !== null && p.to >= firstDate).slice(-3);
-  if (eligible.length === 0) return null;
-  const { series } = yearSeries(db, eligible);
-  return average(eligible.map((_, i) => series.reduce((n, s) => n + (s.cents[i] ?? 0), 0)));
+export function normalOf(months: readonly NormalMonth[]): number | null {
+  if (months.length === 0) return null;
+  return averageCents(
+    months.reduce((n, m) => n + m.cents, 0),
+    months.length,
+  );
+}
+
+/** Los comercios de una categoría de primer nivel en un periodo, netos: sumados dan su total. */
+function merchantsOf(db: Db, period: Period, topId: string): FigurePart[] {
+  const { topOf, isExpense } = topCategories(db);
+  const select = db.prepare("SELECT description FROM journal_entries WHERE id = ?");
+  const sums = new Map<string, number>();
+  for (const r of ledgerRows(db, period.from, nextDay(period.to))) {
+    if (!isExpense(r) || topOf(r.categoryId)?.id !== topId) continue;
+    const { description } = select.get(r.entryId) as { description: string };
+    const name = normalizeMerchant(description) || description;
+    sums.set(name, (sums.get(name) ?? 0) - r.amount);
+  }
+  return [...sums]
+    .filter(([, cents]) => cents !== 0)
+    .map(([name, cents]) => ({ categoryId: topId, name, cents }))
+    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name, "es"));
+}
+
+/** Los detalles de una categoría de primer nivel y lo que está en ella sin detalle. */
+function detailsOf(categories: readonly DashboardCategory[], topId: string): FigurePart[] {
+  const top = categories.find((c) => c.categoryId === topId);
+  if (top === undefined) return [];
+  const details = categories.filter((c) => c.parentId === topId);
+  const direct = top.totalCents - details.reduce((n, c) => n + c.totalCents, 0);
+  return [
+    ...details.map((c) => ({ categoryId: c.categoryId, name: c.name, cents: c.totalCents })),
+    { categoryId: topId, name: `${top.name} (sin detalle)`, cents: direct },
+  ].filter((p) => p.cents !== 0);
 }
 
 /** Lo que cuestan al mes los recibos en marcha de Suscripciones. */
-export function subscriptionsOf(db: Db, today: string): PanelSpending["subscriptions"] {
+export function subscriptionsOf(
+  db: Db,
+  today: string,
+): Omit<PanelSpending["subscriptions"], "cents"> {
   const ctx = loadContext(db, today);
   const rows = rowsFor(ctx, today.slice(0, 7)).bills.filter(
     (r) => r.status !== "STOPPED" && isSubscription(ctx, r.categoryId),
@@ -153,7 +186,8 @@ export function subscriptionsOf(db: Db, today: string): PanelSpending["subscript
  *
  * La ficha «Préstamos» enseña lo cargado (lo que ya está dentro de `totalCents`), no lo previsto:
  * así nunca supera el gasto del mes, y una cuota que el banco cobra unos días tarde cuenta en el mes
- * en que sale el dinero.
+ * en que sale el dinero. «Suscripciones», igual (022): lo cargado, y lo que cuestan al mes va de
+ * apoyo. Las tres fichas suman siempre la cifra del mes: el resto es lo que queda.
  */
 export function panelSpending(
   db: Db,
@@ -168,12 +202,11 @@ export function panelSpending(
   const top = current.categories.filter((c) => c.kind === "EXPENSE" && c.parentId === null);
   const own = new Set([LOANS_CATEGORY_ID, SUBSCRIPTIONS_CATEGORY_ID]);
   const restRows = top.filter((c) => c.categoryId === null || !own.has(c.categoryId));
-  const restCents =
-    current.totals.expenseCents -
-    top
-      .filter((c) => c.categoryId !== null && own.has(c.categoryId))
-      .reduce((n, c) => n + c.totalCents, 0);
-  const loansCents = top.find((c) => c.categoryId === LOANS_CATEGORY_ID)?.totalCents ?? 0;
+  const chargedOf = (id: string) => top.find((c) => c.categoryId === id)?.totalCents ?? 0;
+  const loansCents = chargedOf(LOANS_CATEGORY_ID);
+  const subscriptionsCents = chargedOf(SUBSCRIPTIONS_CATEGORY_ID);
+  const restCents = current.totals.expenseCents - loansCents - subscriptionsCents;
+  const normalMonths = normalMonthsOf(db, periods.slice(0, -1));
   const loanCount = loanCounts.paidCount + loanCounts.pendingCount;
   const heaviest = restRows
     .filter((c) => c.categoryId !== null && c.totalCents > 0)
@@ -182,12 +215,20 @@ export function panelSpending(
   return {
     month: period.month,
     totalCents: current.totals.expenseCents,
-    normalCents: normalOf(db, periods.slice(0, -1)),
+    normalCents: normalOf(normalMonths),
+    normalMonths,
+    parts: {
+      loans: detailsOf(current.categories, LOANS_CATEGORY_ID),
+      subscriptions: merchantsOf(db, period, SUBSCRIPTIONS_CATEGORY_ID),
+      rest: restRows
+        .filter((c) => c.totalCents !== 0)
+        .map((c) => ({ categoryId: c.categoryId, name: c.name, cents: c.totalCents })),
+    },
     loans:
       loanCount === 0 && loansCents === 0
         ? null
         : { cents: loansCents, count: loanCount, paidCount: loanCounts.paidCount },
-    subscriptions: subscriptionsOf(db, today),
+    subscriptions: { cents: subscriptionsCents, ...subscriptionsOf(db, today) },
     rest: {
       cents: restCents,
       top: heaviest

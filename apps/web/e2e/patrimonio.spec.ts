@@ -85,6 +85,19 @@ test("Patrimonio y la ficha de un préstamo, con teclado (H9, H13, H15)", async 
   await sinFallosDeAxe(page, "Patrimonio");
   await page.screenshot({ path: resolve(CAPTURAS, "patrimonio.png") });
 
+  // «De dónde sale» (022): con el teclado, sus partes suman la cifra y Esc devuelve el foco.
+  const porque = page.getByRole("button", { name: "De dónde sale: Debo" });
+  await porque.focus();
+  await page.keyboard.press("Enter");
+  const explica = page.getByRole("dialog", { name: "Debo" });
+  await expect(explica.getByRole("link")).toHaveCount(2);
+  await quieta(page);
+  await sinFallosDeAxe(page, "hoja de dónde sale");
+  await page.screenshot({ path: resolve(CAPTURAS, "de-donde-sale.png") });
+  await page.keyboard.press("Escape");
+  await expect(explica).toHaveCount(0);
+  await expect(porque).toBeFocused();
+
   // La tarjeta de la hipoteca se abre con el teclado y lleva a su ficha.
   const tarjeta = debo.getByRole("button", { name: /Hipoteca de prueba/ });
   await tarjeta.focus();
@@ -95,7 +108,7 @@ test("Patrimonio y la ficha de un préstamo, con teclado (H9, H13, H15)", async 
   await expect(page.getByText("Lo que debes", { exact: true })).toBeVisible();
   await expect(page.getByText(/Quedan 300 cuotas/).first()).toBeVisible();
   await expect(page.getByRole("img", { name: /Quedan .* hasta .* de 20/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Cuadro de amortización" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Todas las cuotas" })).toBeVisible();
   await expect(page.getByText("Próxima", { exact: true }).first()).toBeVisible();
   await quieta(page);
   await sinFallosDeAxe(page, "ficha del préstamo");
@@ -146,7 +159,7 @@ test("El simulador calcula con el teclado y no apunta nada (H10, H16)", async ({
   expect(despues.entries.length).toBe(antes.entries.length);
 });
 
-test("Inicio: la ficha de préstamos lleva a «Debo» y las cuentas a sus movimientos (H5, H13; 014)", async ({
+test("Inicio: la ficha de préstamos lleva a las cuotas del mes y las cuentas a sus movimientos (H5, H13; 014)", async ({
   page,
 }) => {
   await entrar(page);
@@ -156,11 +169,13 @@ test("Inicio: la ficha de préstamos lleva a «Debo» y las cuentas a sus movimi
   await expect(page.getByTestId("gasto-mes")).toContainText("841,96");
   await expect(page.getByTestId("gasto-mes").getByTestId("ficha-LOANS")).toBeVisible();
 
-  // La ficha de préstamos lleva a Patrimonio, a la zona «Debo», donde está la hipoteca.
+  // La ficha de préstamos lleva a las cuotas, no a la deuda (022): aún no se ha cobrado ninguna,
+  // así que a las pendientes de Recibos.
   await page.getByTestId("ficha-LOANS").click();
-  await expect(page).toHaveURL(/#\/patrimonio\?zona=debo$/);
-  await expect(page.getByRole("heading", { name: "Debo" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Hipoteca de prueba/ })).toBeVisible();
+  await expect(page).toHaveURL(/#\/recibos\?ver=prestamos$/);
+  await expect(
+    page.getByRole("toolbar", { name: "Qué recibos" }).getByRole("button", { name: /^Préstamos/ }),
+  ).toHaveAttribute("aria-pressed", "true");
 
   // Tocar una ficha de cuenta en Inicio lleva a los movimientos de esa cuenta.
   await page.goto("/#/inicio");

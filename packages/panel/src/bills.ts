@@ -5,17 +5,18 @@
  * Nada se entiende solo por color (H11): cada estado lleva palabra, y cada barra, su resumen en
  * texto para el lector de pantalla.
  */
-import { formatCents, formatSignedPercent, MINUS, shortDate } from "./format";
+import { formatCents, formatSignedPercent, lastDayOfMonth, MINUS, shortDate } from "./format";
+import { periodRange } from "./period";
 import { spoken } from "./privacy";
 
 export type BillStatusName = "PAID" | "PENDING" | "LATE" | "STOPPED" | "NOT_THIS_MONTH";
 
 export const BILL_TEXTS = {
   title: "Recibos",
-  left: "Queda por pagar de recibos",
+  left: "Queda por pagar",
   paid: "Pagado",
   free: "Libre hasta la nómina",
-  loans: "Cuotas de préstamo",
+  loans: "Préstamos",
   own: "A tus cuentas",
   ownNote: "No es gasto: es dinero que pasa a otra cuenta tuya.",
   loanNote: "Las cuotas se gestionan en Patrimonio.",
@@ -81,11 +82,26 @@ export function statusLine(row: BillRowText): string {
   return word;
 }
 
+/**
+ * Lo que se enseña de una fila o en su hoja (022): lo pagado si ya se pagó y, si no fue lo previsto,
+ * «esperaba X»; si no, lo previsto.
+ */
+export function billAmount(
+  row: Pick<BillRowText, "status" | "paidCents" | "variable" | "expectedCents">,
+): { amount: string; expected: string | null } {
+  if (row.status !== "PAID" || row.paidCents === null) {
+    return { amount: amountText(row), expected: null };
+  }
+  return {
+    amount: formatCents(row.paidCents),
+    expected: row.paidCents === row.expectedCents ? null : `esperaba ${amountText(row)}`,
+  };
+}
+
 /** El `aria-label` de una fila: nombre, estado con fecha e importe. */
 export function billLabel(row: BillRowText): string {
-  const amount =
-    row.status === "PAID" && row.paidCents !== null ? formatCents(row.paidCents) : amountText(row);
-  return spoken(`${row.name}: ${statusLine(row)}, ${amount}`);
+  const { amount, expected } = billAmount(row);
+  return spoken([`${row.name}: ${statusLine(row)}`, amount, expected].filter(Boolean).join(", "));
 }
 
 /** Lo pagado frente al total del mes: porcentaje (0-100) y su texto. */
@@ -112,6 +128,11 @@ export function chargesSummary(name: string, amounts: readonly number[]): string
     : `${n} de ${name}: entre ${formatCents(min)} y ${formatCents(max)}; el último, ${formatCents(last)}.`;
 }
 
+/** El rango del mes de Recibos: siempre el mes natural, también con el mes de nómina (022). */
+export function billsRange(month: string): string {
+  return periodRange({ from: `${month}-01`, to: lastDayOfMonth(month) });
+}
+
 export interface FreeText {
   freeCents: number;
   billsCents: number;
@@ -120,6 +141,41 @@ export interface FreeText {
   balanceCents: number;
   count: number;
   until: string;
+  /** La cuenta donde se cobra, la única que mira (022); ausente en un servidor anterior. */
+  accountName?: string | undefined;
+  /** Cuántos hay de cada cosa (022). */
+  counts?: { bills: number; loans: number; own: number } | undefined;
+}
+
+/** «Libre hasta la nómina» es de hoy: solo sale al mirar el mes de hoy. */
+export function showsFree(m: { month: string; today: string }): boolean {
+  return m.today.startsWith(m.month);
+}
+
+export interface FreeLine {
+  key: "BALANCE" | "BILLS" | "LOANS" | "OWN" | "FREE";
+  label: string;
+  cents: number;
+}
+
+/** Las líneas del desglose, cada una con lo suyo contado aparte: saldo − … = libre. */
+export function freeLines(free: FreeText): FreeLine[] {
+  const n = (count: number | undefined) => (count === undefined ? "" : ` (${count})`);
+  const { counts } = free;
+  const less: FreeLine[] = [
+    { key: "BILLS", label: `Recibos${n(counts?.bills)}`, cents: -free.billsCents },
+    { key: "LOANS", label: `Préstamos${n(counts?.loans)}`, cents: -free.loansCents },
+    { key: "OWN", label: `A tus cuentas${n(counts?.own)}`, cents: -free.ownCents },
+  ];
+  return [
+    {
+      key: "BALANCE",
+      label: free.accountName ? `Saldo de hoy en ${free.accountName}` : "Saldo de hoy",
+      cents: free.balanceCents,
+    },
+    ...less.filter((l) => l.cents !== 0),
+    { key: "FREE", label: "Libre", cents: free.freeCents },
+  ];
 }
 
 /** «Te faltan 214,30 € hasta la nómina» o «Libre hasta la nómina del 4 dic: 1.200,00 €». */
@@ -131,7 +187,8 @@ export function freeSummary(free: FreeText): string {
 
 /** El desglose en una línea: «saldo − recibos − cuotas − a tus cuentas = libre» (sin cero). */
 export function freeBreakdown(free: FreeText): string {
-  const parts = [`saldo de hoy ${formatCents(free.balanceCents)}`];
+  const where = free.accountName ? ` en ${free.accountName}` : "";
+  const parts = [`saldo de hoy${where} ${formatCents(free.balanceCents)}`];
   if (free.billsCents > 0) parts.push(`${MINUS} recibos ${formatCents(free.billsCents)}`);
   if (free.loansCents > 0) parts.push(`${MINUS} cuotas ${formatCents(free.loansCents)}`);
   if (free.ownCents > 0) parts.push(`${MINUS} a tus cuentas ${formatCents(free.ownCents)}`);

@@ -244,29 +244,6 @@ details.plegado > summary {
   min-height: 44px;
   font-size: 16px;
 }
-.des-libre {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-}
-.des-libre > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
-  font-variant-numeric: tabular-nums;
-}
-.des-libre > div:first-child {
-  border-top: 0;
-}
-.des-libre dt,
-.des-libre dd {
-  margin: 0;
-}
-.des-libre .total {
-  font-weight: 700;
-}
 .propuesta {
   display: grid;
   gap: 6px;

@@ -320,7 +320,7 @@ describe("homeView: textos", () => {
       ["G7", eur("20")],
       ["G8", eur("10")],
     ]);
-    expect(v.spend.subtitle).toBe(`${eur("450")} · media de 3 meses: ${eur("270")}`);
+    expect(v.spend.subtitle).toBe(`${eur("450")} · lo normal en un mes entero: ${eur("270")}`);
   });
 
   it("con 7 grupos salen los 7; un grupo sin gasto este mes no ocupa fila", () => {
@@ -653,7 +653,7 @@ describe("groupDetail", () => {
     expect(d.title).toBe("Casa");
     expect(d.total).toBe(eur("143"));
     expect(d.summary).toBe(
-      `Lo normal en un mes: ${eur("386")} (media de 3 meses). Llevas el 37${NNBSP}%, del 1 al 7 nov.`,
+      `Lo normal en un mes entero: ${eur("386")}. Llevas el 37${NNBSP}%, del 1 al 7 nov.`,
     );
     expect(d.rows.map((r) => r.name)).toEqual(["Vivienda", "Suministros"]);
     expect(d.rows[0]?.part).toBeCloseTo(1 / 3);
@@ -708,14 +708,14 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.spend.split).toMatchObject({
       currentTitle: "Gastos corrientes",
       current: eur("1.768"),
-      loansTitle: "Cuotas de préstamo",
+      loansTitle: "Préstamos",
       loans: eur("742"),
       totalTitle: "Total del mes",
       total: eur("2.511"),
     });
     const split = v.spend.split;
     expect((split?.currentPart ?? 0) + (split?.loansPart ?? 0)).toBeCloseTo(1, 5);
-    expect(v.loans).toMatchObject({ title: "Cuotas de préstamo", total: eur("742") });
+    expect(v.loans).toMatchObject({ title: "Préstamos", total: eur("742") });
     expect(v.loans?.rows[0]).toMatchObject({
       name: "Hipoteca",
       value: eur("742"),
@@ -726,6 +726,27 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.loans?.note).toBe(
       "La cuota entera cuenta como gasto; lo que baja tu deuda es el capital.",
     );
+  });
+
+  it("la cuota dice cuánto baja la deuda y cuánto son intereses, si se sabe", () => {
+    const v = readyOf(
+      panel({ loanPayments: [pay({ capitalCents: 50000, interestCents: 24210 })] }),
+    );
+    expect(v.loans?.rows[0]).toMatchObject({
+      capital: formatCents(50000),
+      interest: formatCents(24210),
+    });
+  });
+
+  it("una cuenta que espera su primer extracto sale sin cifra", () => {
+    const base = panel();
+    const [first, ...others] = base.accounts;
+    const v = readyOf({
+      ...base,
+      accounts: [{ ...(first as (typeof base.accounts)[number]), pending: true }, ...others],
+    });
+    expect(v.accounts[0]).toMatchObject({ value: "", sub: "esperando el primer extracto" });
+    expect(v.accounts[0]?.label).toBe(`${first?.name}: esperando el primer extracto`);
   });
 
   it("solo cuotas: no hay filas de gasto corriente y no sale «aún no has gastado»", () => {
@@ -828,7 +849,7 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.loans?.rows[0]?.note).toBe("Marta aún no ha pasado su parte");
   });
 
-  it("patrimonio neto: la cifra, Tengo con «+», Debo con «−» y la referencia en palabras", () => {
+  it("patrimonio neto: la cifra, Tengo y Debo sin otro signo y la referencia en palabras", () => {
     const v = readyOf(
       panel({
         netWorth: {
@@ -842,8 +863,8 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(v.worth).toMatchObject({
       title: "Patrimonio neto",
       net: eur("127.482"),
-      tengo: `+${eur("270.000")}`,
-      debo: `${MINUS}${eur("142.518")}`,
+      tengo: eur("270.000"),
+      debo: eur("142.518"),
       reference: `${eur("1.286")} más que el 31 oct`,
     });
     expect(v.worth?.label).toContain("Tengo");
@@ -877,8 +898,31 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     ).toBeNull();
   });
 
+  it("la fecha del neto es la suya, y sin dato del cierre lo dice (022)", () => {
+    const base = { netCents: 5_000, assetsCents: 5_000, debtsCents: 0 };
+    const con = (previousNetCents: number | null, previousNetDate: string | null) =>
+      readyOf(panel({ netWorth: { ...base, previousNetCents, previousNetDate } })).worth?.reference;
+    expect(con(1_000, "2026-09-30")).toBe(`${eur("40")} más que el 30 sep`);
+    expect(con(null, "2026-09-30")).toBe("sin dato del mes pasado");
+    expect(con(null, null)).toBeNull();
+  });
+
+  it("un cierre sin precio de entonces lo dice en la línea y no se compara (022)", () => {
+    const p = panel();
+    const v = readyOf(
+      panel({
+        balance: { ...p.balance, previousCloseCents: null },
+        history: p.history.map((h, i) => (i === 0 ? { ...h, atCost: true, incomplete: true } : h)),
+      }),
+    );
+    expect(v.balanceLine[0]).toBe("sin dato del mes pasado");
+    expect(v.history[0]?.label).toContain("por lo aportado");
+    expect(v.history[0]?.label).toContain("sin alguna cuenta que empieza después");
+    expect(v.history.at(-1)?.label).toMatch(/^Hoy, /);
+  });
+
   it("las frases de préstamos llevan su cifra y su palabra (no solo color)", () => {
-    expect(loanTexts.paid(15)).toBe(`Pagado 15${NNBSP}%`);
+    expect(loanTexts.paid(15)).toBe(`Devuelto el 15${NNBSP}%`);
     expect(loanTexts.left(254)).toBe("Quedan 254 cuotas");
     expect(loanTexts.left(1)).toBe("Quedan 1 cuota");
     expect(loanTexts.ends("2048-01-31")).toBe("acaba el 31 ene 2048");
@@ -889,6 +933,8 @@ describe("préstamos y patrimonio en Inicio (encargo 006, P5; H5, H13)", () => {
     expect(loanTexts.saved(1234500)).toBe(`Te ahorras ${eur("12.345")} en intereses`);
     expect(loanTexts.feeMax(2500)).toBe(`como mucho ${eur("25")}`);
     expect(loanTexts.staleDays(41)).toBe("Este valor tiene 41 días");
+    expect(loanTexts.valueOf("2026-11-07")).toBe("valor del 7 nov");
+    expect(loanTexts.owned(40)).toBe(`ya es tuyo el 40${NNBSP}%`);
     expect(loanTexts.valueOf("2026-11-03")).toBe("valor del 3 nov");
     expect(loanTexts.calc(100, 250)).toBe(
       `la app calculaba ${formatCents(100)}; tú dices ${formatCents(250)}`,
@@ -966,10 +1012,23 @@ describe("Inicio nuevo (013): fichas, «cómo va el mes» y burbuja", () => {
       value: eur("1.768"),
       part: 1,
       mark: 176000 / 176840,
-      normal: `lo normal en un mes: ${eur("1.760")}`,
+      normal: `lo normal en un mes entero: ${eur("1.760")}`,
     });
+    // Con la media del servidor, esa y no la suma redondeada de los grupos (022).
+    const spending = {
+      month: "2026-11",
+      totalCents: 176840,
+      loans: null,
+      subscriptions: { cents: 0, monthlyCents: 0, count: 0, proratedCount: 0 },
+      rest: { cents: 176840, top: null },
+      year: { months: ["2026-11"], firstMonth: "2026-11", series: [] },
+    };
+    const conMedia = (normalCents: number | null) =>
+      readyOf(panel({ spending: { ...spending, normalCents } })).month.spent.normal;
+    expect(conMedia(150000)).toBe(`lo normal en un mes entero: ${eur("1.500")}`);
+    expect(conMedia(null)).toBeNull();
     expect(v.month.io).toBe(`Entra ${eur("1.000")} · sale ${eur("768")} más de lo que entra`);
-    expect(v.month.bills).toBe(`Quedan 3 recibos por pasar: ${eur("120")}`);
+    expect(v.month.bills).toBe(`Queda por pagar ${eur("120")} en 3 pagos`);
     expect(v.month.range).toBe("del 1 al 7 nov");
     expect(v.month.label).toContain("Cómo va noviembre. Gastado");
   });
@@ -977,16 +1036,16 @@ describe("Inicio nuevo (013): fichas, «cómo va el mes» y burbuja", () => {
   it("un recibo, ninguno, sin recuento (servidor anterior) y sin recibos", () => {
     const line = (bills: PanelData["bills"]) => readyOf(panel({ bills })).month.bills;
     expect(line({ month: "2026-11", paidCents: 0, leftCents: 990, leftCount: 1 })).toBe(
-      `Quedan 1 recibo por pasar: ${eur("10")}`,
+      `Queda por pagar ${eur("10")} en 1 pago`,
     );
     expect(line({ month: "2026-11", paidCents: 990, leftCents: 0, leftCount: 0 })).toBe(
-      "Ya han pasado todos los recibos del mes",
+      "Ya está todo pagado este mes",
     );
     expect(line({ month: "2026-11", paidCents: 990, leftCents: 0 })).toBe(
-      "Ya han pasado todos los recibos del mes",
+      "Ya está todo pagado este mes",
     );
     expect(line({ month: "2026-11", paidCents: 0, leftCents: 990 })).toBe(
-      `Quedan ${eur("10")} de recibos por pasar`,
+      `Queda por pagar ${eur("10")}`,
     );
     expect(line(null)).toBeNull();
     expect(line(undefined)).toBeNull();

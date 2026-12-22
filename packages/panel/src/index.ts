@@ -44,15 +44,20 @@ export {
   BILL_TEXTS,
   type BillRowText,
   type BillStatusName,
+  billAmount,
   billLabel,
   billsOfflineText,
+  billsRange,
   billsSummary,
   changeText,
   chargesSummary,
+  type FreeLine,
   type FreeText,
   freeBreakdown,
+  freeLines,
   freeSummary,
   noBillsMonthText,
+  showsFree,
   statusLine,
 } from "./bills";
 export {
@@ -113,6 +118,29 @@ export {
   SHARE_LABEL,
 } from "./entrysheet";
 export {
+  type BillPartData,
+  EXPLAIN_TEXTS,
+  type ExplainPart,
+  type ExplainTarget,
+  type Explanation,
+  explainBalance,
+  explainBills,
+  explainCap,
+  explainCard,
+  explainFree,
+  explainFund,
+  explainGain,
+  explainHave,
+  explainHref,
+  explainMonth,
+  explainNet,
+  explainNormal,
+  explainOwe,
+  explainOwned,
+  explainSpent,
+  type WorthData,
+} from "./explica";
+export {
   FLOW_TEXTS,
   type FlowData,
   type FlowNodeData,
@@ -144,6 +172,7 @@ export {
 export {
   type CapData,
   type CapText,
+  CURRENT_SPEND_NOTE,
   capText,
   GOAL_TEXTS,
   type GoalData,
@@ -155,6 +184,7 @@ export {
   sharedText,
 } from "./goals";
 export { ICON_VIEWBOX, ICONS, type IconName, type IconPaths } from "./icons";
+export { parseMoney, parsePositiveMoney } from "./importe";
 export { type Marca, marcaDe, palabrasDe } from "./logos/casar";
 export {
   type MonthCategoryRow,
@@ -186,7 +216,17 @@ export {
   soltarHoja,
   veloHoja,
 } from "./motion";
-export { type PeriodData, periodLabel, periodNote, periodShort } from "./period";
+export {
+  compareClose,
+  compareNet,
+  type FundData,
+  type FundView,
+  fundView,
+  homeShareText,
+  myDebt,
+  NO_PREVIOUS,
+} from "./patrimonio";
+export { type PeriodData, periodLabel, periodNote, periodRange, periodShort } from "./period";
 export {
   AMOUNT_RE,
   amountsHidden,
@@ -204,11 +244,15 @@ export {
   type ChartLegendItem,
   type ChartMonthView,
   type ChartSlot,
+  LOANS_CATEGORY,
   type SpendingCardView,
   type SpendingData,
+  type SpendingPlace,
   type SpendingTarget,
   type SpendingView,
+  segmentGrow,
   spendingView,
+  YEAR_CHART_TITLE,
   type YearChartView,
   yearChart,
 } from "./spending";

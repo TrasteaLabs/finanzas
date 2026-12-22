@@ -35,7 +35,7 @@ import {
   StagingSource,
   StartSettings,
 } from "./index";
-import { Period, PlanResponse } from "./plan";
+import { FigurePart, Period, PlanResponse } from "./plan";
 
 const Id = z.string().min(1);
 const Count = z.int().min(0);
@@ -1038,6 +1038,16 @@ export const MonthClose = z.object({
   month: Month,
   date: z.iso.date(),
   closeCents: Cents,
+  /**
+   * Solo si a esa fecha no había precio del fondo o valor de los PIAS: van por lo aportado, así que
+   * ese cierre no se compara con el saldo de hoy (022).
+   */
+  atCost: z.literal(true).optional(),
+  /**
+   * Solo si una cuenta de las de hoy se dio de alta después de esa fecha con dinero dentro: a ese
+   * cierre le falta, y tampoco se compara (022).
+   */
+  incomplete: z.literal(true).optional(),
 });
 export type MonthClose = z.infer<typeof MonthClose>;
 
@@ -1061,12 +1071,12 @@ export const PanelGroup = z.object({
   averagePrevious3Cents: Cents.nullable(),
   isNew: z.boolean(),
   details: z.array(PanelGroupDetail),
-  /** «Cuotas de préstamo» (`LOANS`) va aparte de los gastos corrientes (H5); sin él, es corriente. */
+  /** «Préstamos» (`LOANS`) va aparte de los gastos corrientes (H5); sin él, es corriente. */
   section: z.enum(["CURRENT", "LOANS"]).optional(),
 });
 export type PanelGroup = z.infer<typeof PanelGroup>;
 
-/** Una categoría de primer nivel en la gráfica del año (`categoryId: null` = «Sin clasificar»). */
+/** Una categoría de primer nivel en la gráfica del año (`categoryId: null` = «Sin categoría»). */
 export const PanelSpendingSeries = z.object({
   categoryId: Id.nullable(),
   name: z.string().min(1),
@@ -1075,6 +1085,10 @@ export const PanelSpendingSeries = z.object({
   cents: z.array(Cents).length(12),
 });
 export type PanelSpendingSeries = z.infer<typeof PanelSpendingSeries>;
+
+/** Un mes entero de los que entran en «lo normal», con su gasto (022). */
+export const NormalMonth = z.object({ month: Month, cents: Cents });
+export type NormalMonth = z.infer<typeof NormalMonth>;
 
 /**
  * El gasto del mes y del año para el panel de escritorio (encargo 014). Todo neto de devoluciones
@@ -1096,15 +1110,43 @@ export const PanelSpending = z.object({
   totalCents: Cents,
   normalCents: Cents.nullable(),
   loans: z.object({ cents: Cents, count: Count, paidCount: Count }).nullable(),
-  subscriptions: z.object({ monthlyCents: Cents, count: Count, proratedCount: Count }),
+  /**
+   * `cents`, lo cargado en el periodo (022): con `loans` y `rest` suma `totalCents`. `monthlyCents`
+   * es lo que cuestan al mes, con las no mensuales prorrateadas: va de apoyo, no suma. Opcional: un
+   * servidor de antes no lo manda.
+   */
+  subscriptions: z.object({
+    cents: Cents.optional(),
+    monthlyCents: Cents,
+    count: Count,
+    proratedCount: Count,
+  }),
   rest: z.object({
     cents: Cents,
     top: z.object({ categoryId: Id.nullable(), name: z.string().min(1), cents: Cents }).nullable(),
   }),
+  /**
+   * De qué está hecha cada ficha (022): sumadas dan su `cents`. Suscripciones va por comercios.
+   * Opcional, como `normalMonths`: un servidor de antes no los manda.
+   */
+  parts: z
+    .object({
+      loans: z.array(FigurePart),
+      subscriptions: z.array(FigurePart),
+      rest: z.array(FigurePart),
+    })
+    .optional(),
+  /** Los meses enteros que entran en `normalCents`, con el gasto de cada uno. */
+  normalMonths: z.array(NormalMonth).optional(),
   year: z.object({
     months: z.array(Month).length(12),
     /** El primer mes con movimientos del libro: los de antes salen vacíos, no a cero. */
     firstMonth: Month.nullable(),
+    /**
+     * El primer mes con datos de casi todos sus días: desde él cuenta la media (022). Opcional: un
+     * servidor de antes no lo manda.
+     */
+    firstWholeMonth: Month.nullable().optional(),
     series: z.array(PanelSpendingSeries),
   }),
 });
@@ -1168,8 +1210,10 @@ export const MonthDetailResponse = z.object({
   months: z.array(Month),
   totalCents: Cents,
   normalCents: Cents.nullable(),
+  /** Los meses que entran en `normalCents` (022). Opcional: un servidor de antes no lo manda. */
+  normalMonths: z.array(NormalMonth).optional(),
   incomeCents: Cents,
-  /** Solo gasto, de mayor a menor; «Sin clasificar» al final. */
+  /** Solo gasto, de mayor a menor; «Sin categoría» al final. */
   categories: z.array(MonthCategory),
   /** Los del periodo fuera del análisis (020), del más reciente al más antiguo. Opcional: un servidor de antes no lo manda. */
   excluded: z.array(MonthExcludedEntry).optional(),

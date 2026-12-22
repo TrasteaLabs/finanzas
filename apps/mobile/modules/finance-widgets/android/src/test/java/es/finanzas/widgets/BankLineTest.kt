@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-/** La línea del banco del widget «Saldo de cuentas» (fase 4e): estado → texto. */
+/** La línea del banco del widget «Saldo total» (fase 4e): estado → texto. */
 class BankLineTest {
   private val tz = TimeZone.getTimeZone("Europe/Madrid")
   private val day = 24 * 60 * 60 * 1000L
@@ -84,7 +84,7 @@ class BankLineTest {
   @Test
   fun `la linea sale en el widget de cuentas, con y sin instantanea de cuentas`() {
     val ok = Status(Outcome.OK, now)
-    val withAccounts = Snapshot(AccountsData(listOf(AccountRow("A", 100))), now)
+    val withAccounts = Snapshot(AccountsData(100, listOf(AccountRow("A", 100))), now)
     assertEquals(
       "BBVA sin conexión",
       Views.accounts(withAccounts, ok, now, tz, bank(status = "REVOKED")).bank,

@@ -1,9 +1,15 @@
-import { type MonthCategoryRow, monthDetailView } from "@finanzas/panel";
+import {
+  explainMonth,
+  explainNormal,
+  type MonthCategoryRow,
+  monthDetailView,
+} from "@finanzas/panel";
 import { AccountsResponse, CategoriesResponse, MonthDetailResponse } from "@finanzas/schema/api";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
 import { Cristal, Pildora } from "../cristal";
 import { EntrySheet } from "../entries/EntrySheet";
+import { Explica } from "../explica";
 import { formatDate } from "../format";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -15,6 +21,11 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 function monthFromUrl(): string | undefined {
   const m = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("mes") ?? "";
   return MONTH.test(m) ? m : undefined;
+}
+
+/** La categoría que llega abierta (`#/mes?categoria=prestamos`, la ficha Préstamos de Inicio, 022). */
+function categoryFromUrl(): string | null {
+  return new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("categoria");
 }
 
 const goMonth = (m: string) => {
@@ -127,7 +138,7 @@ export function Mes() {
   );
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats-mes");
   const accounts = useLoad(() => api.get("/api/accounts", AccountsResponse), "cuentas-mes");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(categoryFromUrl);
   const [entry, setEntry] = useState<string | null>(null);
   const view = s.data ? monthDetailView(s.data) : null;
   const accName = (id: string) => accounts.data?.accounts.find((a) => a.id === id)?.name ?? id;
@@ -173,11 +184,21 @@ export function Mes() {
                 </Pildora>
               </div>
               <div className="mes-cifra">
-                <span className="que">{v.range}</span>
-                <span className="mes-v grande" data-testid="mes-total">
-                  {v.total}
-                </span>
-                {v.normal && <span className="pie">{v.normal}</span>}
+                <div className="ex-zona">
+                  <span className="que ex-tit">
+                    {v.range}
+                    <Explica e={explainMonth(d)} cubre />
+                  </span>
+                  <span className="mes-v grande" data-testid="mes-total">
+                    {v.total}
+                  </span>
+                </div>
+                {v.normal && (
+                  <span className="pie ex-tit">
+                    {v.normal}
+                    <Explica e={explainNormal(d)} />
+                  </span>
+                )}
                 <span className="pie">{v.income}</span>
               </div>
               <Cristal as="section" aria-labelledby="mes-cats-t" className="mes-cats">

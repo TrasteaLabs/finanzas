@@ -1,9 +1,8 @@
 import type { IconName } from "@finanzas/panel";
 import {
-  amountText,
   BILL_TEXTS,
   type BillStatusName,
-  formatCents,
+  billAmount,
   shortDate,
   statusLine,
 } from "@finanzas/panel";
@@ -50,8 +49,7 @@ export function ChipEstado({
 
 /** Una fila de recibo: icono, nombre (se corta con «…», nunca el importe), estado e importe. */
 export function FilaRecibo({ row, onOpen }: { row: BillRow; onOpen: (row: BillRow) => void }) {
-  const amount =
-    row.status === "PAID" && row.paidCents !== null ? formatCents(row.paidCents) : amountText(row);
+  const { amount, expected } = billAmount(row);
   return (
     <button
       type="button"
@@ -68,11 +66,11 @@ export function FilaRecibo({ row, onOpen }: { row: BillRow; onOpen: (row: BillRo
         </span>
         <span className="s">
           {statusLine(row)}
-          {row.status === "PAID" && row.dueOn && row.paidOn !== row.dueOn
+          {row.status === "PAID" && row.dueOn && row.paidOn !== null && row.paidOn !== row.dueOn
             ? ` · tocaba el ${shortDate(row.dueOn)}`
             : ""}
           {row.status === "LATE" && row.daysLate > 0 ? ` · ${row.daysLate} días` : ""}
-          {row.status === "PAID" && row.variable ? ` · esperaba ${amountText(row)}` : ""}
+          {expected ? ` · ${expected}` : ""}
         </span>
       </span>
       <span className="fr-v">

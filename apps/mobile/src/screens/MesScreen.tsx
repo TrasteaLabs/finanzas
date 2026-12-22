@@ -1,5 +1,9 @@
 import {
   ENTRY_TEXTS,
+  type ExplainTarget,
+  type Explanation,
+  explainMonth,
+  explainNormal,
   type MonthCategoryRow,
   type MonthEntryRow,
   monthDetailView,
@@ -24,6 +28,7 @@ import {
   texto,
   useTema,
 } from "../cristal";
+import { CifraTocable, HojaExplica } from "../explica";
 import type { PanelApi } from "../home/client";
 import { HojaMovimiento, type HojaMovimientoApi } from "./mes/HojaMovimiento";
 
@@ -83,6 +88,7 @@ export function useMes(api: DetalleMesApi, mes: string) {
 export function MesScreen({
   api,
   mes: inicial,
+  categoria = null,
   cuenta = (id) => id,
   onBack,
   onChanged,
@@ -90,6 +96,8 @@ export function MesScreen({
   api: DetalleMesApi;
   /** `YYYY-MM`. */
   mes: string;
+  /** La categoría que llega abierta (la ficha Préstamos de Inicio, 022). */
+  categoria?: string | null;
   /** El nombre de una cuenta (los movimientos dicen de cuál son). */
   cuenta?: (id: string) => string;
   onBack: () => void;
@@ -106,7 +114,7 @@ export function MesScreen({
   }, [onBack]);
   const [mes, setMes] = useState(inicial);
   const { datos, error, recargar } = useMes(api, mes);
-  const [abierta, setAbierta] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<string | null>(categoria);
   /** El movimiento con la hoja abierta. */
   const [mov, setMov] = useState<string | null>(null);
   const hoja = api.hoja;
@@ -116,6 +124,16 @@ export function MesScreen({
     setMes(m);
   };
   const v = datos ? monthDetailView(datos) : null;
+  /** La hoja «de dónde sale» de la cifra del mes o de lo normal (022). */
+  const [explica, setExplica] = useState<Explanation | null>(null);
+  const alIrDeParte = (t: ExplainTarget): (() => void) | null => {
+    if (t.kind !== "month" && t.kind !== "category") return null;
+    return () => {
+      setExplica(null);
+      if (t.month !== mes) ir(t.month);
+      if (t.kind === "category") setAbierta(t.id);
+    };
+  };
   return (
     <ScrollView contentContainerStyle={styles.lista} testID="detalle-mes">
       <View style={styles.cabeza}>
@@ -154,18 +172,29 @@ export function MesScreen({
       {!v && !error && <Cargando />}
       {v && datos && (
         <>
-          <View
-            accessible
-            accessibilityLabel={spoken(`${v.title}, ${v.range}: ${v.total}. ${v.normal ?? ""}`)}
-            testID="mes-cifra"
-          >
-            <Text style={tx.sub}>{v.range}</Text>
-            <Text style={[tx.pantalla, styles.cifra]} testID="mes-total">
-              {v.total}
-            </Text>
-            {v.normal && <Text style={tx.sub}>{v.normal}</Text>}
+          <View testID="mes-cifra">
+            <CifraTocable
+              titulo={<Text style={tx.sub}>{v.range}</Text>}
+              etiqueta={spoken(`${v.title}, ${v.range}: ${v.total}`)}
+              onPress={() => setExplica(explainMonth(datos))}
+            >
+              <Text style={[tx.pantalla, styles.cifra]} testID="mes-total">
+                {v.total}
+              </Text>
+            </CifraTocable>
+            {v.normal && (
+              <CifraTocable
+                titulo={<Text style={[tx.sub, styles.encoge]}>{v.normal}</Text>}
+                etiqueta={spoken(v.normal)}
+                onPress={() => setExplica(explainNormal(datos))}
+                style={styles.normal}
+              />
+            )}
             <Text style={tx.pie}>{v.income}</Text>
           </View>
+          {explica && (
+            <HojaExplica e={explica} onIr={alIrDeParte} onClose={() => setExplica(null)} />
+          )}
           {error && (
             <Text style={tx.pie} accessibilityRole="alert">
               No he podido volver a leer el mes ({error}): lo de abajo es de antes.
@@ -389,6 +418,8 @@ export function Movimiento({
 }
 
 const styles = StyleSheet.create({
+  encoge: { flexShrink: 1 },
+  normal: { minHeight: 40, justifyContent: "center" },
   lista: {
     paddingHorizontal: HUECO.pantalla,
     paddingBottom: BARRA_ALTO + 16,

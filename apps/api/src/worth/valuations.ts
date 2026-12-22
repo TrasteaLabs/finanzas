@@ -148,6 +148,59 @@ export function accountValue(
   };
 }
 
+/** La última valoración con fecha hasta `date`, con su número de fila para saber si es la de hoy. */
+function valuationOn(
+  db: Db,
+  target: ValuationTarget,
+  date: string,
+): { row: number; valueCents: number; asOf: string } | null {
+  const r = db
+    .prepare(
+      `SELECT rowid AS row, value_cents, as_of FROM valuations WHERE target = ? AND as_of <= ?
+       ORDER BY as_of DESC, rowid DESC LIMIT 1`,
+    )
+    .get(target, date) as { row: number; value_cents: number; as_of: string } | undefined;
+  return r === undefined ? null : { row: r.row, valueCents: r.value_cents, asOf: r.as_of };
+}
+
+const EVER = "9999-12-31";
+
+/**
+ * La valoración que valía en una fecha pasada (022), para poder compararla con la de hoy: es la
+ * misma que se usa hoy, o una que entonces no era vieja. `"NEVER"` si nunca se ha puesto ninguna;
+ * `null` si a esa fecha no hay ninguna que sirva (no se inventa).
+ */
+function usableOn(db: Db, target: ValuationTarget, date: string) {
+  const now = valuationOn(db, target, EVER);
+  if (now === null) return "NEVER" as const;
+  const then = valuationOn(db, target, date);
+  if (then === null) return null;
+  const kind = target === "home" ? "home" : "account";
+  return then.row === now.row || !isStale(kind, then.asOf, date) ? then : null;
+}
+
+/** El valor de la vivienda (entera) a `date`; 0 si nunca se ha puesto y `null` si no se sabe. */
+export function homeValueOn(db: Db, date: string): number | null {
+  const v = usableOn(db, "home", date);
+  return v === "NEVER" ? 0 : (v?.valueCents ?? null);
+}
+
+/**
+ * El valor de una cuenta valorada a mano a `date`: su valoración de entonces más lo aportado desde
+ * ella. Sin ninguna valoración nunca, el saldo del libro, como hoy; `null` si no se sabe.
+ * `balanceOn` da el saldo del libro de la cuenta a una fecha.
+ */
+export function accountValueOn(
+  db: Db,
+  accountId: string,
+  date: string,
+  balanceOn: (date: string) => number,
+): number | null {
+  const v = usableOn(db, `account:${accountId}`, date);
+  if (v === "NEVER") return balanceOn(date);
+  return v === null ? null : v.valueCents + balanceOn(date) - balanceOn(v.asOf);
+}
+
 /** El valor de los PIAS (ver `accountValue`). */
 export const piasValue = (db: Db, today: string) => accountValue(db, PIAS_ACCOUNT_ID, today);
 

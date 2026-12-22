@@ -23,6 +23,7 @@ import { shiftMonth } from "@finanzas/panel";
 import type { Account, JournalEntry, Period } from "@finanzas/schema";
 import { billsForAlerts } from "../bills/month";
 import { dailySpending, dashboard } from "../books/dashboard";
+import { bookStartOf } from "../books/normal";
 import { periodWithPrevious } from "../books/period";
 import type { Db } from "../db/db";
 import { FUND } from "../fund/config";
@@ -76,17 +77,6 @@ export interface LedgerCache {
 
 export function loadCache(db: Db): LedgerCache {
   return { entries: loadEntries(db), accounts: ownAccounts(db), months: new Map() };
-}
-
-/** El primer día con un asiento asentado. */
-export function bookStartOf(db: Db): string | null {
-  const row = db
-    .prepare(
-      `SELECT MIN(COALESCE(e.settled_date, substr(e.occurred_at, 1, 10))) AS first
-         FROM journal_entries e WHERE e.status IN ('POSTED', 'RECONCILED')`,
-    )
-    .get() as unknown as { first: string | null };
-  return row.first;
 }
 
 /**

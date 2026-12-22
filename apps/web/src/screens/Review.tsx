@@ -36,7 +36,7 @@ import { UncategorizedSection } from "./review/UncategorizedSection";
 export { ClaudeProposals, HiddenContentNotice, ProposalNote };
 
 /**
- * «Octubre de 2026: 12 % a revisión» (encargo 001, H8): el mes elegido o, con «Todos», el actual.
+ * «Octubre de 2026: el 12 % necesitó tu ayuda» (encargo 001, H8): el mes elegido o, con «Todos», el actual.
  * Si la estadística no llega o no trae ese mes, no sale nada: no es lo importante de la pantalla.
  */
 function ReviewRateLine({ month, version }: { month: string; version: number }) {
@@ -54,7 +54,7 @@ function ReviewRateLine({ month, version }: { month: string; version: number }) 
     <p className="muted small" data-testid="review-rate">
       {row.total === 0
         ? `${label}: sin movimientos del banco`
-        : `${label}: ${Math.round(row.rateBp / 100)} % a revisión`}
+        : `${label}: el ${Math.round(row.rateBp / 100)} % necesitó tu ayuda`}
     </p>
   );
 }

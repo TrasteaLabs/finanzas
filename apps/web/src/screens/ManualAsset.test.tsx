@@ -196,6 +196,41 @@ describe("Pias", () => {
   });
 });
 
+/** Tu parte de la casa (022): sin decirla, la del préstamo. */
+const patrimonio = (over: Record<string, unknown> = {}) => ({
+  netCents: 1,
+  assetsCents: 1,
+  debtsCents: 0,
+  assets: [
+    {
+      id: "home",
+      kind: "HOME",
+      name: "Vivienda",
+      valueCents: 10_750_000,
+      fullValueCents: 21_500_000,
+      sharePct: 50,
+      asOf: "2026-03-14",
+      stale: false,
+      note: null,
+      loanIds: ["hipoteca"],
+      ...over,
+    },
+  ],
+  loans: [],
+  paidOff: [],
+  missingPending: [],
+  previousNetCents: null,
+  dataAt: "2026-11-12T10:00:00.000Z",
+});
+const ajustes = (homeSharePct: number | null = null) => ({
+  monthStart: "DAY_1",
+  sharedAccountId: null,
+  spendCap: { on: false, cents: null },
+  start: null,
+  homeSharePct,
+});
+const PARTE = { "GET /api/net-worth": patrimonio(), "GET /api/settings/app": ajustes() };
+
 describe("Vivienda", () => {
   const home = (over: Record<string, unknown> = {}) => ({
     target: "home",
@@ -216,7 +251,11 @@ describe("Vivienda", () => {
   });
 
   it("con valor: la cifra con su fecha y el formulario para cambiarla", async () => {
-    const { api } = fakeApi({ "GET /api/valuations": home(), "GET /api/home-estimate": sola() });
+    const { api } = fakeApi({
+      ...PARTE,
+      "GET /api/valuations": home(),
+      "GET /api/home-estimate": sola(),
+    });
     renderWithApi(<Vivienda today={TODAY} />, api);
     expect(await screen.findByRole("heading", { name: "Valor de la vivienda" })).toBeTruthy();
     expect(screen.getByText(/valor del 14\/03\/2026 · lo escribiste tú/)).toBeTruthy();
@@ -226,6 +265,7 @@ describe("Vivienda", () => {
 
   it("con más de 12 meses sale el aviso", async () => {
     const { api } = fakeApi({
+      ...PARTE,
       "GET /api/valuations": home({ asOf: "2025-10-09", stale: true }),
       "GET /api/home-estimate": sola(),
     });
@@ -237,10 +277,45 @@ describe("Vivienda", () => {
     ).toBeTruthy();
   });
 
+  it("tu parte: dice de dónde sale, se cambia y se puede volver a la del préstamo", async () => {
+    const user = userEvent.setup();
+    let set: number | null = null;
+    const { api, calls } = fakeApi({
+      "GET /api/valuations": home(),
+      "GET /api/home-estimate": sola(),
+      "GET /api/net-worth": () => patrimonio({ sharePct: set ?? 50 }),
+      "GET /api/settings/app": () => ajustes(set),
+      "PUT /api/settings/app": (b: { homeSharePct: number | null }) => {
+        set = b.homeSharePct;
+        return ajustes(set);
+      },
+    });
+    renderWithApi(<Vivienda today={TODAY} />, api);
+    expect(
+      await screen.findByText(/Cuento el 50.%, tu misma parte del préstamo al que va unida/),
+    ).toBeTruthy();
+    const field = screen.getByLabelText("¿Qué parte de la casa es tuya? (%)");
+    await user.clear(field);
+    await user.type(field, "0");
+    await user.click(screen.getByRole("button", { name: "Guardar mi parte" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/de 1 a 100/);
+    await user.clear(field);
+    await user.type(field, "30");
+    await user.click(screen.getByRole("button", { name: "Guardar mi parte" }));
+    expect(await screen.findByText(/Cuento el 30.%, como me has dicho/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Usar la del préstamo" }));
+    expect(await screen.findByText(/tu misma parte del préstamo/)).toBeTruthy();
+    expect(calls.filter((c) => c.key === "PUT /api/settings/app").map((c) => c.body)).toEqual([
+      { homeSharePct: 30 },
+      { homeSharePct: null },
+    ]);
+  });
+
   it("sin valor no pone 0 €: lo pide con un solo botón y lo guarda", async () => {
     const user = userEvent.setup();
     let state: unknown = home({ valueCents: null, asOf: null });
     const { api, calls } = fakeApi({
+      ...PARTE,
       "GET /api/valuations": () => state,
       "GET /api/home-estimate": sola({ base: null }),
       "PUT /api/valuations": () => {
@@ -270,6 +345,7 @@ describe("Vivienda", () => {
 
   it("estimada: dice de dónde sale la cifra y no avisa de valor viejo", async () => {
     const { api } = fakeApi({
+      ...PARTE,
       "GET /api/valuations": home({
         valueCents: 23_000_000,
         asOf: "2026-06-30",
@@ -293,6 +369,7 @@ describe("Vivienda", () => {
     const user = userEvent.setup();
     let estado = sola();
     const { api, calls } = fakeApi({
+      ...PARTE,
       "GET /api/valuations": home(),
       "GET /api/home-estimate": () => estado,
       "PUT /api/home-estimate": () => {
@@ -325,6 +402,7 @@ describe("Vivienda", () => {
     const user = userEvent.setup();
     let estado = sola();
     const { api, calls } = fakeApi({
+      ...PARTE,
       "GET /api/valuations": home(),
       "GET /api/home-estimate": () => estado,
       "PUT /api/home-estimate": (body: unknown) => {

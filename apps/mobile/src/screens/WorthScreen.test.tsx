@@ -75,12 +75,11 @@ describe("ayudas de Patrimonio", () => {
     expect(minus(0)).toBe("0 €".replace(" ", String.fromCharCode(0x202f)));
   });
 
-  it("la línea de datos: referencia, Tengo y Debo, y la hora; sin neto anterior no hay referencia", () => {
+  it("la línea de datos: referencia y hora; sin neto anterior no hay referencia", () => {
     const line = worthLine(patrimonio() as never);
     expect(plain(line[0])).toBe("1.286 € más que el 31 oct");
-    expect(plain(line[1])).toBe("Tengo +270.000 € − Debo −142.518 €");
-    expect(line[2]).toBe("datos de las 07:02");
-    expect(worthLine(patrimonio({ previousNetCents: null }) as never)).toHaveLength(2);
+    expect(line[1]).toBe("datos de las 07:02");
+    expect(worthLine(patrimonio({ previousNetCents: null }) as never)).toHaveLength(1);
     expect(plain(worthLine(patrimonio({ previousNetCents: 12748210 }) as never)[0])).toBe(
       "igual que el 31 oct",
     );
@@ -92,10 +91,17 @@ describe("ayudas de Patrimonio", () => {
   it("el content-desc de una tarjeta de préstamo la lee entera; sin saldo, lo dice", () => {
     const frase = plain(loanLabel(prestamo() as never));
     expect(frase).toContain("Hipoteca de prueba, debes 142.518 €");
-    expect(frase).toContain("Pagado 15 %");
+    expect(frase).toContain("Devuelto el 15 %");
     expect(frase).toContain("Quedan 254 cuotas");
     expect(frase).toContain("acaba el 31 ene 2048");
     expect(loanLabel(prestamo({ pendingCents: null }) as never)).toContain("No cuenta en Debo");
+    expect(
+      plain(
+        loanLabel(
+          prestamo({ sharePct: 50, pendingCents: 1_000_000, myPendingCents: 500_000 }) as never,
+        ),
+      ),
+    ).toContain("debes 5.000 €, de 10.000 € en total");
     expect(loanLabel(prestamo({ endsOn: null }) as never)).not.toContain("acaba el");
   });
 });
@@ -126,7 +132,7 @@ describe("WorthScreen: Patrimonio en el móvil (H13, H15)", () => {
     await pintar(async () => ok(patrimonio()));
     await waitFor(() => screen.getByTestId("barra-pagado"));
     const barra = screen.getByTestId("barra-pagado");
-    expect(plain(barra.getAttribute("aria-label"))).toBe("Pagado 15 %");
+    expect(plain(barra.getAttribute("aria-label"))).toBe("Devuelto el 15 %");
     expect(barra.getAttribute("role")).toBe("progressbar");
   });
 
@@ -298,7 +304,7 @@ describe("WorthScreen: la vivienda y su hipoteca (P9)", () => {
     expect(barra.getAttribute("role")).toBe("progressbar");
     // La barra de la deuda sigue siendo una sola y distinta.
     expect(plain(screen.getByTestId("barra-pagado").getAttribute("aria-label"))).toBe(
-      "Pagado 15 %",
+      "Devuelto el 15 %",
     );
   });
 

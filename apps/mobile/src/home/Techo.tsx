@@ -1,19 +1,19 @@
-import { formatCents } from "@finanzas/panel";
+import {
+  capText,
+  type Explanation,
+  explainCap,
+  formatCents,
+  GOAL_TEXTS,
+  parsePositiveMoney,
+} from "@finanzas/panel";
 import type { SpendCapView } from "@finanzas/schema";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { campo, Pildora, Texto as Text, texto, useTema } from "../cristal";
+import { CifraTocable, HojaExplica } from "../explica";
 import type { PanelApi } from "./client";
 
 export type TechoApi = Pick<PanelApi, "getPlan" | "putAppSettings">;
-
-/** «450» o «450,50» → céntimos; `null` si no es un importe mayor que 0. */
-export function eurosToCents(text: string): number | null {
-  const t = text.trim().replace(/\s/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const cents = Math.round(Number(t) * 100);
-  return cents > 0 ? cents : null;
-}
 
 const euros = (cents: number) =>
   cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(".", ",");
@@ -56,19 +56,29 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
     }
   }
 
+  /** La hoja «de dónde sale» de lo que llevas (022). */
+  const [explica, setExplica] = useState<Explanation | null>(null);
+
   if (!cap) return error ? <Text style={tx.sub}>{error}</Text> : null;
   return (
     <View style={styles.bloque}>
-      <Text style={tx.sub}>
-        Lo que no quieres pasar de gasto corriente en el mes. Te aviso al 90 % y al pasarte.
-      </Text>
+      <Text style={tx.sub}>{GOAL_TEXTS.capHelp}</Text>
+      {cap.on && (
+        <CifraTocable
+          titulo={<Text style={[tx.cuerpo, styles.encoge]}>{capText(cap).line}</Text>}
+          etiqueta={capText(cap).line}
+          onPress={() => setExplica(explainCap(cap))}
+          style={styles.linea}
+        />
+      )}
+      {explica && <HojaExplica e={explica} onClose={() => setExplica(null)} />}
       <View style={styles.fila}>
         <Pildora
           escribe
           label="Techo activado"
           elegida={cap.on}
           onPress={() => {
-            const cents = cap.cents ?? eurosToCents(text) ?? cap.suggestedCents;
+            const cents = cap.cents ?? parsePositiveMoney(text) ?? cap.suggestedCents;
             if (cap.on) void save(false, cap.cents);
             else if (cents === null) setError("Escribe primero el importe del techo.");
             else void save(true, cents);
@@ -92,7 +102,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
           escribe
           label="Guardar techo"
           onPress={() => {
-            const cents = eurosToCents(text);
+            const cents = parsePositiveMoney(text);
             if (cents === null) setError("Escribe un importe mayor que 0, por ejemplo 800.");
             else void save(true, cents);
           }}
@@ -121,6 +131,8 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
 
 const styles = StyleSheet.create({
   bloque: { gap: 8 },
+  linea: { minHeight: 44, justifyContent: "center" },
+  encoge: { flexShrink: 1 },
   fila: { flexDirection: "row", gap: 12, flexWrap: "wrap" },
   pista: { height: 10, borderRadius: 5, overflow: "hidden" },
   relleno: { height: 10 },

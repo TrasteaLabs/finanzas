@@ -51,7 +51,7 @@ describe("el detalle del mes", () => {
       { name: "BAR INVENTADO", totalCents: 2000, count: 1 },
     ]);
     expect(comida?.entries.map((e) => e.date)).toEqual(["2026-11-05", "2026-11-03", "2026-11-02"]);
-    expect(d.categories[2]?.name).toBe("Sin clasificar");
+    expect(d.categories[2]?.name).toBe("Sin categoría");
     // La nómina no es gasto.
     expect(d.incomeCents).toBe(150000);
   });
@@ -68,7 +68,7 @@ describe("el detalle del mes", () => {
   });
 
   it("otro mes de los 12: sus cifras y su media con los anteriores", () => {
-    movement(db, "2026-07-10", -1000, "A", { category: "compras" });
+    movement(db, "2026-07-02", -1000, "A", { category: "compras" });
     movement(db, "2026-08-10", -2000, "B", { category: "compras" });
     movement(db, "2026-09-10", -4000, "C", { category: "compras" });
     movement(db, "2026-10-10", -8000, "D", { category: "compras" });

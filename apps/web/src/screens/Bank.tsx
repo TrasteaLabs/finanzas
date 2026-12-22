@@ -9,6 +9,7 @@ import {
   conexionesDe,
   ESTADO_CONEXION,
   formatCents,
+  localParts,
   nombreConexion,
   PANEL_ENABLE_BANKING,
   SIN_CONEXION_ESCRIBIR,
@@ -46,7 +47,11 @@ const TRIGGER_LABEL = { SCHEDULED: "Diaria", STARTUP: "Al arrancar", MANUAL: "A 
 const BANK_CHANGED = "finanzas:bank-changed";
 const notifyChanged = () => window.dispatchEvent(new Event(BANK_CHANGED));
 
-const time = (iso: string) => `${formatDate(iso)} ${iso.slice(11, 16)}`;
+/** Fecha y hora en Madrid de un instante (el servidor los manda en UTC). */
+const time = (iso: string) => {
+  const { date, time } = localParts(new Date(iso));
+  return `${formatDate(date)} ${time}`;
+};
 
 /** Avisos de una conexión (caducidad, caída, sin sincronizar). Vacío si va bien o nunca se conectó. */
 function connectionProblems(c: BankConnection, now: Date): string[] {
@@ -90,7 +95,7 @@ export function BankBanner({
   const lines = s.data.connections.flatMap((c) => connectionProblems(c, now));
   const mismatches = s.data.mismatches.map(
     (m) =>
-      `${m.accountName}: el banco dice ${formatCents(m.bankBalanceCents)}, el libro ${formatCents(m.ledgerBalanceCents)}.`,
+      `${m.accountName}: el banco dice ${formatCents(m.bankBalanceCents)}, la app ${formatCents(m.ledgerBalanceCents)}.`,
   );
   if (lines.length + mismatches.length === 0) return null;
   return (
@@ -251,8 +256,7 @@ export function Bank({
                   {d.mismatches.map((m) => (
                     <li key={m.accountId}>
                       {m.accountName} ({formatDate(m.date)}): el banco dice{" "}
-                      {formatCents(m.bankBalanceCents)}, el libro{" "}
-                      {formatCents(m.ledgerBalanceCents)}.
+                      {formatCents(m.bankBalanceCents)}, la app {formatCents(m.ledgerBalanceCents)}.
                     </li>
                   ))}
                 </ul>

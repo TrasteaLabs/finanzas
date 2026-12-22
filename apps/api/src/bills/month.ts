@@ -16,6 +16,7 @@ import {
   LATE_AFTER_DAYS,
   linkCharges,
   nextPayday,
+  windowDays,
 } from "@finanzas/ledger-engine";
 import type {
   BillProposal,
@@ -27,9 +28,10 @@ import type {
 } from "@finanzas/schema";
 import type { PaydayCandidate } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
-import { computeBalances } from "../import/ledger";
+import { computeBalances, getAccount, loadEntry } from "../import/ledger";
 import { loanDetail } from "../loans/detail";
-import { listLoans } from "../loans/store";
+import { entryDate } from "../loans/payments";
+import { listLoans, loanPayments } from "../loans/store";
 import { historyMonths, type Income, readCharges, readDeposits } from "./charges";
 import { type BillRecord, getPayday, listBills, listDismissals, toDef } from "./store";
 
@@ -183,8 +185,13 @@ function loanRows(ctx: BillsContext, month: string): BillRow[] {
   const out: BillRow[] = [];
   for (const loan of listLoans(ctx.db)) {
     if (loan.closedOn !== null) continue;
+    const payments = loanPayments(ctx.db, loan.id, "INSTALLMENT");
     for (const r of loanDetail(ctx.db, loan.id, ctx.today).rows) {
       if (r.dueOn.slice(0, 7) !== month) continue;
+      // El cargo de esa cuota, si está en el libro: cuándo y cuánto. Una cuota cubierta por el saldo
+      // que se puso al darlo de alta está pagada, pero no se sabe cuándo.
+      const payment = payments.find((p) => p.installment === r.n);
+      const entry = payment ? loadEntry(ctx.db, payment.entryId) : undefined;
       const late = !r.paid && daysBetween(r.dueOn, ctx.today) >= LATE_AFTER_DAYS;
       out.push({
         id: `loan:${loan.id}`,
@@ -198,8 +205,12 @@ function loanRows(ctx: BillsContext, month: string): BillRow[] {
         variable: false,
         minCents: null,
         maxCents: null,
-        paidOn: null,
-        paidCents: r.paid ? r.paymentCents : null,
+        paidOn: entry ? entryDate(entry) : null,
+        paidCents: entry
+          ? Math.abs(entry.splits[0]?.amountCents ?? r.paymentCents)
+          : r.paid
+            ? r.paymentCents
+            : null,
         entryIds: [],
         doubleCharged: false,
         change: null,
@@ -273,7 +284,20 @@ export function paydayCobros(ctx: BillsContext): Cobro[] {
     .map((i) => ({ date: i.date, amountCents: i.amountCents }));
 }
 
-/** «Libre hasta la nómina», de lo pendiente o retrasado de hoy y del mes siguiente en la cuenta de la nómina. */
+/**
+ * Lo del mes pasado que sigue sin cobrarse (022): lo que vencía a fin de mes no deja de deberse el
+ * día 1. Una cuota se debe hasta que se paga. Un recibo, mientras su cargo aún se reconocería: si
+ * llega más tarde no se enlaza, y se restaría algo ya cobrado.
+ */
+function overdueRows(ctx: BillsContext, month: string): BillRow[] {
+  const { bills, own, loans } = rowsFor(ctx, monthOf(monthIdx(`${month}-01`) - 1));
+  const awaited = [...bills, ...own].filter(
+    (r) => r.dueOn !== null && daysBetween(r.dueOn, ctx.today) <= windowDays(r.period),
+  );
+  return [...awaited, ...loans];
+}
+
+/** «Libre hasta la nómina», de lo pendiente o retrasado en la cuenta de la nómina. */
 function freeOf(
   ctx: BillsContext,
   pay: { payday: Payday; accountId: string },
@@ -281,20 +305,27 @@ function freeOf(
   const balance = computeBalances(ctx.db, ctx.today).get(pay.accountId);
   if (balance === undefined) return null;
   const now = ctx.today.slice(0, 7);
-  const rows = [now, nextMonth(now)].flatMap((m) => {
-    const r = rowsFor(ctx, m);
-    return [...r.bills, ...r.own, ...r.loans];
-  });
+  const rows = [
+    ...overdueRows(ctx, now),
+    ...[now, nextMonth(now)].flatMap((m) => {
+      const r = rowsFor(ctx, m);
+      return [...r.bills, ...r.own, ...r.loans];
+    }),
+  ];
   const items = rows
     .filter(
       (r) =>
         r.accountId === pay.accountId &&
         (r.status === "PENDING" || r.status === "LATE") &&
-        r.dueOn !== null &&
-        r.dueOn <= pay.payday.on,
+        r.dueOn !== null,
     )
     .map((r) => ({ dueOn: r.dueOn as string, cents: r.expectedCents, kind: r.kind }));
-  return { accountId: pay.accountId, ...freeUntilPayday(balance, items, pay.payday.on) };
+  const accountName = getAccount(ctx.db, pay.accountId)?.name;
+  return {
+    accountId: pay.accountId,
+    ...(accountName === undefined ? {} : { accountName }),
+    ...freeUntilPayday(balance, items, pay.payday.on, ctx.today),
+  };
 }
 
 /** El mes `YYYY-MM` de Recibos. `dataAt` es la hora de los últimos datos (la pone quien llama). */
@@ -428,6 +459,14 @@ export function billsForWeek(
   const paid = { count: 0, cents: 0 };
   const coming = { count: 0, cents: 0 };
   const downs: { billName: string; fromCents: number; toCents: number }[] = [];
+  // Una cuota que vencía a fin del mes anterior se cobra a veces ya en esta semana (022).
+  const before = monthOf(monthIdx(week.from) - 1);
+  for (const r of loanRows(ctx, before)) {
+    if (r.paidOn !== null && r.paidOn >= week.from && r.paidOn <= week.to) {
+      paid.count += 1;
+      paid.cents += r.paidCents ?? r.expectedCents;
+    }
+  }
   for (const m of [...months].sort()) {
     const { bills, loans } = rowsFor(ctx, m);
     for (const r of [...bills, ...loans]) {

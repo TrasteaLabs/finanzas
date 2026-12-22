@@ -1,8 +1,17 @@
 import {
+  compareNet,
+  type ExplainTarget,
+  type Explanation,
+  explainFund,
+  explainHave,
+  explainNet,
+  explainOwe,
+  explainOwned,
   formatEuros,
   lastDayOfMonth,
   loanTexts,
   localParts,
+  myDebt,
   shiftMonth,
   shortDate,
   spoken,
@@ -36,6 +45,7 @@ import {
   useTema,
   useTituloFuera,
 } from "../cristal";
+import { CifraTocable, HojaExplica } from "../explica";
 import type { Result } from "../http";
 
 export interface WorthScreenProps {
@@ -60,7 +70,7 @@ export const plus = (cents: number) => (cents < 0 ? formatEuros(cents) : `+${for
 export const minus = (cents: number) =>
   cents === 0 ? formatEuros(0) : `${MINUS}${formatEuros(cents)}`;
 
-/** Barra «Pagado 15 %»: lo pagado liso y lo que queda rayado, con su texto y su `content-desc`. */
+/** Barra «Devuelto el 15 %»: lo pagado liso y lo que queda rayado, con su texto y su `content-desc`. */
 export function BarraPagado({
   pct,
   frase = loanTexts.paid(pct),
@@ -98,33 +108,25 @@ export function BarraPagado({
   );
 }
 
-/** Lo que dice la línea de datos bajo el neto: referencia, Tengo y Debo, y la hora de los datos. */
+/** Lo que dice la línea de datos bajo el neto: la referencia y la hora de los datos. */
 export function worthLine(w: NetWorthResponse): string[] {
   const at = localParts(new Date(w.dataAt));
-  let reference: string | null = null;
-  if (w.previousNetCents !== null) {
-    const date = lastDayOfMonth(shiftMonth(at.date.slice(0, 7), -1));
-    const diff = w.netCents - w.previousNetCents;
-    reference =
-      Math.abs(diff) < 50
-        ? `igual que el ${shortDate(date)}`
-        : `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${shortDate(date)}`;
-  }
   return [
-    reference,
-    `${TEXTS.have} ${plus(w.assetsCents)} − ${TEXTS.owe} ${minus(w.debtsCents)}`,
+    compareNet(w, lastDayOfMonth(shiftMonth(at.date.slice(0, 7), -1))),
     `datos de las ${at.time}`,
   ].filter((x): x is string => x !== null);
 }
 
 /** La frase de una tarjeta de préstamo: lo que queda, lo pagado y cuándo acaba (para el lector de pantalla). */
 export function loanLabel(l: LoanSummary): string {
-  if (l.pendingCents === null) {
+  const debt = myDebt(l);
+  if (debt === null) {
     return `${l.name}. Aún no me has dicho cuánto queda por pagar. No cuenta en Debo.`;
   }
   return [
     l.name,
-    `debes ${formatEuros(l.pendingCents)}`,
+    `debes ${formatEuros(debt.cents)}`,
+    debt.of,
     loanTexts.paid(l.paidPct),
     loanTexts.left(l.installmentsLeft),
     l.endsOn ? loanTexts.ends(l.endsOn) : null,
@@ -136,6 +138,7 @@ export function loanLabel(l: LoanSummary): string {
 function TarjetaPrestamo({ loan, onPress }: { loan: LoanSummary; onPress: () => void }) {
   const t = useTema();
   const tx = texto(t);
+  const debt = myDebt(loan);
   return (
     <Tocable
       onPress={onPress}
@@ -149,13 +152,14 @@ function TarjetaPrestamo({ loan, onPress }: { loan: LoanSummary; onPress: () => 
         {loan.lender}
         {loan.sharePct < 100 ? ` · ${loanTexts.share(loan.sharePct)}` : ""}
       </Text>
-      {loan.pendingCents === null ? (
+      {debt === null ? (
         <Text style={tx.sub}>
           Aún no me has dicho cuánto queda por pagar. Este préstamo no cuenta en Debo.
         </Text>
       ) : (
         <>
-          <Text style={tx.pantalla}>{minus(loan.pendingCents)}</Text>
+          <Text style={tx.pantalla}>{minus(debt.cents)}</Text>
+          {debt.of && <Text style={tx.sub}>{debt.of}</Text>}
           <BarraPagado pct={loan.paidPct} />
           <Text style={tx.sub}>
             {loanTexts.left(loan.installmentsLeft)}
@@ -182,12 +186,15 @@ function VidaVivienda({
   item,
   loans,
   onFicha,
+  onExplica,
 }: {
   item: NetWorthItem;
   loans: readonly LoanSummary[];
   onFicha: (id: string) => void;
+  onExplica: (e: Explanation) => void;
 }) {
   const tx = texto(useTema());
+  const suyo = explainOwned(item);
   if (item.ownedMissing === "LOAN" && loans.length === 0) return null;
   const named = loans.filter((l) => item.loanIds.includes(l.id));
   return (
@@ -206,6 +213,7 @@ function VidaVivienda({
             icono="check"
             nombre={loanTexts.homeOwned}
             importe={plus(item.ownedCents ?? 0)}
+            {...(suyo ? { onPress: () => onExplica(suyo) } : {})}
           />
           <BarraPagado
             pct={item.ownedPct ?? 0}
@@ -229,26 +237,30 @@ function FilaTengo({
   item,
   loans,
   onFicha,
+  onExplica = () => undefined,
 }: {
   item: NetWorthItem;
   loans: readonly LoanSummary[];
   onFicha: (id: string) => void;
+  onExplica?: (e: Explanation) => void;
 }) {
   const sub = subTengo(item);
+  const { fund } = item;
   const fila = (
     <FilaDato
       icono={item.kind === "FUND" ? "monitoring" : "account_balance"}
       nombre={item.name}
       sub={sub}
-      lineasSub={item.estimatedQuarter ? 3 : 1}
+      lineasSub={item.estimatedQuarter || item.fund || (item.sharePct ?? 100) < 100 ? 3 : 1}
       {...(item.valueCents === null ? {} : { importe: plus(item.valueCents) })}
+      {...(fund ? { onPress: () => onExplica(explainFund(fund)) } : {})}
     />
   );
   if (item.kind !== "HOME") return fila;
   return (
     <>
       {fila}
-      <VidaVivienda item={item} loans={loans} onFicha={onFicha} />
+      <VidaVivienda item={item} loans={loans} onFicha={onFicha} onExplica={onExplica} />
     </>
   );
 }
@@ -318,7 +330,15 @@ function ZonaCuentas({
 }
 
 /** «Inversiones» (o «Inversiones y vivienda»): el fondo, los PIAS y la vivienda. */
-function ZonaInversiones({ w, onFicha }: { w: NetWorthResponse; onFicha: (id: string) => void }) {
+function ZonaInversiones({
+  w,
+  onFicha,
+  onExplica,
+}: {
+  w: NetWorthResponse;
+  onFicha: (id: string) => void;
+  onExplica: (e: Explanation) => void;
+}) {
   const tx = texto(useTema());
   const inversiones = w.assets.filter((a) => a.kind !== "ACCOUNTS");
   if (inversiones.length === 0) return null;
@@ -329,7 +349,13 @@ function ZonaInversiones({ w, onFicha }: { w: NetWorthResponse; onFicha: (id: st
   return (
     <Cristal titulo={`${titulo}  ${plus(total)}`}>
       {inversiones.map((a) => (
-        <FilaTengo key={a.id} item={a} loans={[...w.loans, ...w.paidOff]} onFicha={onFicha} />
+        <FilaTengo
+          key={a.id}
+          item={a}
+          loans={[...w.loans, ...w.paidOff]}
+          onFicha={onFicha}
+          onExplica={onExplica}
+        />
       ))}
       {inversiones.some((a) => a.valueCents === null) && (
         <Text style={tx.pie}>
@@ -410,6 +436,15 @@ export function WorthScreen({
     };
   }, [cargarCuentas]);
   const { fuera, alDesplazar } = useTituloFuera();
+  /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
+  const [explica, setExplica] = useState<Explanation | null>(null);
+  const alIrDeParte = (t: ExplainTarget): (() => void) | null =>
+    t.kind === "loan"
+      ? () => {
+          setExplica(null);
+          onFicha(t.id);
+        }
+      : null;
   const w = estado.status === "ok" ? estado.w : null;
   // 015: con `zona="debo"`, se baja hasta «Debo» cada vez que se coloca (las cuentas pueden llegar
   // después y empujarla hacia abajo), hasta que la persona arrastra la lista ella misma.
@@ -451,21 +486,42 @@ export function WorthScreen({
           <>
             <Cristal halo>
               {/* La cifra de la pantalla, en cristal con su halo (013); sin desenfoque fuera de Inicio. */}
-              <View
-                style={styles.hero}
-                accessible
-                accessibilityLabel={spoken(
-                  `${TEXTS.worthTitle} ${formatEuros(w.netCents)}. ${worthLine(w).join(". ")}.`,
+              <CifraTocable
+                titulo={<Text style={[tx.boton, { color: tx.sub.color }]}>{TEXTS.worthTitle}</Text>}
+                etiqueta={spoken(
+                  `${TEXTS.worthTitle} ${formatEuros(w.netCents)}. ${worthLine(w).join(". ")}`,
                 )}
+                onPress={() => setExplica(explainNet(w, localParts(new Date(w.dataAt)).date))}
+                style={styles.hero}
               >
-                <Text style={[tx.boton, { color: tx.sub.color }]}>{TEXTS.worthTitle}</Text>
                 <Cifra cents={w.netCents} />
                 <LineaDatos tramos={worthLine(w)} />
+              </CifraTocable>
+              {/* La palabra ya dice si suma o resta: sin otro signo (022). */}
+              <View style={styles.lados}>
+                {(
+                  [
+                    [TEXTS.have, w.assetsCents, explainHave],
+                    [TEXTS.owe, w.debtsCents, explainOwe],
+                  ] as const
+                ).map(([palabra, cents, de]) => (
+                  <CifraTocable
+                    key={palabra}
+                    titulo={
+                      <Text style={tx.fuerte}>
+                        {palabra} {formatEuros(cents)}
+                      </Text>
+                    }
+                    etiqueta={spoken(`${palabra} ${formatEuros(cents)}`)}
+                    onPress={() => setExplica(de(w))}
+                    style={styles.lado}
+                  />
+                ))}
               </View>
             </Cristal>
 
             <ZonaCuentas w={w} cuentas={cuentas} onFicha={onFicha} onCuenta={onCuenta} />
-            <ZonaInversiones w={w} onFicha={onFicha} />
+            <ZonaInversiones w={w} onFicha={onFicha} onExplica={setExplica} />
             <View testID="zona-debo" onLayout={(e) => alColocarDebo(e.nativeEvent.layout.y)}>
               <Cristal titulo={`${TEXTS.owe}  ${minus(w.debtsCents)}`}>
                 {w.missingPending.length > 0 && (
@@ -509,6 +565,7 @@ export function WorthScreen({
         )}
       </ScrollView>
       <BarraSuperior titulo="Patrimonio" visible={fuera} />
+      {explica && <HojaExplica e={explica} onIr={alIrDeParte} onClose={() => setExplica(null)} />}
     </View>
   );
 }
@@ -521,6 +578,8 @@ const styles = StyleSheet.create({
     gap: HUECO.entre,
   },
   hero: { gap: 6, paddingVertical: 4 },
+  lados: { flexDirection: "row", flexWrap: "wrap", columnGap: 20 },
+  lado: { minHeight: 44, justifyContent: "center" },
   cargando: { gap: HUECO.entre },
   centrado: { textAlign: "center", maxWidth: 320 },
   prestamos: { gap: 12 },

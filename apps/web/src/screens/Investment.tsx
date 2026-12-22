@@ -1,10 +1,18 @@
-import { formatCents, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import {
+  explainFund,
+  explainGain,
+  formatCents,
+  fundView,
+  parseMoney,
+  SIN_CONEXION_ESCRIBIR,
+} from "@finanzas/panel";
 import type { AdjustmentPreview, FundResponse, PlannedBuy } from "@finanzas/schema";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { getFund, pauseFundRule, postFundAdjustment, putFundRule } from "../api";
 import { useSinServidor } from "../conexion";
-import { Aviso, Cristal, Pildora } from "../cristal";
+import { Aviso, Cifra, Cristal, LineaDatos, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Money, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -15,13 +23,6 @@ const STATUS_LABEL: Record<PlannedBuy["status"], string> = {
   CONFIRMED: "Confirmada por el extracto",
   MISSED: "No hecha",
 };
-
-/** «50», «50,5» o «50.25» → céntimos, sin pasar por decimales. `null` si no es un importe. */
-export function parseEuros(text: string): number | null {
-  const m = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(text.trim());
-  if (!m) return null;
-  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
-}
 
 /** «695,513» → millonésimas de participación (hasta 6 decimales). `null` si no es un número. */
 export function parseUnits(text: string): number | null {
@@ -38,6 +39,8 @@ export function formatUnits(unitsE6: number): string {
   const frac = String(thousandths % 1000).padStart(3, "0");
   return `${negative && thousandths > 0 ? "−" : ""}${new Intl.NumberFormat("es-ES").format(whole)},${frac}`;
 }
+
+const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 function summaryLine(d: FundResponse): string {
   if (!d.rule) return "Aún no hay ninguna aportación programada.";
@@ -96,9 +99,31 @@ export function Investment({ today = new Date() }: { today?: Date } = {}) {
           const amountText =
             amount ?? (rule ? (rule.amountCents / 100).toFixed(2).replace(".", ",") : "");
           const day = weekday ?? rule?.weekday ?? 1;
-          const cents = parseEuros(amountText);
+          const cents = parseMoney(amountText);
+          const fondo = fundView(d.position);
           return (
             <>
+              <Cristal as="section" halo className="hero tarjeta" aria-labelledby="inv-vale">
+                <div className="izq">
+                  <div className="ex-zona">
+                    <div className="ex-tit">
+                      <h3 className="que" id="inv-vale">
+                        Lo que vale tu fondo
+                      </h3>
+                      <Explica e={explainFund(d.position)} cubre />
+                    </div>
+                    <Cifra cents={fondo.worthCents} />
+                  </div>
+                  {fondo.gain && (
+                    <span className="pat-lado">
+                      <b>{capital(fondo.gain)}</b>
+                      <Explica e={explainGain(d.position)} cubre />
+                    </span>
+                  )}
+                  <LineaDatos tramos={[fondo.put, fondo.price]} />
+                </div>
+              </Cristal>
+
               <Cristal as="section" aria-labelledby="inv-fondo">
                 <h3 id="inv-fondo">{d.position.name}</h3>
                 <ul className="datos">
@@ -252,7 +277,7 @@ export function Investment({ today = new Date() }: { today?: Date } = {}) {
                       return;
                     }
                     // Lo invertido es opcional (H4b): vacío, no se manda.
-                    const investedCents = invested.trim() === "" ? undefined : parseEuros(invested);
+                    const investedCents = invested.trim() === "" ? undefined : parseMoney(invested);
                     if (investedCents === null) {
                       setError("Escribe lo invertido como un importe, por ejemplo 1450 o 1450,50.");
                       return;

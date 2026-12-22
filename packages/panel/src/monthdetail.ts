@@ -2,22 +2,19 @@
  * El detalle del mes (encargo 014, `#/mes`): «¿en qué se me ha ido?». Textos y partes de barra de
  * `GET /api/reports/month`, iguales en la web y, después, en el móvil. Puro.
  */
-import {
-  formatCents,
-  formatEuros,
-  formatSignedCents,
-  monthName,
-  monthTitle,
-  shortDate,
-} from "./format";
+import { formatCents, formatEuros, formatSignedCents, monthName, monthTitle } from "./format";
+import { periodRange } from "./period";
+import { normalText } from "./spending";
 
 /** Lo que llega de `MonthDetailResponse` (sin depender de Zod). */
 export interface MonthDetailData {
   month: string;
-  period: { from: string; to: string; kind: "CALENDAR" | "PAYDAY" };
+  period: { from: string; to: string; kind: "CALENDAR" | "PAYDAY"; late?: boolean | undefined };
   months: readonly string[];
   totalCents: number;
   normalCents: number | null;
+  /** Los meses enteros que entran en «lo normal» (022); un servidor de antes no los manda. */
+  normalMonths?: readonly unknown[] | undefined;
   incomeCents: number;
   categories: readonly {
     categoryId: string | null;
@@ -66,7 +63,11 @@ export interface MonthCategoryRow {
   /** Barra (0 a 1) frente a la categoría más alta del mes, y la marca de lo normal. */
   part: number;
   mark: number | null;
-  /** «12 € más que lo normal», «como siempre», «nuevo este mes». */
+  /**
+   * «12 € más que lo normal», «como siempre», «nuevo este mes: sin gasto en
+   * los 3 meses anteriores»; en el mes en curso, mientras no se
+   * pase, «lo normal en un mes entero: 120 €»: a medias no se puede decir que vaya por debajo (022).
+   */
   compare: string;
   details: { key: string; name: string; value: string }[];
   merchants: { key: string; name: string; value: string; count: string }[];
@@ -89,10 +90,20 @@ export interface MonthDetailView {
   excluded: MonthEntryRow[];
 }
 
+/** Lo que se dice de una categoría sin gasto antes, según los meses que hay para mirar (022). */
+function newText(d: Pick<MonthDetailData, "normalCents" | "normalMonths">): string {
+  if (d.normalCents === null) return "aún no hay un mes entero antes con el que comparar";
+  const n = d.normalMonths?.length ?? 3;
+  return `nuevo este mes: sin gasto en ${n === 1 ? "el mes anterior" : `los ${n} meses anteriores`}`;
+}
+
 /** Menos de un 10 % de diferencia (o menos de 5 €) es «como siempre». */
-function compareText(total: number, normal: number): string {
-  if (normal <= 0) return total > 0 ? "nuevo este mes" : "como siempre";
+function compareText(total: number, normal: number, running: boolean, news: string): string {
+  if (normal <= 0) return total > 0 ? news : "como siempre";
   const diff = total - normal;
+  if (running && (diff * 10 < normal || diff < 500)) {
+    return `lo normal en un mes entero: ${formatEuros(normal)}`;
+  }
   if (Math.abs(diff) * 10 < normal || Math.abs(diff) < 500) return "como siempre";
   return `${formatEuros(Math.abs(diff))} ${diff > 0 ? "más" : "menos"} que lo normal`;
 }
@@ -102,12 +113,13 @@ const plural = (n: number) => (n === 1 ? "1 vez" : `${n} veces`);
 export function monthDetailView(d: MonthDetailData): MonthDetailView {
   const top = Math.max(0, ...d.categories.map((c) => Math.max(c.totalCents, c.normalCents)));
   const at = d.months.indexOf(d.month);
-  const from = shortDate(d.period.from);
+  const running = at === d.months.length - 1;
+  const news = newText(d);
   return {
     title: `Gasto de ${monthName(d.month)}`,
-    range: `del ${d.period.from.slice(5, 7) === d.period.to.slice(5, 7) ? Number(d.period.from.slice(8, 10)) : from} al ${shortDate(d.period.to)}`,
+    range: periodRange(d.period),
     total: formatCents(d.totalCents),
-    normal: d.normalCents === null ? null : `Lo normal: ${formatEuros(d.normalCents)}`,
+    normal: d.normalCents === null ? null : normalText(d.normalCents),
     income: `Entraron ${formatEuros(d.incomeCents)}`,
     options: d.months.map((m) => ({ month: m, label: `${monthTitle(m)} ${m.slice(0, 4)}` })),
     previous: at > 0 ? (d.months[at - 1] as string) : null,
@@ -116,19 +128,20 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
       key: c.categoryId ?? "sin",
       categoryId: c.categoryId,
       name: c.name,
-      value: formatEuros(c.totalCents),
+      // Céntimos, como el total: así se ve que las categorías lo suman (022).
+      value: formatCents(c.totalCents),
       part: top === 0 ? 0 : Math.max(0, c.totalCents) / top,
       mark: c.normalCents > 0 ? c.normalCents / top : null,
-      compare: compareText(c.totalCents, c.normalCents),
+      compare: compareText(c.totalCents, c.normalCents, running, news),
       details: c.details.map((x) => ({
         key: x.categoryId,
         name: x.name,
-        value: formatEuros(x.totalCents),
+        value: formatCents(x.totalCents),
       })),
       merchants: c.merchants.map((m) => ({
         key: m.name,
         name: m.name,
-        value: formatEuros(m.totalCents),
+        value: formatCents(m.totalCents),
         count: plural(m.count),
       })),
       entries: c.entries.map((e) => ({

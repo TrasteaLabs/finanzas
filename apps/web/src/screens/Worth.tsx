@@ -1,7 +1,13 @@
 import {
+  compareNet,
+  explainHave,
+  explainNet,
+  explainOwe,
+  explainOwned,
   formatEuros,
   lastDayOfMonth,
   loanTexts,
+  myDebt,
   shiftMonth,
   shortDate,
   spoken,
@@ -18,6 +24,7 @@ import { useEffect } from "react";
 import { useApi } from "../ApiContext";
 import { getNetWorth } from "../api";
 import { Banda, Cifra, Cristal, Icono, LineaDatos, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { Cabecera, Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
 
@@ -36,7 +43,7 @@ const madridTime = (iso: string): string =>
     minute: "2-digit",
   }).format(new Date(iso));
 
-/** Lo pagado liso y lo que queda rayado, con su texto: «Pagado 15 %» (no depende del color). */
+/** Lo pagado liso y lo que queda rayado, con su texto: «Devuelto el 15 %» (no depende del color). */
 export function BarraPagado({ pct, label }: { pct: number; label?: string }) {
   const text = label ?? loanTexts.paid(pct);
   return (
@@ -62,7 +69,7 @@ const go = (href: string) => {
 
 /** Una tarjeta por préstamo (013: lisa, sin cristal dentro del cristal de «Debo»): lo que queda, lo pagado y cuándo acaba. Es un botón que abre su ficha. */
 function TarjetaPrestamo({ loan }: { loan: LoanSummary }) {
-  const known = loan.pendingCents !== null;
+  const debt = myDebt(loan);
   return (
     <button
       type="button"
@@ -78,9 +85,10 @@ function TarjetaPrestamo({ loan }: { loan: LoanSummary }) {
           {loan.sharePct < 100 ? ` · ${loanTexts.share(loan.sharePct)}` : ""}
         </span>
       </span>
-      {known ? (
+      {debt ? (
         <>
-          <span className="p-cifra">{minus(loan.pendingCents as number)}</span>
+          <span className="p-cifra">{minus(debt.cents)}</span>
+          {debt.of && <span className="p-fin">{debt.of}</span>}
           <BarraPagado pct={loan.paidPct} />
           <span className="p-fin">
             {loanTexts.left(loan.installmentsLeft)}
@@ -120,7 +128,10 @@ function VidaVivienda({ item, loans }: { item: NetWorthItem; loans: readonly Loa
           <dd>{minus(item.linkedPendingCents ?? 0)}</dd>
         </div>
         <div>
-          <dt>{loanTexts.homeOwned}</dt>
+          <dt className="ex-tit">
+            {loanTexts.homeOwned}
+            <Explica e={explainOwned(item)} />
+          </dt>
           <dd>
             {item.ownedCents !== null && item.ownedCents < 0
               ? minus(-item.ownedCents)
@@ -336,14 +347,6 @@ function Ready({
 }) {
   const today = madridDay(w.dataAt);
   const previous = lastDayOfMonth(shiftMonth(today.slice(0, 7), -1));
-  let reference: string | null = null;
-  if (w.previousNetCents !== null) {
-    const diff = w.netCents - w.previousNetCents;
-    reference =
-      Math.abs(diff) < 50
-        ? `igual que el ${shortDate(previous)}`
-        : `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${shortDate(previous)}`;
-  }
   const loans = [...w.loans, ...w.paidOff];
   const cuentas = w.assets.find((a) => a.kind === "ACCOUNTS");
   const inversiones = w.assets.filter((a) => a.kind !== "ACCOUNTS");
@@ -353,17 +356,27 @@ function Ready({
     <>
       <Cristal as="section" halo className="hero tarjeta" aria-labelledby="pat-neto">
         <div className="izq">
-          <h2 className="que" id="pat-neto">
-            {TEXTS.worthTitle}
-          </h2>
-          <Cifra cents={w.netCents} />
-          <LineaDatos
-            tramos={[
-              reference,
-              `${TEXTS.have} ${plus(w.assetsCents)} − ${TEXTS.owe} ${minus(w.debtsCents)}`,
-              `datos de las ${madridTime(w.dataAt)}`,
-            ]}
-          />
+          <div className="ex-zona">
+            <div className="ex-tit">
+              <h2 className="que" id="pat-neto">
+                {TEXTS.worthTitle}
+              </h2>
+              <Explica e={explainNet(w, today)} cubre />
+            </div>
+            <Cifra cents={w.netCents} />
+          </div>
+          <LineaDatos tramos={[compareNet(w, previous), `datos de las ${madridTime(w.dataAt)}`]} />
+          {/* La palabra ya dice si suma o resta: sin otro signo (022). */}
+          <div className="pat-lados">
+            <span className="pat-lado">
+              {TEXTS.have} <b>{formatEuros(w.assetsCents)}</b>
+              <Explica e={explainHave(w)} cubre />
+            </span>
+            <span className="pat-lado">
+              {TEXTS.owe} <b>{formatEuros(w.debtsCents)}</b>
+              <Explica e={explainOwe(w)} cubre />
+            </span>
+          </div>
         </div>
       </Cristal>
 

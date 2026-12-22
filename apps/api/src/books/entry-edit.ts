@@ -270,14 +270,14 @@ export function markTransfer(
     toTransfer(db, leg, now, MANUAL_TRANSFER_NOTE);
     return getEntrySummary(db, entryId);
   }
-  if (otherEntryId === entryId) throw invalid("La otra pata tiene que ser otro movimiento.");
+  if (otherEntryId === entryId) throw invalid("Tiene que ser otro movimiento, no este mismo.");
   const other = markable(db, otherEntryId);
   if (
     other.row.amount_cents !== -leg.row.amount_cents ||
     other.row.account_id === leg.row.account_id
   ) {
     throw invalid(
-      "La otra pata tiene que ser de otra cuenta tuya, por el mismo importe y al revés.",
+      "El otro movimiento tiene que ser de otra cuenta tuya, por el mismo importe y al revés.",
     );
   }
   const [out, inc] = leg.row.amount_cents < 0 ? [leg.row, other.row] : [other.row, leg.row];

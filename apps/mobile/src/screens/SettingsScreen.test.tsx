@@ -200,6 +200,7 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
         sharedAccountId: null,
         spendCap: { on: false, cents: null },
         start: null,
+        homeSharePct: null,
       },
     }));
     const periodo = {
@@ -210,6 +211,7 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
           sharedAccountId: null,
           spendCap: { on: false, cents: null },
           start: null,
+          homeSharePct: null,
         },
       }),
       putAppSettings: put,
@@ -268,6 +270,18 @@ describe("Ajustes del móvil: techo de gasto (010, P3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar techo" }));
     await waitFor(() =>
       expect(a.putAppSettings).toHaveBeenCalledWith({ spendCap: { on: true, cents: 45_050 } }),
+    );
+  });
+
+  it("«7.500» en el techo son 7500 €", async () => {
+    const a = api();
+    await pintar(a);
+    fireEvent.change(await screen.findByLabelText("Importe del techo en euros"), {
+      target: { value: "7.500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar techo" }));
+    await waitFor(() =>
+      expect(a.putAppSettings).toHaveBeenCalledWith({ spendCap: { on: true, cents: 750_000 } }),
     );
   });
 

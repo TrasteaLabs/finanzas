@@ -73,6 +73,11 @@ export const FundPosition = z.object({
   valueCents: Cents.nullable(),
   gainCents: Cents.nullable(),
   gainBasisPoints: z.int().nullable(),
+  /**
+   * Lo que aún no tiene precio (compras y previstas), a su coste: con `valueCents`, lo que cuenta el
+   * fondo en el saldo total (022). Un servidor de antes no lo manda.
+   */
+  pendingCents: Cents.optional(),
   /** Compras reales sin precio todavía (cuentan en lo aportado, no en las participaciones). */
   pendingPriceCount: z.int().min(0),
   /** Último día que cubre el extracto importado de la cuenta de MyInvestor. */
