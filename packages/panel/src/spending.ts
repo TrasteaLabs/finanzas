@@ -59,11 +59,18 @@ export interface SpendingData {
  */
 export type SpendingTarget = "LOANS" | "SUBSCRIPTIONS" | "MONTH";
 
+/**
+ * Adónde lleva una ficha: a su página o, si este mes aún no se ha cobrado ninguna cuota, a los
+ * préstamos de Recibos, que es donde están las pendientes; el detalle del mes no enseñaría nada (022).
+ */
+export type SpendingPlace = SpendingTarget | "LOAN_BILLS";
+
 /** La categoría de los préstamos en el detalle del mes. */
 export const LOANS_CATEGORY = "prestamos";
 
 export interface SpendingCardView {
   target: SpendingTarget;
+  goesTo: SpendingPlace;
   title: string;
   /** «1.234,56 €» (o la máscara del modo privado). */
   amount: string;
@@ -154,7 +161,13 @@ function loansCard(loans: NonNullable<SpendingData["loans"]>): SpendingCardView 
         : paidCount === count
           ? `Las ${count} ya han pasado`
           : `${paidCount} de ${count} ya han pasado`;
-  return { target: "LOANS", title: "Préstamos", amount: formatCents(loans.cents), line };
+  return {
+    target: "LOANS",
+    goesTo: loans.cents === 0 ? "LOAN_BILLS" : "LOANS",
+    title: "Préstamos",
+    amount: formatCents(loans.cents),
+    line,
+  };
 }
 
 function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
@@ -165,6 +178,7 @@ function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
       : `${plural(s.count, "activa", "activas")} · ${s.count === 1 ? "cuesta" : "cuestan"} ${formatCents(s.monthlyCents)} al mes`;
   return {
     target: "SUBSCRIPTIONS",
+    goesTo: "SUBSCRIPTIONS",
     title: "Suscripciones",
     amount: formatCents(s.cents ?? s.monthlyCents),
     line,
@@ -174,6 +188,7 @@ function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
 function restCard(rest: SpendingData["rest"]): SpendingCardView {
   return {
     target: "MONTH",
+    goesTo: "MONTH",
     title: "Resto del gasto",
     amount: formatCents(rest.cents),
     line: rest.top ? `Lo que más pesa: ${rest.top.name}` : "Nada más este mes",

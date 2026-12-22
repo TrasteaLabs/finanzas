@@ -139,8 +139,8 @@ test("Recibos: añadir un posible recibo, ver el mes, la hoja y «libre», con t
   await libre.focus();
   await page.keyboard.press("Enter");
   const desglose = page.getByRole("dialog", { name: "Libre hasta la nómina" });
-  await expect(desglose.getByText("= Libre")).toBeVisible();
-  await expect(desglose.getByText("Sin contar el gasto del día a día.")).toBeVisible();
+  await expect(desglose.getByText("De qué se compone")).toBeVisible();
+  await expect(desglose.getByText(/el gasto del día a día/)).toBeVisible();
   expect(mes.free).not.toBeNull();
   await quieta(page);
   await page.screenshot({ path: resolve(CAPTURAS, "libre-claro.png") });

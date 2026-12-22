@@ -2,6 +2,7 @@ import {
   type ChartSlot,
   type Explanation,
   LOANS_CATEGORY,
+  type SpendingPlace,
   type SpendingTarget,
   type SpendingView,
   segmentGrow,
@@ -14,8 +15,9 @@ import { Cristal, Icono } from "../../cristal";
 import { Explica } from "../../explica";
 
 /** Adónde lleva cada ficha del gasto (encargo 014). */
-export const SPENDING_HREF: Record<SpendingTarget, string> = {
+export const SPENDING_HREF: Record<SpendingPlace, string> = {
   LOANS: `#/mes?categoria=${LOANS_CATEGORY}`,
+  LOAN_BILLS: "#/recibos?ver=prestamos",
   SUBSCRIPTIONS: "#/recibos?ver=suscripciones",
   MONTH: "#/mes",
 };
@@ -76,7 +78,7 @@ export function GastoMes({
           <li key={c.target} className="ex-caja ficha-chip">
             <a
               className="gm-ficha t"
-              href={SPENDING_HREF[c.target]}
+              href={SPENDING_HREF[c.goesTo]}
               data-testid={`ficha-${c.target}`}
             >
               <span className="gm-ficha-n">{c.title}</span>

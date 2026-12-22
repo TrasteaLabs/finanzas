@@ -1,5 +1,6 @@
 import {
   type Explanation,
+  type SpendingPlace,
   type SpendingTarget,
   type SpendingView,
   spoken,
@@ -21,7 +22,7 @@ export function GastoMes({
   onExplica,
 }: {
   view: SpendingView;
-  onFicha: (target: SpendingTarget) => void;
+  onFicha: (place: SpendingPlace) => void;
   /** De dónde sale cada cifra (022). */
   explica: {
     total: Explanation;
@@ -59,7 +60,7 @@ export function GastoMes({
             style={[styles.fila, i > 0 && { borderTopColor: t.c.line, borderTopWidth: 1 }]}
           >
             <Tocable
-              onPress={() => onFicha(c.target)}
+              onPress={() => onFicha(c.goesTo)}
               accessibilityLabel={`${c.title}: ${c.amount}. ${c.line}`}
               style={styles.ficha}
             >

@@ -43,6 +43,10 @@ describe("spendingView", () => {
       spendingView(base, { ...payday, month: "2026-11", late: false, expectedOn: null, note: null })
         .range,
     ).toBe("del 30 oct al 29 nov");
+    expect(v.cards.map((c) => c.goesTo)).toEqual(["LOANS", "SUBSCRIPTIONS", "MONTH"]);
+    // Sin cuotas cobradas, el detalle del mes no enseñaría ninguna: a las pendientes de Recibos.
+    const none = spendingView({ ...base, loans: { cents: 0, count: 2, paidCount: 0 } });
+    expect(none.cards[0]?.goesTo).toBe("LOAN_BILLS");
     expect(v.cards.map((c) => [c.target, c.title, c.line])).toEqual([
       ["LOANS", "Préstamos", "1 de 3 ya han pasado"],
       ["SUBSCRIPTIONS", "Suscripciones", `2 activas · cuestan ${formatCents(2298)} al mes`],

@@ -247,6 +247,7 @@ export {
   LOANS_CATEGORY,
   type SpendingCardView,
   type SpendingData,
+  type SpendingPlace,
   type SpendingTarget,
   type SpendingView,
   segmentGrow,

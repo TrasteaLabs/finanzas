@@ -8,7 +8,7 @@ import {
   type HomeInput,
   homeView,
   type ReadyView,
-  type SpendingTarget,
+  type SpendingPlace,
   spendingView,
   spoken,
 } from "@finanzas/panel";
@@ -231,8 +231,8 @@ export function HomeScreen({
   const gasto = datosGasto ? spendingView(datosGasto, panel?.period) : null;
   const mesEnCurso = panel?.spending?.month ?? panel?.month ?? null;
   const secciones = homeSections(view, gasto !== null);
-  const alFichaGasto = (target: SpendingTarget) => {
-    const d = spendingDestination(target);
+  const alFichaGasto = (place: SpendingPlace) => {
+    const d = spendingDestination(place);
     if (d.kind === "mes") setDetalle(mesEnCurso, d.categoria ?? null);
     else ir(d);
   };
