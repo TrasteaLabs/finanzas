@@ -3,7 +3,7 @@
  * móvil. Las `package.json` dicen 0.0.0: la versión es el número del último encargo entregado, y
  * cada entrega la sube.
  */
-export const VERSION_APP = "022";
+export const VERSION_APP = "023";
 
 /** El sello de la casa. */
 export const SELLO = "Hecho en casa por Álvaro · Córdoba, 2026";

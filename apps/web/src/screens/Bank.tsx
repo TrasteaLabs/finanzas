@@ -252,14 +252,25 @@ export function Bank({
                 Cada mañana a las 07:00 y al arrancar el servidor, si ese día aún no se hizo.
               </p>
               {d.mismatches.length > 0 ? (
-                <ul className="warning">
-                  {d.mismatches.map((m) => (
-                    <li key={m.accountId}>
-                      {m.accountName} ({formatDate(m.date)}): el banco dice{" "}
-                      {formatCents(m.bankBalanceCents)}, la app {formatCents(m.ledgerBalanceCents)}.
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="warning">
+                    {d.mismatches.map((m) => (
+                      <li key={m.accountId}>
+                        {m.accountName} ({formatDate(m.date)}): el banco dice{" "}
+                        {formatCents(m.bankBalanceCents)}, la app{" "}
+                        {formatCents(m.ledgerBalanceCents)}.{" "}
+                        <a href={`#/movimientos?cuenta=${encodeURIComponent(m.accountId)}`}>
+                          Ver sus movimientos
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="muted">
+                    Suele pasar porque faltan días por importar, porque hay algo en «Por decidir»
+                    sin confirmar, porque un movimiento está dos veces o porque el saldo de partida
+                    de la cuenta no es el bueno.
+                  </p>
+                </>
               ) : null}
               <p>
                 <Pildora

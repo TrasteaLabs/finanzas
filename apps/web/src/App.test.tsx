@@ -63,6 +63,8 @@ function factoryWith(validToken: string) {
             total: 3,
           };
         if (path === "/api/panel") return EMPTY_PANEL;
+        if (path === "/api/stats/review-rate") return [];
+        if (path === "/api/proposals") return { entries: [], rules: [] };
         if (path === "/api/reports/flow")
           return {
             period: {
@@ -284,8 +286,8 @@ describe("App", () => {
     const abrir = await screen.findByRole("button", { name: /Por decidir/ });
     expect(abrir.getAttribute("aria-expanded")).toBe("true");
     // El mismo número en el menú y en la zona.
-    expect(screen.getByTestId("review-count").textContent).toBe("3");
-    expect(screen.getByRole("link", { name: "Movimientos, 3 por decidir" })).toBeTruthy();
+    expect((await screen.findByTestId("review-count")).textContent).toBe("3");
+    expect(await screen.findByRole("link", { name: "Movimientos, 3 por decidir" })).toBeTruthy();
   });
 
   it("«Inicio» lleva la insignia con los avisos importantes y los dice en su etiqueta; «Ajustes» abre", async () => {

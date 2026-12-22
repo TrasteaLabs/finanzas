@@ -34,9 +34,16 @@ export type AlertFactsText =
       from?: string | undefined;
       to?: string | undefined;
     }
-  | { type: "BILL_LATE"; billName: string; dueOn: string; expectedCents: number }
+  | {
+      type: "BILL_LATE";
+      billId?: string | undefined;
+      billName: string;
+      dueOn: string;
+      expectedCents: number;
+    }
   | {
       type: "BILL_UP";
+      billId?: string | undefined;
       billName: string;
       fromCents: number;
       toCents: number;
@@ -276,6 +283,8 @@ export interface AlertTarget {
   from?: string;
   to?: string;
   loanId?: string;
+  /** El recibo del aviso: la web abre su hoja. */
+  billId?: string;
   /** Lo que dice el botón de ir. */
   label: string;
 }
@@ -285,7 +294,11 @@ export function alertTarget(view: Pick<AlertViewText, "facts">): AlertTarget {
   switch (f.type) {
     case "BILL_LATE":
     case "BILL_UP":
-      return { route: "recibos", label: "Ver el recibo" };
+      return {
+        route: "recibos",
+        ...(f.billId !== undefined ? { billId: f.billId } : {}),
+        label: "Ver el recibo",
+      };
     case "PAYDAY_SHORT":
       return { route: "recibos", label: "Ver el desglose" };
     case "PACE":

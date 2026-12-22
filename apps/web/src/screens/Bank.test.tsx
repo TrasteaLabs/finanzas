@@ -156,6 +156,22 @@ describe("Banda del banco", () => {
 });
 
 describe("Pantalla Bancos", () => {
+  it("un descuadre lleva a los movimientos de la cuenta y dice las causas habituales (023)", async () => {
+    const mismatch = {
+      accountId: "bbva-personal",
+      accountName: "BBVA personal",
+      date: "2026-11-05",
+      bankBalanceCents: 123456,
+      ledgerBalanceCents: 120000,
+      checkedAt: "2026-11-05T06:00:00Z",
+    };
+    const { api } = fakeApi(rutas({ "GET /api/bank/status": status({ mismatches: [mismatch] }) }));
+    renderWithApi(<Bank now={NOW} />, api);
+    const link = await screen.findByRole("link", { name: "Ver sus movimientos" });
+    expect(link.getAttribute("href")).toBe("#/movimientos?cuenta=bbva-personal");
+    expect(screen.getByText(/Suele pasar porque faltan días por importar/)).toBeTruthy();
+  });
+
   it("enseña la conexión con su estado en palabras, y las cuentas con y sin pareja", async () => {
     const { api } = fakeApi(rutas());
     renderWithApi(<Bank now={NOW} />, api);

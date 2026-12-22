@@ -514,7 +514,7 @@ describe("Loan: la deuda de la vivienda (P9)", () => {
       ).toBe(true),
     );
     const link = screen.getByRole("link", { name: "Ver la vivienda" });
-    expect(link.getAttribute("href")).toBe("#/patrimonio");
+    expect(link.getAttribute("href")).toBe("#/vivienda");
   });
 
   it("si el servidor falla lo dice y el interruptor sigue como estaba", async () => {

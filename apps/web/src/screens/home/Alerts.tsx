@@ -59,6 +59,10 @@ function goTo(view: AlertView) {
     window.location.hash = `#/prestamo/${encodeURIComponent(t.loanId)}`;
     return;
   }
+  if (t.billId) {
+    window.location.hash = `#/recibos?recibo=${encodeURIComponent(t.billId)}`;
+    return;
+  }
   const range =
     t.route === "movimientos" && t.month !== undefined
       ? { from: t.from ?? `${t.month}-01`, to: t.to ?? lastDayOfMonth(t.month) }

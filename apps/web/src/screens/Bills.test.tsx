@@ -273,4 +273,22 @@ describe("Recibos: pestañas (014)", () => {
     expect(screen.queryByRole("button", { name: /Tele inventada/ })).toBeNull();
     window.location.hash = "";
   });
+
+  it("`recibo` en la URL abre su hoja, y al cerrarla se quita de la dirección (023)", async () => {
+    window.location.hash = "#/recibos?ver=todos&recibo=late";
+    show({ "GET /api/bills/late": detail() });
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    await userEvent.setup().keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.hash).toBe("#/recibos?ver=todos");
+    window.location.hash = "";
+  });
+
+  it("un `recibo` que no está en el mes deja la lista sin más (023)", async () => {
+    window.location.hash = "#/recibos?recibo=no-esta";
+    show();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    window.location.hash = "";
+  });
 });

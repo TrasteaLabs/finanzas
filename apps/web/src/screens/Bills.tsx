@@ -143,6 +143,23 @@ function LibreCard({ m, onOpen }: { m: BillsMonth; onOpen: () => void }) {
 const tabFromUrl = (): BillTab =>
   billTabFromParam(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("ver"));
 
+/** El recibo que pide la URL (`#/recibos?recibo=<id>`), abierto si está entre las filas del mes. */
+function openFromUrl(m: BillsMonth): Open {
+  const id = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("recibo");
+  const row = [...m.bills, ...m.loans, ...m.own, ...m.upcoming].find((r) => r.id === id);
+  return row ? { kind: "bill", row } : null;
+}
+
+/** Al cerrar la hoja se quita `recibo` de la URL, para que recargar no la reabra. */
+function forgetBill() {
+  const params = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  if (!params.has("recibo")) return;
+  params.delete("recibo");
+  const query = params.toString();
+  const url = `${window.location.pathname}${window.location.search}#/recibos${query ? `?${query}` : ""}`;
+  window.history.replaceState(null, "", url);
+}
+
 function Ready({
   m,
   onMonth,
@@ -159,7 +176,7 @@ function Ready({
   const api = useApi();
   const [view, setView] = useState<"lista" | "calendario">("lista");
   const [tab, setTab] = useState<BillTab>(tabFromUrl);
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(() => openFromUrl(m));
   const openRow = (row: BillRow) => setOpen({ kind: "bill", row });
   const all = [...m.bills, ...m.loans, ...m.own];
   const tabs = billTabs(all, topOf);
@@ -176,7 +193,10 @@ function Ready({
     .sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""))[0];
   const tooLittle = m.historyMonths < MIN_MONTHS && all.length === 0;
   const calendarRows = [...all, ...m.upcoming].filter(keep);
-  const close = () => setOpen(null);
+  const close = () => {
+    forgetBill();
+    setOpen(null);
+  };
   /** Lo que se acaba de quitar con «No es un recibo» y con qué vuelve (023). */
   const [removed, setRemoved] = useState<{ name: string; undo: string } | null>(null);
   const [undoError, setUndoError] = useState<string | null>(null);

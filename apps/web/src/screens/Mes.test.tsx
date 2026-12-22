@@ -177,4 +177,23 @@ describe("Mes: «¿en qué se me ha ido?» (014)", () => {
     expect(await screen.findByText("No hay gastos en este mes.")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("mes-categoria")).toBeNull());
   });
+
+  it("lo que está fuera del análisis sale en su lista, atenuado, y abre su hoja (023)", async () => {
+    const excluded = [
+      {
+        id: "x1",
+        date: "2026-11-07",
+        description: "RECARGA INVENTADA",
+        accountId: "cuenta",
+        amountCents: -18000,
+      },
+    ];
+    const { api, calls } = fakeApi({ ...ROUTES, "GET /api/reports/month": detail({ excluded }) });
+    renderWithApi(<Mes />, api);
+    const zona = await screen.findByRole("region", { name: "Fuera del análisis" });
+    const fila = within(zona).getByRole("button", { name: /RECARGA INVENTADA/ });
+    expect(fila.className).toContain("fuera");
+    fireEvent.click(fila);
+    await waitFor(() => expect(calls.some((c) => c.key === "GET /api/entries/x1")).toBe(true));
+  });
 });

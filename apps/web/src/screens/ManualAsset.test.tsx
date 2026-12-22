@@ -55,6 +55,9 @@ describe("Pias", () => {
     const { api } = fakeApi(piasRoutes());
     renderWithApi(<Pias today={TODAY} />, api);
     expect(await screen.findByRole("heading", { name: "Valor de los PIAS" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver a Patrimonio" }).getAttribute("href")).toBe(
+      "#/patrimonio",
+    );
     expect(screen.getByText(/valor del 03\/11\/2026 · lo escribiste tú/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Regla de aportación" })).toBeTruthy();
     expect(screen.getByText(/«cuotas sucesivas»/)).toBeTruthy();
@@ -259,6 +262,9 @@ describe("Vivienda", () => {
     renderWithApi(<Vivienda today={TODAY} />, api);
     expect(await screen.findByRole("heading", { name: "Valor de la vivienda" })).toBeTruthy();
     expect(screen.getByText(/valor del 14\/03\/2026 · lo escribiste tú/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver a Patrimonio" }).getAttribute("href")).toBe(
+      "#/patrimonio",
+    );
     expect(screen.getByLabelText("Cambiar el valor (€)")).toBeTruthy();
     expect(screen.queryByText(/más de 12 meses/)).toBeNull();
   });

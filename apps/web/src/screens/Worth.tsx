@@ -221,7 +221,10 @@ function ZonaCuentas({
           </div>
         ) : null
       ) : rows.length === 0 ? (
-        <Empty>Aún no tienes cuentas. Se dan de alta al empezar, en la web.</Empty>
+        <Empty>
+          Aún no tienes cuentas. Se dan de alta en{" "}
+          <a href="#/ajustes/cuentas">Ajustes &gt; Cuentas</a>.
+        </Empty>
       ) : (
         <div className="filas">
           {rows.map((a) => (

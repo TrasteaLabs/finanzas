@@ -568,6 +568,10 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(within(tabla).getByRole("link", { name: "Ver todos" }).getAttribute("href")).toBe(
       "#/recibos",
     );
+    // 023: el nombre de cada recibo es un enlace que lo abre en Recibos; la fila conserva su nombre.
+    const enlace = within(tabla).getByRole("link", { name: "Gimnasio inventado" });
+    expect(enlace.getAttribute("href")).toMatch(/^#\/recibos\?recibo=.+/);
+    expect(filas[0]?.getAttribute("aria-label")).toContain("Gimnasio inventado");
   });
 
   it("los recibos sin conexión: lo dice y deja reintentar", async () => {

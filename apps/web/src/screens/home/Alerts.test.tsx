@@ -286,7 +286,7 @@ describe("la hoja de avisos", () => {
     await userEvent.click(
       await within(dialog).findByRole("button", { name: /^Importante, Recibo:/ }, T),
     );
-    expect(window.location.hash).toBe("#/recibos");
+    expect(window.location.hash).toBe("#/recibos?recibo=b1");
     await userEvent.click(
       within(dialog).getByRole("button", { name: /^Informativo, Dinero parado:/ }),
     );

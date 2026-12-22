@@ -2744,6 +2744,30 @@ table.tabla-recibos {
 }
 .rec-nombre {
   display: block;
+  color: inherit;
+  text-decoration: none;
+}
+/* El nombre es el enlace y su zona pulsable cubre toda la fila (023). */
+.tabla-recibos tbody tr {
+  position: relative;
+}
+a.rec-nombre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .tabla-recibos tbody tr:hover {
+    background: var(--chip);
+  }
+}
+a.rec-nombre:focus-visible {
+  outline: none;
+}
+a.rec-nombre:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .rec-sub {
   display: block;
@@ -3411,6 +3435,10 @@ a.patrimonio-inicio {
 .mc-mov .v {
   display: grid;
   justify-items: end;
+}
+.mc-mov.fuera .n,
+.mc-mov.fuera .v {
+  color: var(--ink-3);
 }
 .mc-devuelto {
   color: var(--ink-2);

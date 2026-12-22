@@ -11,6 +11,7 @@
 import {
   ALERT_TEXTS,
   capText,
+  dayName,
   type EntradaAjustesId,
   estadoAvisos,
   estadoBancos,
@@ -27,13 +28,22 @@ import { AlertSettings, DEFAULT_ALERT_SETTINGS } from "@finanzas/schema";
 import { AccountsResponse, BankStatusResponse } from "@finanzas/schema/api";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useApi } from "../ApiContext";
-import { ApiRequestError, getAlertSettings, getPlan, putAlertSettings } from "../api";
+import {
+  ApiRequestError,
+  clearPayday,
+  getAlertSettings,
+  getBills,
+  getPlan,
+  putAlertSettings,
+  setPayday,
+} from "../api";
 import { Icono, Pildora } from "../cristal";
 import { Explica } from "../explica";
 import { usePrivacy } from "../privacy";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
 import { SeccionAsistente } from "./AssistantSettings";
+import { Candidatos } from "./bills/FreeSheet";
 import { CuentasAjustes } from "./CuentasAjustes";
 import { MesEmpieza } from "./home/Periodo";
 import { CuentaComunAjustes } from "./home/Plan";
@@ -561,8 +571,69 @@ export function AjustesCuentas() {
   );
 }
 
+/** «Mi nómina» (023): cuándo cobras y elegir cuál de tus ingresos es, siempre a mano. */
+function MiNomina({ onChanged }: { onChanged: () => void }) {
+  const api = useApi();
+  const s = useLoad(() => getBills(api), "ajustes-nomina");
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(fn: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await fn();
+      setPicking(false);
+      s.reload();
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <section className="cristal tarjeta ajuste-grupo" aria-label="Mi nómina">
+      <div className="t-cab">
+        <h3>Mi nómina</h3>
+      </div>
+      <Status s={s} filas={2}>
+        {({ payday }) => (
+          <>
+            <p className="pie">
+              {payday
+                ? `Cobras el ${dayName(payday.on)} (estimada). ${
+                    payday.chosen ? "La has elegido tú." : "Es la automática."
+                  }`
+                : "Aún no sé cuándo cobras."}
+            </p>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            {picking && <Candidatos onPick={(key) => void run(() => setPayday(api, key))} />}
+            <div className="filters">
+              {!picking && (
+                <Pildora mini onClick={() => setPicking(true)}>
+                  {payday ? "Cambiar mi nómina" : "Elegir mi nómina"}
+                </Pildora>
+              )}
+              {payday?.chosen && (
+                <Pildora mini escribe onClick={() => void run(() => clearPayday(api))}>
+                  Volver a la automática
+                </Pildora>
+              )}
+            </div>
+          </>
+        )}
+      </Status>
+    </section>
+  );
+}
+
 /** `#/ajustes/plan`: cuándo empieza el mes, el techo de gasto y la cuenta común. */
 export function AjustesPlan() {
+  /** Sube al cambiar la nómina: «El mes empieza» se vuelve a leer. */
+  const [nomina, setNomina] = useState(0);
   return (
     <PaginaAjustes titulo="El mes y el techo">
       <section className="cristal tarjeta ajuste-grupo" aria-label="El mes empieza">
@@ -572,8 +643,9 @@ export function AjustesPlan() {
         <p className="pie">
           Con «el día que cobro», Inicio cuenta el mes de nómina a nómina, no del 1 al 30.
         </p>
-        <MesEmpieza />
+        <MesEmpieza key={nomina} sinMarcar />
       </section>
+      <MiNomina onChanged={() => setNomina((n) => n + 1)} />
       <TechoGrupo />
       <CuentaComunAjustes />
     </PaginaAjustes>
