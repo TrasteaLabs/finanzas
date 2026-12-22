@@ -201,7 +201,7 @@ describe("Home nuevo (013): saldo, cuentas y «cómo va el mes»", () => {
     expect(
       within(mes).getByText(`Entra 1.000${NB}€ · sale 768${NB}€ más de lo que entra`),
     ).toBeTruthy();
-    expect(within(mes).getByText(`Quedan 2 recibos por pasar: 169${NB}€`)).toBeTruthy();
+    expect(within(mes).getByText(`Queda por pagar 169${NB}€ en 2 pagos`)).toBeTruthy();
     // Lo que se fue de Inicio.
     for (const fuera of [
       "Gasto del mes",

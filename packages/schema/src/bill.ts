@@ -113,6 +113,11 @@ export const FreeUntilPayday = z.object({
   freeCents: Cents,
   count: z.int().min(0),
   until: z.iso.date(),
+  /** Cuántos hay de cada cosa y el nombre de la cuenta (022); un servidor de antes no los manda. */
+  counts: z
+    .object({ bills: z.int().min(0), loans: z.int().min(0), own: z.int().min(0) })
+    .optional(),
+  accountName: z.string().optional(),
 });
 export type FreeUntilPayday = z.infer<typeof FreeUntilPayday>;
 

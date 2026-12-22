@@ -126,7 +126,7 @@ export interface MonthSummaryView {
   };
   /** «Entra 1.000 € · sale 768 € más de lo que entra»: lo que entra y la diferencia. */
   io: string;
-  /** «Quedan 3 recibos por pasar: 120 €»; `null` sin recibos ni nómina. */
+  /** «Queda por pagar 120 € en 3 pagos»; `null` sin recibos ni nómina. */
   bills: string | null;
   /** Todo el bloque en una frase, para el lector de pantalla. */
   label: string;
@@ -705,10 +705,11 @@ function billsLine(bills: PanelData["bills"]): string | null {
   if (bills == null) return null;
   const n = bills.leftCount;
   if (bills.leftCents === 0 && (n === undefined || n === 0)) {
-    return "Ya han pasado todos los recibos del mes";
+    return "Ya está todo pagado este mes";
   }
-  if (n === undefined) return `Quedan ${formatEuros(bills.leftCents)} de recibos por pasar`;
-  return `Quedan ${n} ${n === 1 ? "recibo" : "recibos"} por pasar: ${formatEuros(bills.leftCents)}`;
+  // Recibos, cuotas y traspasos a tus cuentas: lo mismo que «Todo» en Recibos (022).
+  if (n === undefined) return `Queda por pagar ${formatEuros(bills.leftCents)}`;
+  return `Queda por pagar ${formatEuros(bills.leftCents)} en ${n} ${n === 1 ? "pago" : "pagos"}`;
 }
 
 /** «Cómo va el mes» (013): lo gastado frente a lo normal, lo que entra y sale, y los recibos. */

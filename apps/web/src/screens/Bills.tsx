@@ -1,7 +1,7 @@
 import {
   BILL_TEXTS,
   type BillTab,
-  billsSummary,
+  billsRange,
   billTabFromParam,
   billTabs,
   dayName,
@@ -11,6 +11,7 @@ import {
   noBillsMonthText,
   shiftMonth,
   shortDate,
+  showsFree,
 } from "@finanzas/panel";
 import type { BillRow, BillsMonth, Category } from "@finanzas/schema";
 import { CategoriesResponse } from "@finanzas/schema/api";
@@ -111,6 +112,9 @@ function LibreCard({ m, onOpen }: { m: BillsMonth; onOpen: () => void }) {
           {" · "}
           {free.count === 1 ? "1 pago pendiente" : `${free.count} pagos pendientes`}
         </span>
+        {free.accountName && (
+          <span className="l-sub">Mira solo {free.accountName}, donde cobras.</span>
+        )}
       </>
     );
   }
@@ -147,15 +151,15 @@ function Ready({
   const openRow = (row: BillRow) => setOpen({ kind: "bill", row });
   const all = [...m.bills, ...m.loans, ...m.own];
   const tabs = billTabs(all, topOf);
-  const shown = tabs.find((t) => t.tab === tab) ?? tabs[0];
+  const shown = tabs.find((t) => t.tab === tab) ?? (tabs[0] as (typeof tabs)[number]);
   const keep = (r: BillRow) => inBillTab(r, tab, topOf);
   const bills = m.bills.filter(keep);
   const late = bills.filter((r) => r.status === "LATE");
   const pending = bills.filter((r) => r.status === "PENDING");
   const paid = bills.filter((r) => r.status === "PAID");
   const idle = bills.filter((r) => r.status === "STOPPED" || r.status === "NOT_THIS_MONTH");
-  const { pct, label } = billsSummary(m.totals.bills.paidCents, m.totals.bills.leftCents);
-  const next = [...m.bills, ...m.own, ...m.loans]
+  const next = all
+    .filter(keep)
     .filter((r) => r.status === "PENDING" || r.status === "LATE")
     .sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""))[0];
   const tooLittle = m.historyMonths < MIN_MONTHS && all.length === 0;
@@ -203,7 +207,7 @@ function Ready({
             ))}
           </div>
           <p className="al-mes" data-testid="recibos-al-mes">
-            {shown?.monthly}
+            {shown.monthly}
           </p>
         </div>
       )}
@@ -222,21 +226,22 @@ function Ready({
         </Cristal>
       ) : (
         <>
-          <Cristal as="section" halo className="hero tarjeta" aria-label={BILL_TEXTS.left}>
+          <Cristal as="section" halo className="hero tarjeta" aria-label={shown.leftTitle}>
             <div className="izq">
-              <p className="muted">{BILL_TEXTS.left}</p>
-              <Cifra cents={m.totals.bills.leftCents} />
-              <BarraPagado pct={pct} label={label} />
+              <p className="muted">{shown.leftTitle}</p>
+              <Cifra cents={shown.leftCents} />
+              <BarraPagado pct={shown.pct} label={shown.paidLabel} />
               <LineaDatos
                 tramos={[
-                  `${m.bills.length} recibos`,
+                  billsRange(m.month),
+                  shown.what,
                   next?.dueOn ? `el próximo, el ${shortDate(next.dueOn)}` : null,
                   m.dataAt ? `datos de las ${madridTime(m.dataAt)}` : null,
                 ]}
               />
             </div>
           </Cristal>
-          <LibreCard m={m} onOpen={() => setOpen({ kind: "free" })} />
+          {showsFree(m) && <LibreCard m={m} onOpen={() => setOpen({ kind: "free" })} />}
           {m.proposalsCount > 0 && (
             <Banda
               icono="info"
@@ -288,7 +293,7 @@ function Ready({
                 </Cristal>
               ) : (
                 bills.length === 0 &&
-                tab !== "LOANS" && <p className="vacio-txt">Ninguno en {shown?.label} este mes.</p>
+                tab !== "LOANS" && <p className="vacio-txt">Ninguno en {shown.label} este mes.</p>
               )}
               <Grupo
                 titulo={BILL_TEXTS.loans}

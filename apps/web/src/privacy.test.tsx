@@ -284,7 +284,7 @@ describe("Recibos con el modo puesto", () => {
       "GET /api/bills/proposals": { proposals: [proposal()] },
     });
     show(<Bills />, api);
-    await screen.findByText("Queda por pagar de recibos");
+    await screen.findByText("Queda por pagar");
     expectNoAmounts();
     await user.click(await screen.findByRole("button", { name: /Libre hasta la nómina/ }));
     await screen.findByRole("dialog", { name: "Libre hasta la nómina" });

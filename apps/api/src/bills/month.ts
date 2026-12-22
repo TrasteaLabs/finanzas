@@ -27,9 +27,10 @@ import type {
 } from "@finanzas/schema";
 import type { PaydayCandidate } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
-import { computeBalances } from "../import/ledger";
+import { computeBalances, getAccount, loadEntry } from "../import/ledger";
 import { loanDetail } from "../loans/detail";
-import { listLoans } from "../loans/store";
+import { entryDate } from "../loans/payments";
+import { listLoans, loanPayments } from "../loans/store";
 import { historyMonths, type Income, readCharges, readDeposits } from "./charges";
 import { type BillRecord, getPayday, listBills, listDismissals, toDef } from "./store";
 
@@ -183,8 +184,13 @@ function loanRows(ctx: BillsContext, month: string): BillRow[] {
   const out: BillRow[] = [];
   for (const loan of listLoans(ctx.db)) {
     if (loan.closedOn !== null) continue;
+    const payments = loanPayments(ctx.db, loan.id, "INSTALLMENT");
     for (const r of loanDetail(ctx.db, loan.id, ctx.today).rows) {
       if (r.dueOn.slice(0, 7) !== month) continue;
+      // El cargo de esa cuota, si está en el libro: cuándo y cuánto. Una cuota cubierta por el saldo
+      // que se puso al darlo de alta está pagada, pero no se sabe cuándo.
+      const payment = payments.find((p) => p.installment === r.n);
+      const entry = payment ? loadEntry(ctx.db, payment.entryId) : undefined;
       const late = !r.paid && daysBetween(r.dueOn, ctx.today) >= LATE_AFTER_DAYS;
       out.push({
         id: `loan:${loan.id}`,
@@ -198,8 +204,12 @@ function loanRows(ctx: BillsContext, month: string): BillRow[] {
         variable: false,
         minCents: null,
         maxCents: null,
-        paidOn: null,
-        paidCents: r.paid ? r.paymentCents : null,
+        paidOn: entry ? entryDate(entry) : null,
+        paidCents: entry
+          ? Math.abs(entry.splits[0]?.amountCents ?? r.paymentCents)
+          : r.paid
+            ? r.paymentCents
+            : null,
         entryIds: [],
         doubleCharged: false,
         change: null,
@@ -294,7 +304,12 @@ function freeOf(
         r.dueOn <= pay.payday.on,
     )
     .map((r) => ({ dueOn: r.dueOn as string, cents: r.expectedCents, kind: r.kind }));
-  return { accountId: pay.accountId, ...freeUntilPayday(balance, items, pay.payday.on) };
+  const accountName = getAccount(ctx.db, pay.accountId)?.name;
+  return {
+    accountId: pay.accountId,
+    ...(accountName === undefined ? {} : { accountName }),
+    ...freeUntilPayday(balance, items, pay.payday.on),
+  };
 }
 
 /** El mes `YYYY-MM` de Recibos. `dataAt` es la hora de los últimos datos (la pone quien llama). */
@@ -428,6 +443,14 @@ export function billsForWeek(
   const paid = { count: 0, cents: 0 };
   const coming = { count: 0, cents: 0 };
   const downs: { billName: string; fromCents: number; toCents: number }[] = [];
+  // Una cuota que vencía a fin del mes anterior se cobra a veces ya en esta semana (022).
+  const before = monthOf(monthIdx(week.from) - 1);
+  for (const r of loanRows(ctx, before)) {
+    if (r.paidOn !== null && r.paidOn >= week.from && r.paidOn <= week.to) {
+      paid.count += 1;
+      paid.cents += r.paidCents ?? r.expectedCents;
+    }
+  }
   for (const m of [...months].sort()) {
     const { bills, loans } = rowsFor(ctx, m);
     for (const r of [...bills, ...loans]) {

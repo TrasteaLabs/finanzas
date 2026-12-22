@@ -517,10 +517,10 @@ export function freeUntilPayday(
   balanceCents: number,
   items: { dueOn: string; cents: number; kind: "BILL" | "OWN_TRANSFER" | "LOAN" }[],
   payday: string,
-): Omit<FreeUntilPayday, "accountId"> {
+): Omit<FreeUntilPayday, "accountId" | "accountName"> {
   const counted = items.filter((i) => i.dueOn <= payday);
-  const sum = (kind: string) =>
-    counted.filter((i) => i.kind === kind).reduce((a, i) => a + i.cents, 0);
+  const of = (kind: string) => counted.filter((i) => i.kind === kind);
+  const sum = (kind: string) => of(kind).reduce((a, i) => a + i.cents, 0);
   const billsCents = sum("BILL");
   const loansCents = sum("LOAN");
   const ownCents = sum("OWN_TRANSFER");
@@ -531,6 +531,7 @@ export function freeUntilPayday(
     ownCents,
     freeCents: balanceCents - billsCents - loansCents - ownCents,
     count: counted.length,
+    counts: { bills: of("BILL").length, loans: of("LOAN").length, own: of("OWN_TRANSFER").length },
     until: payday,
   };
 }

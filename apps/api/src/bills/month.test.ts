@@ -147,6 +147,31 @@ describe("el mes (H4, H5, H6)", () => {
     expect(m.totals.bills.leftCents).toBe(4290);
     expect(m.free?.loansCents).toBe(m.loans[0]?.expectedCents);
   });
+
+  it("una cuota pagada dice cuándo y cuánto, y «Tu semana» la cuenta aunque venciera el mes anterior", () => {
+    // La de octubre vence el viernes 30 y el banco la cobra el lunes 2 de noviembre.
+    movement(db, "2026-11-02", -51577, "ADEUDO PRESTAMO 0001 BANCO DE PRUEBA");
+    createLoan(db, loanInput(), { today: TODAY, now: NOW, newId: counter("l") });
+    expect(month("2026-10").loans[0]).toMatchObject({
+      status: "PAID",
+      dueOn: "2026-10-30",
+      paidOn: "2026-11-02",
+      paidCents: 51577,
+    });
+    const sin = openBillsDb();
+    seedLedger(sin);
+    const semana = { from: "2026-11-02", to: "2026-11-08" };
+    const antes = billsForWeek(sin, "2026-11-08", semana).paid;
+    sin.close();
+    const recibos = month().bills.filter(
+      (r) => r.paidOn !== null && r.paidOn >= semana.from && r.paidOn <= semana.to,
+    );
+    expect(antes.count).toBe(0);
+    expect(billsForWeek(db, "2026-11-08", semana).paid).toEqual({
+      count: recibos.length + 1,
+      cents: recibos.reduce((n, r) => n + (r.paidCents ?? 0), 0) + 51577,
+    });
+  });
 });
 
 describe("la nómina y «libre» (H8)", () => {
@@ -169,12 +194,14 @@ describe("la nómina y «libre» (H8)", () => {
     const balance = computeBalances(db, TODAY).get(BANK) as number;
     expect(m.free).toEqual({
       accountId: BANK,
+      accountName: "Cuenta del banco",
       balanceCents: balance,
       billsCents: 4290 + 3500, // el teléfono del 26 y el gimnasio del 1 de diciembre
       loansCents: 0,
       ownCents: 0, // el traspaso del 5 de diciembre llega después de cobrar
       freeCents: balance - 4290 - 3500,
       count: 2,
+      counts: { bills: 2, loans: 0, own: 0 },
       until: "2026-12-04",
     });
     expect(m.upcoming.map((r) => [r.name, r.dueOn])).toEqual([["Gimnasio forma", "2026-12-01"]]);

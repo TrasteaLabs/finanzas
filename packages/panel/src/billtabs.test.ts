@@ -8,6 +8,7 @@ const row = (over: Partial<BillTabInput>): BillTabInput => ({
   period: "MONTHLY",
   status: "PENDING",
   expectedCents: 1000,
+  paidCents: null,
   subscription: false,
   categoryId: null,
   ...over,
@@ -33,7 +34,7 @@ describe("las pestañas de Recibos", () => {
     expect(inBillTab(row({}), "HOME", topOf)).toBe(false);
   });
 
-  it("cada pestaña dice cuántos y lo que cuesta al mes, sin parados ni traspasos", () => {
+  it("cada pestaña dice cuántos tocan este mes y lo que cuesta al mes, sin parados", () => {
     const tabs = billTabs(
       [
         row({ subscription: true, expectedCents: 1200, period: "ANNUAL" }),
@@ -45,13 +46,62 @@ describe("las pestañas de Recibos", () => {
       topOf,
     );
     expect(tabs.map((t) => [t.tab, t.label, t.count, t.monthlyCents])).toEqual([
-      ["ALL", "Todo", 5, 100 + 999 + 50000],
+      ["ALL", "Todo", 4, 100 + 999 + 50000],
       // El número de Suscripciones no cuenta el parado (2), como la ficha de Inicio.
       ["SUBSCRIPTIONS", "Suscripciones", 2, 1099],
       ["HOME", "Casa", 0, 0],
       ["LOANS", "Préstamos", 1, 50000],
     ]);
     expect(tabs[1]?.monthly).toBe(`${formatEuros(1099)} al mes`);
+  });
+
+  it("la cifra, su barra y el número salen de las mismas filas: las que tocan este mes", () => {
+    const tabs = billTabs(
+      [
+        row({ subscription: true, status: "PAID", expectedCents: 999, paidCents: 1099 }),
+        row({ subscription: true, expectedCents: 1500, status: "LATE" }),
+        row({ subscription: true, status: "NOT_THIS_MONTH", expectedCents: 9000 }),
+        row({ categoryId: "luz", status: "STOPPED", expectedCents: 7000 }),
+        row({ kind: "LOAN", expectedCents: 50000 }),
+        row({ kind: "LOAN", expectedCents: 40000, status: "PAID", paidCents: null }),
+        row({ kind: "OWN_TRANSFER", expectedCents: 30000 }),
+      ],
+      topOf,
+    );
+    expect(
+      tabs.map((t) => [t.leftTitle, t.count, t.leftCents, t.paidCents, t.pct, t.what]),
+    ).toEqual([
+      [
+        "Queda por pagar",
+        5,
+        1500 + 50000 + 30000,
+        1099 + 40000,
+        34,
+        "2 recibos, 2 cuotas y 1 traspaso a tus cuentas",
+      ],
+      ["Queda por pagar de suscripciones", 2, 1500, 1099, 42, "2 suscripciones"],
+      ["Queda por pagar de casa", 0, 0, 0, 0, "nada este mes"],
+      ["Queda por pagar de préstamos", 2, 50000, 40000, 44, "2 cuotas"],
+    ]);
+    expect(tabs[1]?.paidLabel).toContain("Pagado 42 %");
+  });
+
+  it("una sola cosa de cada, en singular", () => {
+    const tabs = billTabs(
+      [
+        row({ subscription: true }),
+        row({ kind: "LOAN" }),
+        row({ kind: "OWN_TRANSFER" }),
+        row({ kind: "OWN_TRANSFER" }),
+      ],
+      topOf,
+    );
+    expect(tabs.map((t) => t.what)).toEqual([
+      "1 recibo, 1 cuota y 2 traspasos a tus cuentas",
+      "1 suscripción",
+      "nada este mes",
+      "1 cuota",
+    ]);
   });
 
   it("la pestaña de la URL, y «Todo» si no se reconoce", () => {

@@ -1027,7 +1027,7 @@ describe("Inicio nuevo (013): fichas, «cómo va el mes» y burbuja", () => {
     expect(conMedia(150000)).toBe(`lo normal en un mes entero: ${eur("1.500")}`);
     expect(conMedia(null)).toBeNull();
     expect(v.month.io).toBe(`Entra ${eur("1.000")} · sale ${eur("768")} más de lo que entra`);
-    expect(v.month.bills).toBe(`Quedan 3 recibos por pasar: ${eur("120")}`);
+    expect(v.month.bills).toBe(`Queda por pagar ${eur("120")} en 3 pagos`);
     expect(v.month.range).toBe("del 1 al 7 nov");
     expect(v.month.label).toContain("Cómo va noviembre. Gastado");
   });
@@ -1035,16 +1035,16 @@ describe("Inicio nuevo (013): fichas, «cómo va el mes» y burbuja", () => {
   it("un recibo, ninguno, sin recuento (servidor anterior) y sin recibos", () => {
     const line = (bills: PanelData["bills"]) => readyOf(panel({ bills })).month.bills;
     expect(line({ month: "2026-11", paidCents: 0, leftCents: 990, leftCount: 1 })).toBe(
-      `Quedan 1 recibo por pasar: ${eur("10")}`,
+      `Queda por pagar ${eur("10")} en 1 pago`,
     );
     expect(line({ month: "2026-11", paidCents: 990, leftCents: 0, leftCount: 0 })).toBe(
-      "Ya han pasado todos los recibos del mes",
+      "Ya está todo pagado este mes",
     );
     expect(line({ month: "2026-11", paidCents: 990, leftCents: 0 })).toBe(
-      "Ya han pasado todos los recibos del mes",
+      "Ya está todo pagado este mes",
     );
     expect(line({ month: "2026-11", paidCents: 0, leftCents: 990 })).toBe(
-      `Quedan ${eur("10")} de recibos por pasar`,
+      `Queda por pagar ${eur("10")}`,
     );
     expect(line(null)).toBeNull();
     expect(line(undefined)).toBeNull();

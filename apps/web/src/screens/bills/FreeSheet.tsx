@@ -3,6 +3,7 @@ import {
   dayName,
   formatCents,
   freeBreakdown,
+  freeLines,
   freeSummary,
   SIN_CONEXION_ESCRIBIR,
   spoken,
@@ -15,8 +16,6 @@ import { useSinServidor } from "../../conexion";
 import { Hoja, Pildora } from "../../cristal";
 import { Status } from "../../ui";
 import { useLoad } from "../../useLoad";
-
-const MINUS = "−";
 
 function Candidatos({ onPick }: { onPick: (key: string) => void }) {
   const api = useApi();
@@ -89,25 +88,22 @@ export function FreeSheet({
       setError(e instanceof Error ? e.message : String(e));
     }
   }
-  const line = (label: string, value: string, total = false) => (
-    <div className={total ? "total" : undefined}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
   return (
     <Hoja titulo={BILL_TEXTS.free} onClose={onClose}>
       {free ? (
         <>
           <p className="h-resumen">{freeSummary(free)}</p>
           <dl className="des-libre" aria-label={spoken(freeBreakdown(free))}>
-            {line("Saldo de hoy", formatCents(free.balanceCents))}
-            {line(`${MINUS} Recibos (${free.count})`, formatCents(free.billsCents))}
-            {line(`${MINUS} Cuotas de préstamo`, formatCents(free.loansCents))}
-            {line(`${MINUS} A tus cuentas`, formatCents(free.ownCents))}
-            {line("= Libre", formatCents(free.freeCents), true)}
+            {freeLines(free).map((l) => (
+              <div key={l.key} className={l.key === "FREE" ? "total" : undefined}>
+                <dt>{l.key === "FREE" ? `= ${l.label}` : l.label}</dt>
+                <dd>{formatCents(l.cents)}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="muted">Sin contar el gasto del día a día.</p>
+          <p className="muted">
+            Mira solo la cuenta donde cobras, y no cuenta el gasto del día a día.
+          </p>
         </>
       ) : (
         <p className="muted">{payday ? BILL_TEXTS.noBalance : BILL_TEXTS.noPayday}</p>

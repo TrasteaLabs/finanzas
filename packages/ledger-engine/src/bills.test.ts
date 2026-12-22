@@ -806,6 +806,7 @@ describe("freeUntilPayday (H8)", () => {
       ownCents: 20000,
       freeCents: 150010,
       count: 4,
+      counts: { bills: 2, loans: 1, own: 1 },
       until: "2026-12-04",
     });
   });

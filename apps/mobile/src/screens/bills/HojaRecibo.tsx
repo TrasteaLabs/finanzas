@@ -1,5 +1,6 @@
 import {
   BILL_TEXTS,
+  billAmount,
   changeText,
   chargesSummary,
   formatCents,
@@ -94,17 +95,15 @@ export function HojaRecibo({
   onFicha: (id: string) => void;
 }) {
   const cambio = row.change;
+  const { amount, expected } = billAmount(row);
   return (
     <Hoja
       titulo={row.name}
-      extra={
-        <ConTinta>
-          {(tx) => <Text style={tx.fuerte}>{formatCents(row.expectedCents)}</Text>}
-        </ConTinta>
-      }
+      extra={<ConTinta>{(tx) => <Text style={tx.fuerte}>{amount}</Text>}</ConTinta>}
       onClose={onClose}
     >
       <Linea a="Estado" b={statusLine(row)} />
+      {expected && <ConTinta>{(tx) => <Text style={tx.sub}>{expected}</Text>}</ConTinta>}
       {cambio && <ConTinta>{(tx) => <Text style={tx.sub}>{changeText(cambio)}</Text>}</ConTinta>}
       {row.kind === "LOAN" ? (
         <>

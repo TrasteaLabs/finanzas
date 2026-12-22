@@ -1,6 +1,6 @@
 import {
-  amountText,
   BILL_TEXTS,
+  billAmount,
   changeText,
   chargesSummary,
   formatCents,
@@ -132,11 +132,11 @@ function Contenido({
   }
   const stopped = d.status === "STOPPED";
   const change = d.change;
+  const { amount, expected } = billAmount(d);
   return (
     <>
       <p className="h-resumen">
-        {statusLine(d)} ·{" "}
-        {d.status === "PAID" && d.paidCents ? formatCents(d.paidCents) : amountText(d)}
+        {[statusLine(d), amount, expected].filter(Boolean).join(" · ")}
         {d.variable && d.minCents && d.maxCents
           ? ` · entre ${formatCents(d.minCents)} y ${formatCents(d.maxCents)}`
           : ""}
