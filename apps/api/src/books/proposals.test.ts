@@ -14,6 +14,7 @@ import type {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Db, openDb } from "../db/db";
 import { apiClient, myInvestorCsv, NOW, testManifest } from "../server/test-support";
+import { reviewPendingCount } from "./review";
 
 const manifest = testManifest({ a: ["a.csv"], b: ["b.csv"] });
 
@@ -99,6 +100,31 @@ describe("propuestas del MCP: no cambian el libro (R16)", () => {
     const { body } = await api.get<ProposalsResponse>("/api/proposals");
     expect(body.entries.map((p) => p.kind).sort()).toEqual(["CATEGORY", "FLAG"]);
     expect(body.rules).toHaveLength(1);
+  });
+
+  it("lo que propone el asistente cuenta en «Por decidir» una vez, igual en el menú que en la zona (023)", async () => {
+    const cola = async (month = "") =>
+      (await api.get<ReviewResponse>(`/api/review${month && `?month=${month}`}`)).body;
+    expect((await cola()).total).toBe(2);
+    // Sobre un movimiento que ya está en la cola no cuenta dos veces.
+    await proposeCategory(await entryId("MERCADONA"));
+    expect(await cola()).toMatchObject({ total: 2, assistant: 1 });
+    // Sobre uno que ya no espera, sí: es otra cosa que decidir. Y una regla también.
+    const libro = await entryId("LIBRERIA");
+    await api.post(`/api/review/${libro}/correct`, { categoryId: "ocio-viajes" });
+    expect((await cola()).total).toBe(1);
+    const flag = await api.post<EntryProposalResponse>("/api/proposals/flag", {
+      entryId: libro,
+      reason: "Este importe parece raro.",
+    });
+    await proposeRule();
+    expect(await cola()).toMatchObject({ total: 3, assistant: 3 });
+    expect(reviewPendingCount(db)).toBe(3);
+    // Con un mes elegido el total no cambia; la regla, que no tiene mes, solo está en «Todos».
+    expect(await cola("2026-10")).toMatchObject({ total: 3, decisions: 2 });
+    await api.post(`/api/proposals/category/${flag.body.proposal.id}/reject`);
+    expect((await cola()).total).toBe(2);
+    expect(reviewPendingCount(db)).toBe(2);
   });
 
   it("la propuesta de categoría se ve en el grupo de la cola, con origen MCP", async () => {

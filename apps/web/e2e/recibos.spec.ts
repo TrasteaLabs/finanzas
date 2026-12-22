@@ -186,6 +186,15 @@ test("Inicio: la tabla de recibos lista los del mes, «Gasto de noviembre» no c
   await expect(tabla.getByRole("row").nth(1)).toBeVisible();
   await expect(page.getByTestId("gasto-mes")).toContainText("841,96");
 
+  // Pulsar una fila, también lejos del nombre, abre ese recibo; al cerrarlo se queda en Recibos (023).
+  const fila = tabla.getByRole("row").nth(1);
+  const nombre = (await fila.getByRole("link").innerText()).trim();
+  await fila.click();
+  await expect(page.getByRole("dialog", { name: nombre })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page).toHaveURL(/#\/recibos$/);
+  await page.goBack();
+
   // «Ver todos» lleva a Recibos, con el teclado.
   const enlace = tabla.getByRole("link", { name: /^Ver todos/ });
   await enlace.focus();

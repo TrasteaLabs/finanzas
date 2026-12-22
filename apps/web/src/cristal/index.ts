@@ -1,4 +1,4 @@
-export { AVISO_MS, Aviso } from "./Aviso";
+export { AVISO_CON_ACCION_MS, AVISO_MS, Aviso } from "./Aviso";
 export { Banda } from "./Banda";
 export { BandaSinConexion } from "./BandaSinConexion";
 export { Cifra } from "./Cifra";

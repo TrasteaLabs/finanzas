@@ -226,16 +226,14 @@ describe("cola filtrada por mes (base de fixtures)", () => {
       await api.upload(fileOf(id), fixture(fileOf(id)));
     }
     const all = ReviewResponse.parse((await api.get("/api/review")).body);
-    const movements = (r: ReviewResponse) => [
-      ...r.uncategorized.flatMap((g) => g.entries),
-      ...r.pending,
-      ...r.transfers.flatMap((t) => [t.outgoing, t.incoming]),
-    ];
-    const total = movements(all).length;
-    expect(total).toBeGreaterThan(100);
+    // Lo que se decide: cada comercio, cada pendiente y cada transferencia, una vez (023).
+    const decisions = (r: ReviewResponse) =>
+      r.uncategorized.length + r.pending.length + r.transfers.length;
+    expect(decisions(all)).toBeGreaterThan(100);
+    expect([all.total, all.decisions]).toEqual([decisions(all), decisions(all)]);
     expect(all.transfers.length).toBeGreaterThan(0);
     expect(all.months.length).toBeGreaterThan(3);
-    expect(all.months.reduce((n, m) => n + m.count, 0)).toBe(total);
+
     const months = all.months.map((m) => m.month);
     expect(months).toEqual([...months].sort().reverse());
 
@@ -257,9 +255,9 @@ describe("cola filtrada por mes (base de fixtures)", () => {
           [t.outgoing, t.incoming].some((leg) => leg.effectiveDate.slice(0, 7) === month),
         ).toBe(true);
       }
-      // El contador es lo que se ve en ese mes, contando cada movimiento en su propio mes.
-      const own = movements(queue).filter((e) => e.effectiveDate.slice(0, 7) === month);
-      expect(own.length).toBe(count);
+      // El contador del mes es lo que se ve al elegirlo; el total sigue siendo el de toda la cola.
+      expect(decisions(queue)).toBe(count);
+      expect([queue.decisions, queue.total]).toEqual([count, all.total]);
     }
     // Los sin categoría de todos los meses suman los de la cola sin filtrar.
     expect(uncategorized).toBe(all.uncategorized.reduce((n, g) => n + g.count, 0));

@@ -56,7 +56,7 @@ export function Vivienda({
       {error && <Banda icono="info">{error}</Banda>}
       {detail.securesHome && (
         <div className="filters">
-          <Pildora mini href="#/patrimonio">
+          <Pildora mini href="#/vivienda">
             {loanTexts.homeLink}
           </Pildora>
         </div>

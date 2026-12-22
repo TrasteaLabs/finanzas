@@ -14,6 +14,7 @@ import { addBank, addMovement, counter, loanInput, NOW, TODAY } from "../loans/t
 import { monthlyCloses } from "../panel/history";
 import { accountSummaries } from "../server/accounts";
 import { netWorth } from "./net-worth";
+import { accountsWithTotal } from "./total";
 import { PIAS_ACCOUNT_ID, putValuation } from "./valuations";
 
 let db: Db;
@@ -199,6 +200,11 @@ describe("el fondo del 003 y los PIAS", () => {
       note: null,
     });
     expect(worth().assetsCents).toBe(500_000 + 71_340);
+    // En `/api/accounts` va lo que vale, no lo apuntado (023).
+    expect(accountsWithTotal(db, TODAY).find((a) => a.id === PIAS_ACCOUNT_ID)).toMatchObject({
+      balanceCents: 0,
+      inTotalCents: 71_340,
+    });
   });
 
   it("unos PIAS cancelados (archivados) salen de «Tengo»", () => {

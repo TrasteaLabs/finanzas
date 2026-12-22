@@ -55,6 +55,7 @@ import {
   simulateLoan,
   undismissAlert,
   undismissProposal,
+  undoAction,
   undoLoanItem,
 } from "./api";
 
@@ -336,6 +337,15 @@ describe("los avisos de préstamos (encargo 006, P3)", () => {
         { resolution: "ACK" },
       ),
     ).rejects.toThrow("no tiene el formato");
+  });
+
+  it("undoAction usa su ruta, sin cuerpo", async () => {
+    const f = mockFetch(200, { ok: true });
+    await undoAction(
+      createApi(() => "t", noop),
+      "u/1",
+    );
+    expect(sent(f)).toEqual({ url: "/api/undo/u%2F1", method: "POST", body: undefined });
   });
 
   it("undoLoanItem usa su ruta, sin cuerpo", async () => {

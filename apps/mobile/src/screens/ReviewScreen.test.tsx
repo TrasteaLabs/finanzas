@@ -42,6 +42,7 @@ const listo = (review: object): ReviewState =>
     month: "",
     busy: false,
     message: null,
+    undo: null,
     error: null,
   }) as unknown as ReviewState;
 
@@ -116,10 +117,45 @@ describe("ReviewScreen (lista virtualizada)", () => {
     expect(screen.getByTestId("hoja").textContent).toBe("Es la devolución de un gasto");
   });
 
+  it("023: lo que se puede deshacer sale en un aviso con «Deshacer»; lo demás, sin él", () => {
+    estado.actual = { ...listo(emptyReview), message: "Hecho.", undo: "u1" };
+    const { unmount } = render(<ReviewScreen />);
+    expect(screen.getByText("Hecho.")).toBeTruthy();
+    expect(screen.getByText("Deshacer")).toBeTruthy();
+    unmount();
+    estado.actual = { ...listo(emptyReview), message: "Hecho." };
+    render(<ReviewScreen />);
+    expect(screen.getByText("Hecho.")).toBeTruthy();
+    expect(screen.queryByText("Deshacer")).toBeNull();
+  });
+
   it("con la cola vacía sale «Lo tienes todo al día»", () => {
     estado.actual = listo(emptyReview);
     render(<ReviewScreen />);
     expect(screen.getByText(/Lo tienes todo al día/)).toBeTruthy();
+  });
+
+  it("023: dice cuántas cosas quedan al menú y en «Todos», y vuelve a Movimientos", () => {
+    const onPendientes = vi.fn();
+    const onBack = vi.fn();
+    const vista = (review: object) => {
+      estado.actual = listo(review);
+      return <ReviewScreen onBack={onBack} onPendientes={onPendientes} />;
+    };
+    const meses = [{ month: "2026-10", count: 4 }];
+    const { rerender } = render(
+      vista({ ...emptyReview, uncategorized: [group], months: meses, total: 5, assistant: 2 }),
+    );
+    expect(onPendientes).toHaveBeenLastCalledWith(5);
+    expect(screen.getByText("Todos (5)")).toBeTruthy();
+    expect(screen.getByText("2 propuestas del asistente: resuélvelas en el PC")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Movimientos" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    // Al resolver una, el número baja en el acto.
+    rerender(vista({ ...emptyReview, months: meses, total: 1, assistant: 1 }));
+    expect(onPendientes).toHaveBeenLastCalledWith(1);
+    // Queda una propuesta para el PC: no dice que esté todo al día.
+    expect(screen.queryByText(/Lo tienes todo al día/)).toBeNull();
   });
 });
 

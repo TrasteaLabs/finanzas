@@ -95,6 +95,9 @@ describe("LoanNew: dar de alta un préstamo", () => {
     const { api } = fakeApi(routes());
     renderWithApi(<LoanNew today={TODAY} />, api);
     expect(await screen.findByRole("heading", { name: "Nuevo préstamo" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver a Patrimonio" }).getAttribute("href")).toBe(
+      "#/patrimonio",
+    );
     for (const name of [
       "1 · El préstamo",
       "2 · Comisión por amortizar antes",

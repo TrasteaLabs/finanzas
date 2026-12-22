@@ -14,6 +14,7 @@ import {
   EntrySummary,
 } from "@finanzas/schema/api";
 import type { Db } from "../db/db";
+import { UNCATEGORIZED_REVENUE_ID } from "../import/bank-movements";
 import { invalid, notFound } from "./errors";
 
 /** Fecha efectiva de un asiento en SQL (regla 9). Usa el alias `e` de `journal_entries`. */
@@ -75,7 +76,7 @@ const SUMMARY_SELECT = `
 SELECT e.id, e.type, e.status, e.occurred_at, e.settled_date, e.description,
        ${SHOWN_CATEGORY_SQL} AS category_id, ${CATEGORY_FROM_SQL} AS category_from,
        e.excluded_at, e.category_source, e.rule_id, e.reviewed_at, e.explanation,
-       ${EFFECTIVE_DATE_SQL} AS effective_date,
+       ${EFFECTIVE_DATE_SQL} AS effective_date, ${IN_PROPOSED_PAIR_SQL} AS transfer_proposed,
        s0.account_id AS account_id, s0.amount_cents AS amount_cents,
        s1.account_id AS counterpart_account_id,
        (SELECT se.raw_text FROM entry_staging_events l
@@ -115,6 +116,8 @@ export interface EntryRow {
   category_from: string | null;
   /** Cuándo se sacó del análisis (020), o `null`. */
   excluded_at: string | null;
+  /** 1 si está en un traspaso propuesto sin decidir (023). */
+  transfer_proposed: number;
 }
 
 /** Filas de movimientos que cumplen `where` (SQL con el alias `e`), en el orden indicado. */
@@ -151,6 +154,7 @@ export function toSummary(row: EntryRow): EntrySummary {
     ...(row.reimbursed_cents ? { reimbursedCents: row.reimbursed_cents } : {}),
     ...(row.category_from === null ? {} : { categoryFromEntryId: row.category_from }),
     ...(row.excluded_at === null ? {} : { excludedFromAnalysis: true }),
+    ...(row.transfer_proposed === 1 ? { transferProposed: true } : {}),
   });
 }
 
@@ -210,13 +214,23 @@ function decodeCursor(text: string): Cursor | undefined {
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
- * `GET /api/entries`: del más reciente al más antiguo por fecha efectiva (y por id dentro del
- * día). `nextCursor` apunta al siguiente de la última fila devuelta.
+ * Lo que cuenta en ingresos y gastos, como `ledgerRows` (023): asentado, sin traspasos (tampoco los
+ * propuestos), dentro del análisis y sin los ingresos atados enteros a un gasto, que suman cero.
  */
-export function listEntries(
-  db: Db,
-  query: EntriesQuery,
-): { entries: EntrySummary[]; nextCursor: string | null } {
+const COUNTED_SQL = `e.status IN ('POSTED', 'RECONCILED') AND e.type <> 'TRANSFER'
+  AND e.excluded_at IS NULL AND NOT ${IN_PROPOSED_PAIR_SQL}
+  AND NOT EXISTS (SELECT 1 FROM reimbursements r WHERE r.income_entry_id = e.id
+    GROUP BY r.income_entry_id HAVING SUM(r.amount_cents) >= s0.amount_cents)`;
+
+/** Gasto o ingreso: lo dice su categoría y, sin ella, la contrapartida (como en el panel). */
+const KIND_SQL = `COALESCE((SELECT c.kind FROM categories c WHERE c.id = e.category_id),
+  CASE WHEN s1.account_id = '${UNCATEGORIZED_REVENUE_ID}' THEN 'INCOME' ELSE 'EXPENSE' END)`;
+
+/** Los filtros de `GET /api/entries` en SQL (alias `e`, `s0` y `s1`); el cursor, si viene, también. */
+export function entriesWhere(query: Omit<EntriesQuery, "limit">): {
+  where: string;
+  params: Array<string | number>;
+} {
   // Los asientos internos de los préstamos (apertura y ajustes de saldo, contra `loan-equity`) no
   // son movimientos del usuario: no salen en ningún listado.
   const where: string[] = [
@@ -254,16 +268,32 @@ export function listEntries(
     params.push(query.status);
   }
   if (query.excluded !== undefined) where.push("e.excluded_at IS NOT NULL");
+  if (query.flow !== undefined) {
+    where.push(`${COUNTED_SQL} AND ${KIND_SQL} = ?`);
+    params.push(query.flow);
+  }
   if (query.cursor !== undefined) {
     const cursor = decodeCursor(query.cursor);
     if (!cursor) throw invalid("El cursor no es válido.");
     where.push(`(${EFFECTIVE_DATE_SQL} < ? OR (${EFFECTIVE_DATE_SQL} = ? AND e.id < ?))`);
     params.push(cursor.date, cursor.date, cursor.id);
   }
+  return { where: where.join(" AND "), params };
+}
+
+/**
+ * `GET /api/entries`: del más reciente al más antiguo por fecha efectiva (y por id dentro del
+ * día). `nextCursor` apunta al siguiente de la última fila devuelta.
+ */
+export function listEntries(
+  db: Db,
+  query: EntriesQuery,
+): { entries: EntrySummary[]; nextCursor: string | null } {
+  const { where, params } = entriesWhere(query);
   const limit = query.limit ?? DEFAULT_LIMIT;
   const rows = selectEntryRows(
     db,
-    where.join(" AND "),
+    where,
     [...params, limit + 1],
     "ORDER BY effective_date DESC, e.id DESC LIMIT ?",
   );

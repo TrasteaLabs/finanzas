@@ -211,23 +211,23 @@ describe("la campana", () => {
   });
 });
 
-describe("fila de Revisión", () => {
-  it("con pendientes: enlace a la cola con la frase", async () => {
+describe("fila de «Por decidir»", () => {
+  it("con pendientes: enlace a «Por decidir» con la frase", async () => {
     const { dialog } = await openSheet(panel(), { "GET /api/alerts": response([]) }, 2);
     const link = within(dialog).getByRole("link", {
-      name: /Tengo 2 movimientos que no sé clasificar\./,
+      name: /Tienes 2 cosas por decidir\./,
     });
-    expect(link.getAttribute("href")).toBe("#/cola");
+    expect(link.getAttribute("href")).toBe("#/movimientos?decidir=1");
   });
 
   it("con uno solo, en singular", async () => {
     const { dialog } = await openSheet(panel(), { "GET /api/alerts": response([]) }, 1);
-    expect(within(dialog).getByText("Tengo 1 movimiento que no sé clasificar.")).toBeTruthy();
+    expect(within(dialog).getByText("Tienes 1 cosa por decidir.")).toBeTruthy();
   });
 
   it("sin pendientes no hay fila", async () => {
     const { dialog } = await openSheet(panel(), { "GET /api/alerts": response([]) }, 0);
-    expect(within(dialog).queryByRole("link", { name: /no sé clasificar/ })).toBeNull();
+    expect(within(dialog).queryByRole("link", { name: /por decidir/ })).toBeNull();
   });
 });
 
@@ -286,7 +286,7 @@ describe("la hoja de avisos", () => {
     await userEvent.click(
       await within(dialog).findByRole("button", { name: /^Importante, Recibo:/ }, T),
     );
-    expect(window.location.hash).toBe("#/recibos");
+    expect(window.location.hash).toBe("#/recibos?recibo=b1");
     await userEvent.click(
       within(dialog).getByRole("button", { name: /^Informativo, Dinero parado:/ }),
     );

@@ -1,4 +1,4 @@
-export { AVISO_MS, Aviso } from "./Aviso";
+export { AVISO_CON_ACCION_MS, AVISO_MS, Aviso } from "./Aviso";
 export { Banda } from "./Banda";
 export { BarraPestanas, type Pestana } from "./BarraPestanas";
 export { BARRA_SUPERIOR_ALTO, BarraSuperior, useTituloFuera } from "./BarraSuperior";

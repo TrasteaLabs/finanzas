@@ -58,6 +58,16 @@ export type HealthResponse = z.infer<typeof HealthResponse>;
 export const OkResponse = z.object({ ok: z.literal(true) });
 export type OkResponse = z.infer<typeof OkResponse>;
 
+/**
+ * Con qué se deshace lo que se acaba de hacer (`POST /api/undo/:id`, encargo 023). Vale mientras
+ * dura el aviso: el servidor solo recuerda lo último.
+ */
+const UndoId = z.string().min(1);
+
+/** `DELETE /api/bills/:id`: el recibo quitado, y cómo volver a ponerlo como estaba. */
+export const RemoveBillResponse = OkResponse.extend({ undo: UndoId.optional() });
+export type RemoveBillResponse = z.infer<typeof RemoveBillResponse>;
+
 // ---------------------------------------------------------------------------
 // Cuentas: GET /api/accounts
 // ---------------------------------------------------------------------------
@@ -87,6 +97,8 @@ export const AccountSummary = z.object({
   marketValueCents: Cents.nullable().optional(),
   /** La cuenta de efectivo con las aportaciones previstas restadas; ausente si no hay ninguna. */
   projection: AccountProjection.nullable().optional(),
+  /** Lo que cuenta en el saldo total (023): la misma cifra que su ficha de Inicio y Patrimonio. */
+  inTotalCents: Cents.optional(),
   /**
    * Cuenta dada de alta desde la app (encargo 018), no desde el manifiesto. `pending`: espera al
    * primer extracto para saber su saldo de inicio. `editable`: aún se puede cambiar su inicio.
@@ -172,6 +184,8 @@ export const EntriesQuery = z.object({
   status: EntryStatus.optional(),
   /** Encargo 020: `1` para ver solo los que están fuera del análisis. */
   excluded: z.literal("1").optional(),
+  /** Encargo 023: solo lo que cuenta como gasto o como ingreso (sin traspasos ni lo excluido). */
+  flow: z.enum(["EXPENSE", "INCOME"]).optional(),
   /** Cursor opaco de la página anterior (`nextCursor`). */
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().pipe(z.int().min(1).max(500)).optional(),
@@ -234,13 +248,28 @@ export const EntrySummary = z.object({
    * avisos), sí en los saldos. Solo viene si lo está.
    */
   excludedFromAnalysis: z.literal(true).optional(),
+  /** Encargo 023: está en un traspaso propuesto sin decidir; no cuenta. Solo viene si lo está. */
+  transferProposed: z.literal(true).optional(),
 });
 export type EntrySummary = z.infer<typeof EntrySummary>;
+
+/**
+ * El total de una lista filtrada (encargo 023): cuántos movimientos son y lo que suman de gasto y
+ * de ingreso, con las mismas reglas que el gasto del mes.
+ */
+export const EntryTotals = z.object({
+  count: z.int().nonnegative(),
+  expenseCents: Cents,
+  incomeCents: Cents,
+});
+export type EntryTotals = z.infer<typeof EntryTotals>;
 
 export const EntriesResponse = z.object({
   entries: z.array(EntrySummary),
   /** `null` si no hay más páginas. */
   nextCursor: z.string().min(1).nullable(),
+  /** Encargo 023: solo en la primera página de una lista con filtros. */
+  totals: EntryTotals.optional(),
 });
 export type EntriesResponse = z.infer<typeof EntriesResponse>;
 
@@ -388,6 +417,8 @@ export const CorrectionResponse = z.object({
   ruleCreated: z.boolean(),
   /** Otros movimientos sin categoría a los que se aplicó la regla. */
   appliedCount: Count,
+  /** Con qué se deshace, si se hizo desde «Por decidir» (023). */
+  undo: UndoId.optional(),
 });
 export type CorrectionResponse = z.infer<typeof CorrectionResponse>;
 
@@ -535,7 +566,7 @@ export type TransferProposal = z.infer<typeof TransferProposal>;
 export const ReviewQuery = z.object({ month: Month.optional() });
 export type ReviewQuery = z.infer<typeof ReviewQuery>;
 
-/** Movimientos de la cola con fecha efectiva en `month` (cada pata de transferencia en el suyo). */
+/** Decisiones de la cola en `month` (023): lo que se ve al elegirlo, no cuántos movimientos son. */
 export const ReviewMonth = z.object({ month: Month, count: z.int().min(1) });
 export type ReviewMonth = z.infer<typeof ReviewMonth>;
 
@@ -584,8 +615,9 @@ export type ReviewNotification = z.infer<typeof ReviewNotification>;
 
 /**
  * `GET /api/review`. Grupos de mayor a menor (nº de movimientos). `months` describe siempre toda la
- * cola, con o sin filtro, del mes más reciente al más antiguo; su suma es el total de movimientos
- * (una pareja cuenta en el mes del movimiento del banco; una notificación, en el de su fecha).
+ * cola, con o sin filtro, del mes más reciente al más antiguo, en decisiones: un comercio con
+ * movimientos en dos meses sale en los dos, así que su suma puede pasar de `total` (una pareja
+ * cuenta en el mes del movimiento del banco; una notificación, en el de su fecha).
  * `matches` y `notifications` llegan en la fase 3 con `default([])`, para que la web de la fase 2
  * siga validando.
  */
@@ -646,9 +678,14 @@ export const ReviewResponse = z.object({
   aiWaiting: z.int().min(0).default(0),
   /**
    * Cosas que decidir (encargo 014), lo que cuenta la insignia: cada grupo de comercio una vez,
-   * cada transferencia una vez, y cada pendiente, pareja, notificación y aviso. Del mes pedido.
+   * cada transferencia una vez, y cada pendiente, pareja, notificación, aviso y propuesta del
+   * asistente. Del mes pedido.
    */
   decisions: z.int().min(0).default(0),
+  /** Las decisiones de toda la cola, con o sin `month` (023): el número del menú. */
+  total: z.int().min(0).optional(),
+  /** Propuestas del asistente sin responder (023); el móvil las enseña para resolverlas en el PC. */
+  assistant: z.int().min(0).optional(),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponse>;
 
@@ -671,6 +708,8 @@ export const AcceptBatchResponse = z.object({
   entries: z.int().min(0),
   rulesCreated: z.int().min(0),
   rulesUpdated: z.int().min(0),
+  /** Con qué se deshace el grupo entero (023). */
+  undo: UndoId.optional(),
 });
 export type AcceptBatchResponse = z.infer<typeof AcceptBatchResponse>;
 

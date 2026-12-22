@@ -228,7 +228,7 @@ export const ENTRY_TEXTS = {
   pendingConfirmed: "Confirmado: es un traspaso entre tus cuentas.",
   pendingRejected: "Rechazado: cuenta como gasto o ingreso.",
   excludedMark: "Fuera del análisis",
-  /** Bajo la lista de los de un mes que están fuera (móvil, detalle del mes). */
+  /** Bajo la lista de los de un mes que están fuera (detalle del mes, móvil y web). */
   excludedList:
     "No cuentan en las cifras del mes; en el saldo de su cuenta, sí. Toca uno para volver a contarlo.",
   exclude: "Dejar fuera del análisis",

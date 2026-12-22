@@ -22,7 +22,7 @@ export function useCarga<T>(pedir: () => Promise<Result<T>>) {
   >({ status: "loading" });
   const vez = useRef(0);
   const ultimo = useRef<{ pedir: unknown; data: T; at: string } | null>(null);
-  const cargar = useCallback(() => {
+  const cargar = useCallback((): Promise<void> => {
     const esta = ++vez.current;
     setEstado((previo) => (previo.status === "ok" ? previo : { status: "loading" }));
     const fallo = (cause: string, offline: boolean) => {
@@ -31,7 +31,7 @@ export function useCarga<T>(pedir: () => Promise<Result<T>>) {
         ? { status: "ok" as const, data: u.data, offlineAt: u.at }
         : { status: "error" as const, cause, offline };
     };
-    void pedir()
+    return pedir()
       .then((r) => {
         if (!r.ok) return fallo(causa(r), r.error.kind === "OFFLINE");
         ultimo.current = { pedir, data: r.data, at: horaAhora() };
@@ -44,6 +44,8 @@ export function useCarga<T>(pedir: () => Promise<Result<T>>) {
         if (esta === vez.current) setEstado(s);
       });
   }, [pedir]);
-  useEffect(cargar, [cargar]);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
   return { estado, recargar: cargar };
 }

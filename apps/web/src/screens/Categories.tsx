@@ -281,7 +281,7 @@ export function Categories() {
           {({ rules: list }) =>
             list.length === 0 ? (
               <Empty>
-                Aún no hay reglas. Se crean solas al corregir una categoría en la cola de revisión.
+                Aún no hay reglas. Se crean solas al elegir la categoría de un movimiento.
               </Empty>
             ) : (
               <ul className="rules">

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-/** La limpieza de Revisión (encargo 014). Datos inventados. */
+/** La limpieza de «Por decidir» (encargo 014). Datos inventados. */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { fakeApi, renderWithApi } from "../../testUtils";
-import { Review } from "../Review";
+import { renderWithApi } from "../../testUtils";
+import { Abierta, fakeCola as fakeApi } from "./abierta";
 
 const entry = (id: string, description: string, amountCents: number) => ({
   id,
@@ -83,10 +83,10 @@ const queue = {
 
 const batch = { merchants: 2, entries: 3, rulesCreated: 2, rulesUpdated: 0 };
 
-describe("limpieza de Revisión", () => {
+describe("limpieza de «Por decidir»", () => {
   it("agrupa por categoría propuesta con comercios, movimientos y total", async () => {
     const { api } = fakeApi({ "GET /api/review": queue, "GET /api/categories": cats });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const blocks = await screen.findAllByTestId("cleanup-block");
     const text = (b: HTMLElement) =>
       (b.querySelector("summary")?.textContent ?? "").replace(/\s+/g, " ");
@@ -101,15 +101,18 @@ describe("limpieza de Revisión", () => {
     const { api, calls } = fakeApi({
       "GET /api/review": queue,
       "GET /api/categories": cats,
-      "POST /api/review/accept-batch": batch,
+      "POST /api/review/accept-batch": { ...batch, undo: "u1" },
+      "POST /api/undo/u1": { ok: true },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const [restaurantes] = await screen.findAllByTestId("cleanup-block");
     expect(calls.some((c) => c.key === "POST /api/review/accept-batch")).toBe(false);
     fireEvent.click(
       within(restaurantes as HTMLElement).getByRole("button", { name: "Aceptar todo el grupo" }),
     );
     await screen.findByText(/Apuntados en Comida › Restaurantes: 2 comercios y 3 movimientos/);
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /api/undo/u1")).toBe(true));
     expect(calls.find((c) => c.key === "POST /api/review/accept-batch")?.body).toEqual({
       items: [
         { entryId: "b1", categoryId: "restaurantes" },
@@ -124,7 +127,7 @@ describe("limpieza de Revisión", () => {
       "GET /api/categories": cats,
       "POST /api/review/accept-batch": batch,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const none = await screen.findByTestId("cleanup-none");
     const picker = within(none).getByLabelText("Categoría para los marcados (0)");
     expect((picker as HTMLInputElement).disabled).toBe(true);
@@ -164,7 +167,7 @@ describe("limpieza de Revisión", () => {
         cents: 1000,
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const received = await screen.findByTestId("person-received");
     fireEvent.click(within(received).getByRole("button", { name: "Es la devolución de un gasto" }));
     expect(await within(received).findByText(/es un cuarto/)).toBeTruthy();
@@ -187,7 +190,7 @@ describe("limpieza de Revisión", () => {
         appliedCount: 0,
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const sent = await screen.findByTestId("person-sent");
     const input = within(sent).getByLabelText("Categoría para BIZUM A LUIS");
     fireEvent.change(input, { target: { value: "compras" } });
@@ -219,7 +222,7 @@ describe("limpieza de Revisión", () => {
       "GET /api/categories": cats,
       "POST /api/review/transfers/confirm-exact": { confirmed: 2 },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar las 2 exactas" }));
     await screen.findByText("Confirmadas las 2 transferencias que casaban exactas.");
     expect(calls.some((c) => c.key === "POST /api/review/transfers/confirm-exact")).toBe(true);
@@ -230,7 +233,7 @@ describe("limpieza de Revisión", () => {
       "GET /api/review": { ...queue, aiWaiting: 12 },
       "GET /api/categories": cats,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     expect((await screen.findByTestId("ai-waiting")).textContent).toMatch(/12 comercios/);
   });
 });

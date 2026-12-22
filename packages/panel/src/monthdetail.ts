@@ -3,6 +3,7 @@
  * `GET /api/reports/month`, iguales en la web y, después, en el móvil. Puro.
  */
 import { formatCents, formatEuros, formatSignedCents, monthName, monthTitle } from "./format";
+import { entriesHref } from "./movimientos";
 import { periodRange } from "./period";
 import { normalText } from "./spending";
 
@@ -69,9 +70,11 @@ export interface MonthCategoryRow {
    * pase, «lo normal en un mes entero: 120 €»: a medias no se puede decir que vaya por debajo (022).
    */
   compare: string;
-  details: { key: string; name: string; value: string }[];
+  details: { key: string; name: string; value: string; href: string }[];
   merchants: { key: string; name: string; value: string; count: string }[];
   entries: MonthEntryRow[];
+  /** Movimientos con lo que suma esta categoría: el total de allí es esta cifra (023). */
+  href: string;
 }
 
 export interface MonthDetailView {
@@ -81,6 +84,8 @@ export interface MonthDetailView {
   total: string;
   normal: string | null;
   income: string;
+  /** Movimientos con lo que entró; `null` si no entró nada (023). */
+  incomeHref: string | null;
   options: { month: string; label: string }[];
   previous: string | null;
   next: string | null;
@@ -115,12 +120,15 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
   const at = d.months.indexOf(d.month);
   const running = at === d.months.length - 1;
   const news = newText(d);
+  const { from, to } = d.period;
+  const spentIn = (categoryId: string) => entriesHref({ from, to, categoryId, flow: "EXPENSE" });
   return {
     title: `Gasto de ${monthName(d.month)}`,
     range: periodRange(d.period),
     total: formatCents(d.totalCents),
     normal: d.normalCents === null ? null : normalText(d.normalCents),
     income: `Entraron ${formatEuros(d.incomeCents)}`,
+    incomeHref: d.incomeCents === 0 ? null : entriesHref({ from, to, flow: "INCOME" }),
     options: d.months.map((m) => ({ month: m, label: `${monthTitle(m)} ${m.slice(0, 4)}` })),
     previous: at > 0 ? (d.months[at - 1] as string) : null,
     next: at >= 0 && at < d.months.length - 1 ? (d.months[at + 1] as string) : null,
@@ -137,6 +145,7 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
         key: x.categoryId,
         name: x.name,
         value: formatCents(x.totalCents),
+        href: spentIn(x.categoryId),
       })),
       merchants: c.merchants.map((m) => ({
         key: m.name,
@@ -155,6 +164,7 @@ export function monthDetailView(d: MonthDetailData): MonthDetailView {
             ? `${formatCents(e.cents + e.refundedCents)} − ${formatCents(e.refundedCents)} devueltos`
             : null,
       })),
+      href: spentIn(c.categoryId ?? "none"),
     })),
     empty: d.categories.length === 0 ? "No hay gastos en este mes." : null,
     excluded: (d.excluded ?? []).map((e) => ({

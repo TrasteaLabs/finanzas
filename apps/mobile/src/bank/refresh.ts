@@ -5,7 +5,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { normalizeBaseUrl } from "../sync/connection";
 import { createBankClient } from "./client";
-import { expiryAlerts } from "./logic";
+import { BANK_NOTIFICATION_DATA, expiryAlerts } from "./logic";
 import { loadSentAlerts, saveBankCache, saveSentAlerts } from "./storage";
 
 const CHANNEL = "avisos";
@@ -18,7 +18,10 @@ async function notify(title: string, body: string): Promise<boolean> {
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
-  await Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null });
+  await Notifications.scheduleNotificationAsync({
+    content: { title, body, data: BANK_NOTIFICATION_DATA },
+    trigger: null,
+  });
   return true;
 }
 

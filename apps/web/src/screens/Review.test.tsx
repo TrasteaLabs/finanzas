@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { currentMonth } from "../format";
-import { fakeApi, renderWithApi } from "../testUtils";
-import { Review } from "./Review";
+import { renderWithApi } from "../testUtils";
+import { Abierta, fakeCola as fakeApi } from "./review/abierta";
 
 const entry = (id: string, description: string, amountCents: number) => ({
   id,
@@ -62,7 +62,7 @@ describe("Cola de revisión", () => {
       },
       "GET /api/categories": cats,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const entra = await screen.findByText("+12,50 €");
     expect(entra.className).toBe("money entra");
     expect(screen.getByText("−12,50 €").className).toBe("money");
@@ -83,14 +83,14 @@ describe("Cola de revisión", () => {
         };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("MERCADONA");
     expect(screen.getByText(/2 movimientos/)).toBeTruthy();
     expect(screen.getByText("−123,45 €")).toBeTruthy();
     const input = screen.getByLabelText("Categoría para MERCADONA");
     fireEvent.change(input, { target: { value: "súper" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await screen.findByText(/No hay nada que revisar/);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Por decidir" })).toBeNull());
     expect(calls.find((c) => c.key === "POST /api/review/e1/correct")?.body).toEqual({
       categoryId: "super",
       applyToGroup: true,
@@ -98,9 +98,40 @@ describe("Cola de revisión", () => {
     expect(screen.getByText(/Regla creada; 1 movimientos más/)).toBeTruthy();
   });
 
+  it("tras elegir categoría, «Deshacer» la quita y el grupo vuelve a la cola (023)", async () => {
+    let state: unknown = full;
+    const { api, calls } = fakeApi({
+      "GET /api/review": () => state,
+      "GET /api/categories": cats,
+      "POST /api/review/e1/correct": () => {
+        state = empty;
+        return {
+          entry: entry("e1", "x", 0),
+          rule: { id: "r1" },
+          ruleCreated: true,
+          appliedCount: 1,
+          undo: "u1",
+        };
+      },
+      "POST /api/undo/u1": () => {
+        state = full;
+        return { ok: true };
+      },
+    });
+    renderWithApi(<Abierta />, api);
+    const input = await screen.findByLabelText("Categoría para MERCADONA");
+    fireEvent.change(input, { target: { value: "súper" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await screen.findByText("Deshecho: vuelve a «Por decidir».");
+    expect(await screen.findByText("MERCADONA")).toBeTruthy();
+    expect(calls.filter((c) => c.key === "POST /api/undo/u1")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
   it("avisa si ninguna categoría coincide", async () => {
     const { api } = fakeApi({ "GET /api/review": full, "GET /api/categories": cats });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("MERCADONA");
     fireEvent.change(screen.getByLabelText("Categoría para MERCADONA"), {
       target: { value: "zzz" },
@@ -108,13 +139,15 @@ describe("Cola de revisión", () => {
     expect(screen.getByText("Ninguna categoría coincide")).toBeTruthy();
   });
 
-  it("cola vacía explica que no hay nada", async () => {
-    const { api } = fakeApi({
+  it("sin nada que decidir, la zona no ocupa sitio (023)", async () => {
+    const { api, calls } = fakeApi({
       "GET /api/review": empty,
       "GET /api/categories": cats,
     });
-    renderWithApi(<Review />, api);
-    expect(await screen.findByText(/No hay nada que revisar/)).toBeTruthy();
+    renderWithApi(<Abierta />, api);
+    await waitFor(() => expect(calls.some((c) => c.key === "GET /api/review")).toBe(true));
+    await act(async () => undefined);
+    expect(screen.queryByRole("region", { name: "Por decidir" })).toBeNull();
   });
 
   it("confirma y rechaza transferencias propuestas", async () => {
@@ -134,7 +167,7 @@ describe("Cola de revisión", () => {
       "POST /api/review/transfers/t1/confirm": { transfer: t },
       "POST /api/review/transfers/t1/reject": { transfer: t },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     fireEvent.click(await screen.findByRole("button", { name: "Es una transferencia" }));
     await waitFor(() => expect(calls.some((c) => c.key.endsWith("/t1/confirm"))).toBe(true));
     fireEvent.click(await screen.findByRole("button", { name: "No lo es" }));
@@ -147,7 +180,7 @@ describe("Cola de revisión", () => {
       "GET /api/categories": cats,
       "POST /api/review/e1/correct": new Error("Ya estaba procesado"),
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("MERCADONA");
     const input = screen.getByLabelText("Categoría para MERCADONA");
     fireEvent.change(input, { target: { value: "ocio" } });
@@ -185,11 +218,11 @@ describe("Cola de revisión", () => {
 
     it("ofrece «Todos» con el total y un mes por opción con sus pendientes", async () => {
       const { api, calls } = fakeApi({ "GET /api/review": server(), "GET /api/categories": cats });
-      renderWithApi(<Review />, api);
+      renderWithApi(<Abierta />, api);
       const select = (await screen.findByLabelText("Mes")) as HTMLSelectElement;
       expect(select.value).toBe("");
       expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
-        ["", "Todos (4)"],
+        ["", "Todos (2)"],
         ["2026-10", "octubre de 2026 (3)"],
         ["2026-09", "septiembre de 2026 (1)"],
       ]);
@@ -199,7 +232,7 @@ describe("Cola de revisión", () => {
 
     it("elegir un mes vuelve a pedir la cola con ese mes", async () => {
       const { api, calls } = fakeApi({ "GET /api/review": server(), "GET /api/categories": cats });
-      renderWithApi(<Review />, api);
+      renderWithApi(<Abierta />, api);
       fireEvent.change(await screen.findByLabelText("Mes"), { target: { value: "2026-09" } });
       await waitFor(() => expect(screen.getAllByTestId("group")).toHaveLength(1));
       expect(screen.getByText(/30\/09\/2026/)).toBeTruthy();
@@ -220,18 +253,18 @@ describe("Cola de revisión", () => {
           return { entry: entry("s1", "x", 0), rule: null, ruleCreated: false, appliedCount: 0 };
         },
       });
-      renderWithApi(<Review />, api);
+      renderWithApi(<Abierta />, api);
       fireEvent.change(await screen.findByLabelText("Mes"), { target: { value: "2026-09" } });
       await waitFor(() => expect(screen.getAllByTestId("group")).toHaveLength(1));
       const input = screen.getByLabelText("Categoría para MERCADONA");
       fireEvent.change(input, { target: { value: "ocio" } });
       fireEvent.keyDown(input, { key: "Enter" });
-      await screen.findByText(/No queda nada por revisar en septiembre de 2026/);
+      await screen.findByText(/No queda nada por decidir en septiembre de 2026/);
       expect((screen.getByLabelText("Mes") as HTMLSelectElement).value).toBe("2026-09");
       expect(calls.filter((c) => c.key === "GET /api/review").at(-1)?.body).toEqual({
         month: "2026-09",
       });
-      expect(screen.getByText(/Quedan movimientos en otros meses/)).toBeTruthy();
+      expect(screen.getByText(/Queda en otros meses/)).toBeTruthy();
     });
 
     it("el mes elegido sigue en el selector con (0) cuando ya no tiene pendientes", async () => {
@@ -242,20 +275,20 @@ describe("Cola de revisión", () => {
             : server()(q),
         "GET /api/categories": cats,
       });
-      renderWithApi(<Review />, api);
+      renderWithApi(<Abierta />, api);
       fireEvent.change(await screen.findByLabelText("Mes"), { target: { value: "2026-09" } });
-      await screen.findByText(/No queda nada por revisar en septiembre de 2026/);
+      await screen.findByText(/No queda nada por decidir en septiembre de 2026/);
       const select = screen.getByLabelText("Mes") as HTMLSelectElement;
       expect(select.value).toBe("2026-09");
       expect([...select.options].map((o) => o.textContent)).toContain("septiembre de 2026 (0)");
     });
 
-    it("la cifra de arriba cuenta lo que queda por decidir: de todo, o del mes elegido (013, 014)", async () => {
-      // `decisions` cuenta cada comercio una vez; los meses, movimientos (para el selector).
+    it("el número cuenta todo lo que queda por decidir, también con un mes elegido (014, 023)", async () => {
+      // El número es el de toda la cola, el mismo del menú: elegir un mes no lo cambia (023).
       const { api } = fakeApi({
         "GET /api/review": (q: unknown) =>
           (q as { month?: string }).month
-            ? { ...empty, months: [{ month: "2026-10", count: 3 }], decisions: 2 }
+            ? { ...empty, months: [{ month: "2026-10", count: 3 }], decisions: 3, total: 5 }
             : {
                 ...empty,
                 months: [
@@ -263,15 +296,15 @@ describe("Cola de revisión", () => {
                   { month: "2026-09", count: 4 },
                 ],
                 decisions: 5,
+                total: 5,
               },
         "GET /api/categories": cats,
       });
-      renderWithApi(<Review />, api);
+      renderWithApi(<Abierta />, api);
       expect((await screen.findByTestId("review-count")).textContent).toBe("5");
-      expect(screen.getByRole("region", { name: "Por revisar" }).className).toMatch(/halo/);
       fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-10" } });
-      await waitFor(() => expect(screen.getByTestId("review-count").textContent).toBe("2"));
-      expect(screen.getByRole("region", { name: "Por revisar en octubre de 2026" })).toBeTruthy();
+      await screen.findByText(/No queda nada por decidir en octubre de 2026/);
+      expect(screen.getByTestId("review-count").textContent).toBe("5");
     });
 
     it("si falla la carga de un mes, el selector sigue y permite volver a «Todos»", async () => {
@@ -280,7 +313,7 @@ describe("Cola de revisión", () => {
           (q as { month?: string }).month ? new Error("Sin conexión") : server()(q),
         "GET /api/categories": cats,
       });
-      renderWithApi(<Review />, api);
+      renderWithApi(<Abierta />, api);
       fireEvent.change(await screen.findByLabelText("Mes"), { target: { value: "2026-09" } });
       expect((await screen.findByRole("alert")).textContent).toContain("Sin conexión");
       fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "" } });
@@ -295,15 +328,13 @@ describe("Cola de revisión", () => {
       });
       const { api } = fakeApi({
         "GET /api/review": (q: unknown) =>
-          (q as { month?: string }).month === "2026-10" ? slow : { ...empty, months },
+          (q as { month?: string }).month === "2026-10" ? slow : { ...empty, months, total: 1 },
         "GET /api/categories": cats,
       });
-      renderWithApi(<Review />, api);
-      await screen.findByText(/No hay nada que revisar/);
-      fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-10" } });
+      renderWithApi(<Abierta />, api);
+      fireEvent.change(await screen.findByLabelText("Mes"), { target: { value: "2026-10" } });
       await screen.findByText("Cargando los datos");
-      expect(screen.queryByText(/No hay nada que revisar/)).toBeNull();
-      expect(screen.queryByText(/No queda nada por revisar/)).toBeNull();
+      expect(screen.queryByText(/No queda nada por decidir/)).toBeNull();
       release(server()({ month: "2026-10" }));
       await waitFor(() => expect(screen.getAllByTestId("group")).toHaveLength(1));
     });
@@ -352,13 +383,13 @@ describe("cola de revisión: fase 3", () => {
         return { entry: { ...bank, status: "RECONCILED" } };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const card = await screen.findByTestId("match");
     expect(card.textContent).toContain("El Corte Inglés");
     expect(card.textContent).toContain("TIENDA CENTRO 0231");
     expect(card.textContent).toContain("¿Es el mismo pago?");
     fireEvent.click(screen.getByRole("button", { name: "Sí, es el mismo" }));
-    await screen.findByText(/No hay nada que revisar/);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Por decidir" })).toBeNull());
     expect(calls.some((c) => c.key === "POST /api/review/matches/m1/confirm")).toBe(true);
   });
 
@@ -369,7 +400,7 @@ describe("cola de revisión: fase 3", () => {
       "GET /api/ingest/status": { devices: [], hiddenContentLast30Days: 0 },
       "POST /api/review/matches/m1/reject": { entry: { ...draft, status: "DRAFT" } },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     fireEvent.click(await screen.findByRole("button", { name: "No, son distintos" }));
     await waitFor(() =>
       expect(calls.some((c) => c.key === "POST /api/review/matches/m1/reject")).toBe(true),
@@ -383,7 +414,7 @@ describe("cola de revisión: fase 3", () => {
       "GET /api/ingest/status": { devices: [], hiddenContentLast30Days: 0 },
       "POST /api/review/notifications/ev1/ignore": { ok: true },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const card = await screen.findByTestId("notification");
     expect(card.textContent).toContain("Posible saldo insuficiente");
     expect(card.textContent).toContain("Formato que aún no conozco");
@@ -395,22 +426,22 @@ describe("cola de revisión: fase 3", () => {
 
   it("avisa si Android ocultó contenido; sin ocultos, no sale", async () => {
     const hidden = fakeApi({
-      "GET /api/review": empty,
+      "GET /api/review": { ...empty, total: 1 },
       "GET /api/categories": cats,
       "GET /api/ingest/status": { devices: [], hiddenContentLast30Days: 2 },
     });
-    renderWithApi(<Review />, hidden.api);
+    renderWithApi(<Abierta />, hidden.api);
     expect((await screen.findByTestId("hidden-content")).textContent).toContain("2 notificaciones");
   });
 
   it("sin notificaciones ocultas no hay aviso", async () => {
     const none = fakeApi({
-      "GET /api/review": empty,
+      "GET /api/review": full,
       "GET /api/categories": cats,
       "GET /api/ingest/status": { devices: [], hiddenContentLast30Days: 0 },
     });
-    renderWithApi(<Review />, none.api);
-    await screen.findByText(/No hay nada que revisar/);
+    renderWithApi(<Abierta />, none.api);
+    await screen.findByText("MERCADONA");
     expect(screen.queryByTestId("hidden-content")).toBeNull();
   });
 });
@@ -450,7 +481,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
       }),
       "GET /api/categories": tree,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const note = await screen.findByTestId("proposal");
     await waitFor(() => expect(note.textContent).toContain("Casa › Suministros"));
     expect(note.textContent).toContain("Creo que es Casa › Suministros (62 % de seguridad)");
@@ -471,7 +502,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
       }),
       "GET /api/categories": tree,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const note = await screen.findByTestId("proposal");
     expect(note.textContent).toBe("No sé qué categoría es (30 % de seguridad): No sé qué es.");
   });
@@ -488,7 +519,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
       }),
       "GET /api/categories": tree,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const note = await screen.findByTestId("proposal");
     expect(note.textContent).toBe("Claude propone nueva");
   });
@@ -518,7 +549,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
         };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const accept = await screen.findByRole("button", { name: "Aceptar" });
     fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-10" } });
     expect((await screen.findByTestId("review-rate")).textContent).toBe(
@@ -549,7 +580,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
       }),
       "GET /api/categories": tree,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByTestId("proposal");
     expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
   });
@@ -564,7 +595,7 @@ describe("cola de revisión: encargo 001 (IA)", () => {
         { month: current, total: 3, inReview: 1, rateBp: 3333 },
       ],
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     const line = await screen.findByTestId("review-rate");
     expect(line.textContent).toMatch(/^[A-Z][a-z]+ de \d{4}: el 33 % necesitó tu ayuda$/);
     expect(calls.find((c) => c.key === "GET /api/stats/review-rate")?.body).toEqual({
@@ -579,27 +610,19 @@ describe("cola de revisión: encargo 001 (IA)", () => {
 
     // Si la estadística falla o no trae el mes, no se enseña nada (ni error).
     const broken = fakeApi({ "GET /api/review": full, "GET /api/categories": cats });
-    const { container } = renderWithApi(<Review />, broken.api);
+    const { container } = renderWithApi(<Abierta />, broken.api);
     await waitFor(() => expect(container.querySelectorAll("[data-testid=group]")).toHaveLength(1));
     expect(container.querySelector("[data-testid=review-rate]")).toBeNull();
     expect(container.querySelector("[role=alert]")).toBeNull();
   });
 
-  it("avisa del tope de gasto de la IA, también con la cola vacía", async () => {
+  it("avisa del tope de gasto de la IA", async () => {
     const { api } = fakeApi({
       "GET /api/review": { ...full, aiBudgetReached: true },
       "GET /api/categories": cats,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     expect((await screen.findByTestId("ai-budget")).textContent).toMatch(/tope de gasto de la IA/);
-
-    const vacia = fakeApi({
-      "GET /api/review": { ...empty, aiBudgetReached: true },
-      "GET /api/categories": cats,
-    });
-    renderWithApi(<Review />, vacia.api);
-    await screen.findByText(/No hay nada que revisar/);
-    expect(screen.getAllByTestId("ai-budget").length).toBeGreaterThan(0);
   });
 });
 
@@ -653,11 +676,11 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
 
   it("enseña cada propuesta con «Grupo › Detalle», el movimiento y el motivo", async () => {
     const { api } = fakeApi({
-      "GET /api/review": empty,
+      "GET /api/review": { ...empty, total: 1 },
       "GET /api/categories": tree,
       "GET /api/proposals": proposals,
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Propuestas de Claude (3)");
     const [category, flag] = await screen.findAllByTestId("claude-proposal");
     await waitFor(() =>
@@ -679,7 +702,7 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
   it("«Aceptar» y «Descartar» llaman a su ruta y recargan la lista", async () => {
     let state: typeof proposals = proposals;
     const { api, calls } = fakeApi({
-      "GET /api/review": empty,
+      "GET /api/review": { ...empty, total: 1 },
       "GET /api/categories": tree,
       "GET /api/proposals": () => state,
       "POST /api/proposals/category/cp_1/accept": () => {
@@ -695,7 +718,7 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
         return { rule: {}, proposal: proposals.rules[0] };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Propuestas de Claude (3)");
     const [first] = await screen.findAllByTestId("claude-proposal");
     fireEvent.click(within(first as HTMLElement).getByRole("button", { name: "Aceptar" }));
@@ -720,15 +743,18 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
 
   it("sin propuestas, o si la lista no llega, la sección no sale", async () => {
     const { api } = fakeApi({
-      "GET /api/review": empty,
+      "GET /api/review": { ...empty, total: 1 },
       "GET /api/categories": tree,
       "GET /api/proposals": { entries: [], rules: [] },
     });
-    renderWithApi(<Review />, api);
-    await screen.findByText(/No hay nada que revisar/);
+    renderWithApi(<Abierta />, api);
+    await screen.findByRole("region", { name: "Por decidir" });
     expect(screen.queryByText(/Propuestas de Claude/)).toBeNull();
-    const failing = fakeApi({ "GET /api/review": empty, "GET /api/categories": tree });
-    renderWithApi(<Review />, failing.api);
+    const failing = fakeApi({
+      "GET /api/review": { ...empty, total: 1 },
+      "GET /api/categories": tree,
+    });
+    renderWithApi(<Abierta />, failing.api);
     await waitFor(() =>
       expect(failing.calls.some((c) => c.key === "GET /api/proposals")).toBe(true),
     );
@@ -760,7 +786,7 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
         return { entry: entry("e_fr_2", "x", 0) };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Compras del fondo (2)");
     expect(screen.getAllByText(/La pusiste en|la pusiste en «Ocio»/i).length).toBeGreaterThan(0);
     const first = screen.getAllByTestId("fund-item")[0] as HTMLElement;
@@ -771,7 +797,7 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
     await screen.findByText("Pasada a aportación al fondo.");
     await screen.findByText("Compras del fondo (1)");
     fireEvent.click(screen.getByRole("button", { name: "Dejar como está" }));
-    await screen.findByText(/No hay nada que revisar/);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Por decidir" })).toBeNull());
     expect(calls.some((c) => c.key === "POST /api/review/fund/fr_1/accept")).toBe(true);
     expect(calls.some((c) => c.key === "POST /api/review/fund/fr_2/reject")).toBe(true);
   });
@@ -794,7 +820,7 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
         return { ok: true };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Compras del fondo (1)");
     const item = screen.getByTestId("fund-item");
     expect(item.textContent).toContain("Aportación prevista · 09/11/2026");
@@ -805,7 +831,7 @@ describe("cola de revisión: propuestas de Claude (encargo 001, P3)", () => {
     expect(document.activeElement).toBe(accept);
     fireEvent.click(accept);
     await screen.findByText("De acuerdo: aportación archivada.");
-    await screen.findByText(/No hay nada que revisar/);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Por decidir" })).toBeNull());
     expect(calls.some((c) => c.key === "POST /api/review/fund/pb_1/accept")).toBe(true);
   });
 });
@@ -850,7 +876,7 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
         return { ok: true };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Pagos de préstamo (1)");
     const item = screen.getByTestId("loan-item");
     expect(item.textContent).toContain("Parece un pago extra: ¿es amortización?");
@@ -870,7 +896,7 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
     fireEvent.click(within(item).getByRole("button", { name: "Acortar el plazo" }));
     fireEvent.click(within(item).getByRole("button", { name: "Apuntar como amortización" }));
     await screen.findByText("Apuntado como amortización de Hipoteca de prueba.");
-    await screen.findByText(/No hay nada que revisar/);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Por decidir" })).toBeNull());
     expect(calls.find((c) => c.key === "POST /api/review/loans/lr_1/resolve")?.body).toEqual({
       resolution: "PREPAYMENT",
       mode: "REDUCE_TERM",
@@ -883,7 +909,7 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
       "GET /api/categories": cats,
       "POST /api/review/loans/lr_1/resolve": { ok: true },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Pagos de préstamo (1)");
     for (const [name, resolution] of [
       ["Es su cuota", "PAYMENT"],
@@ -913,7 +939,7 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
         return { ok: true };
       },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Pagos de préstamo (1)");
     expect(screen.getByTestId("loan-item").textContent).toContain(
       "Cuota de Hipoteca de prueba · 27/02/2026",
@@ -936,7 +962,7 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
       "GET /api/categories": cats,
       "POST /api/review/loans/lr_3/resolve": { ok: true },
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Pagos de préstamo (1)");
     fireEvent.click(screen.getByRole("button", { name: "Pasar a cuota" }));
     await screen.findByText("Pasado a cuota de Hipoteca de prueba.");
@@ -956,7 +982,7 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
         "Ese aviso ya está resuelto: recarga la cola.",
       ),
     });
-    renderWithApi(<Review />, api);
+    renderWithApi(<Abierta />, api);
     await screen.findByText("Pagos de préstamo (1)");
     fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/ya está resuelto/);

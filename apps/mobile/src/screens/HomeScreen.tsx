@@ -13,7 +13,7 @@ import {
   spoken,
 } from "@finanzas/panel";
 import type { PanelAlerts } from "@finanzas/schema";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   BARRA_ALTO,
@@ -40,8 +40,12 @@ import {
   type HomeAction,
   type HomeTarget,
   homeSections,
+  movimientosCon,
   spendingDestination,
+  targetOf,
 } from "../home/sections";
+import type { MesAbierto } from "../paseo";
+import { useAlTocarSuPestana, useRefresco } from "../refresco";
 import {
   type AlertsApi,
   BurbujaAvisos,
@@ -60,10 +64,9 @@ export interface HomeScreenProps {
   ir: (target: Exclude<HomeTarget, { kind: "retry" }>) => void;
   /** El último saldo visto, para que la cifra viaje desde él. */
   saldoVisto?: { load: () => Promise<number | undefined>; save: (cents: number) => void };
-  /** Cuántos movimientos pide decidir la cola (el número de la pestaña Revisión). */
+  /** Cuántas cosas hay por decidir (el número de la pestaña Movimientos). */
   onPendientes?: (n: number) => void;
-  /** Tocar una ficha de cuenta lleva a la pestaña Patrimonio. */
-  onPatrimonio?: () => void;
+
   /** Abre la ficha de un préstamo (desde el detalle de una cuota o un aviso). */
   onFicha?: (loanId: string) => void;
   /** Avisos (encargo 008, P4): el cliente y el permiso de notificaciones. */
@@ -79,6 +82,12 @@ export interface HomeScreenProps {
   onImportantes?: (n: number) => void;
   /** El detalle del mes y la hoja de un movimiento (015): el cliente del servidor. */
   detalleApi?: DetalleMesApi;
+  /** Se ha corregido un movimiento en el detalle del mes: puede quedar menos por decidir (023). */
+  onChanged?: () => void;
+  /** El mes con el que se abre, al volver con «Atrás» de los movimientos de una de sus cifras. */
+  mes?: MesAbierto;
+  /** Qué mes se está viendo encima de Inicio, para poder volver a él (023). */
+  onMes?: (mes: MesAbierto | null) => void;
   /** Se ha tocado una notificación: abre la hoja de avisos y lleva allí el foco. */
   foco?: boolean;
   /** Ya se hizo caso del foco. */
@@ -118,10 +127,12 @@ export function HomeScreen({
   ir,
   saldoVisto,
   onPendientes,
-  onPatrimonio,
   onFicha,
   avisos = SIN_AVISOS,
   detalleApi = SIN_DETALLE,
+  mes,
+  onMes,
+  onChanged,
   onImportantes,
   foco = false,
   alFocar,
@@ -130,9 +141,12 @@ export function HomeScreen({
   const [input, setInput] = useState<HomeInput>({ status: "loading" });
   const [desde, setDesde] = useState<number | undefined>(undefined);
   /** El mes abierto encima de Inicio (`YYYY-MM`), o `null`. */
-  const [detalle, abrirDetalle] = useState<string | null>(null);
+  const [detalle, abrirDetalle] = useState<string | null>(mes?.mes ?? null);
   /** La categoría con la que se abre ese mes (la ficha Préstamos, 022). */
-  const [categoria, setCategoria] = useState<string | null>(null);
+  const [categoria, setCategoria] = useState<string | null>(mes?.categoria ?? null);
+  useEffect(() => {
+    if (detalle === null) onMes?.(null);
+  }, [detalle, onMes]);
   const setDetalle = useCallback((mes: string | null, cat: string | null = null) => {
     setCategoria(cat);
     abrirDetalle(mes);
@@ -147,10 +161,10 @@ export function HomeScreen({
   const cambiado = useRef(false);
   // `callado`: sin pasar por «cargando» (al volver del detalle tras corregir algo, 015).
   const pedir = useCallback(
-    (callado = false) => {
+    (callado = false): Promise<void> => {
       const esta = ++vez.current;
       if (!callado) setInput({ status: "loading" });
-      void cargar()
+      return cargar()
         .catch(
           (e: unknown): HomeInput => ({
             status: "error",
@@ -161,12 +175,15 @@ export function HomeScreen({
           // Callado, un fallo no borra el Inicio que ya se veía.
           if (esta !== vez.current) return;
           if (r.status === "ok") cambiado.current = false;
-          if (!(callado && r.status !== "ok")) setInput(r);
+          setInput((antes) => (callado && r.status !== "ok" && antes.status === "ok" ? antes : r));
         });
     },
     [cargar],
   );
-  useEffect(() => pedir(), [pedir]);
+  useEffect(() => {
+    void pedir();
+  }, [pedir]);
+  const refresco = useRefresco(() => pedir(true));
 
   useEffect(() => {
     void saldoVisto?.load().then(setDesde);
@@ -186,6 +203,7 @@ export function HomeScreen({
     api: avisos.api,
     ir,
     onFicha: onFicha ?? (() => undefined),
+    onMes: setDetalle,
   });
   const { permiso, activar, ajustes } = usePermiso(avisos.permiso);
   useEffect(() => {
@@ -196,7 +214,7 @@ export function HomeScreen({
   useEffect(() => {
     if (!foco || !panel) return;
     setDetalle(null);
-    if (cambiado.current) pedir(true);
+    if (cambiado.current) void pedir(true);
     const id = setTimeout(() => {
       av.openList();
       av.focus();
@@ -207,14 +225,21 @@ export function HomeScreen({
 
   const cerrarDetalle = useCallback(() => {
     setDetalle(null);
-    if (cambiado.current) pedir(true);
+    if (cambiado.current) void pedir(true);
   }, [pedir, setDetalle]);
   const alCambiar = useCallback(() => {
     cambiado.current = true;
-  }, []);
+    onChanged?.();
+  }, [onChanged]);
   const { fuera, alDesplazar } = useTituloFuera();
   /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
   const [explica, setExplica] = useState<Explanation | null>(null);
+  const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+  useAlTocarSuPestana(() => {
+    setExplica(null);
+    cerrarDetalle();
+    lista.current?.scrollTo({ y: 0 });
+  });
   const alIrDeParte = (t: ExplainTarget): (() => void) | null => {
     const con = (hacer: () => void) => () => {
       setExplica(null);
@@ -223,7 +248,7 @@ export function HomeScreen({
     if (t.kind === "month") return con(() => setDetalle(t.month));
     if (t.kind === "category") return con(() => setDetalle(t.month, t.id));
     if (t.kind === "worth") return con(() => ir({ kind: "tab", tab: "worth" }));
-    // Los movimientos de una cuenta se ven en la web del PC: aquí esa parte solo se lee.
+    if (t.kind === "account") return con(() => ir(movimientosCon({ accountId: t.id })));
     return null;
   };
   const view = homeView(input, now());
@@ -231,14 +256,20 @@ export function HomeScreen({
   const gasto = datosGasto ? spendingView(datosGasto, panel?.period) : null;
   const mesEnCurso = panel?.spending?.month ?? panel?.month ?? null;
   const secciones = homeSections(view, gasto !== null);
-  const alFichaGasto = (place: SpendingPlace) => {
+  /** Un enlace a Movimientos («Ver en Movimientos», una ficha, una cuenta), en su pestaña (023). */
+  const irAMovimientos = (href: string) => {
+    const d = targetOf(href);
+    if (d.kind !== "retry") ir(d);
+  };
+  const alFichaGasto = (place: SpendingPlace, entries: string | null) => {
+    if (entries !== null) return irAMovimientos(entries);
     const d = spendingDestination(place);
     if (d.kind === "mes") setDetalle(mesEnCurso, d.categoria ?? null);
     else ir(d);
   };
   const titulo = secciones.find((s) => s.kind === "head");
   const pulsar = (a: HomeAction) => {
-    if (a.target.kind === "retry") pedir();
+    if (a.target.kind === "retry") void pedir();
     else ir(a.target);
   };
   const hojas = (
@@ -247,7 +278,7 @@ export function HomeScreen({
       reviewPending={panel?.reviewPendingCount ?? 0}
       onRevision={() => {
         av.close();
-        ir({ kind: "tab", tab: "review" });
+        ir({ kind: "tab", tab: "entries", decidir: true });
       }}
       permiso={permissionState(permiso)}
       onActivar={activar}
@@ -266,6 +297,8 @@ export function HomeScreen({
             cuenta={(id) => panel.accounts.find((a) => a.accountId === id)?.name ?? id}
             onBack={cerrarDetalle}
             onChanged={alCambiar}
+            onMovimientos={irAMovimientos}
+            {...(onMes ? { onEstado: onMes } : {})}
           />
         </EjeX>
         {hojas}
@@ -276,6 +309,8 @@ export function HomeScreen({
   return (
     <View style={styles.flex}>
       <ScrollView
+        ref={lista}
+        refreshControl={refresco}
         contentContainerStyle={styles.lista}
         testID="inicio"
         onScroll={alDesplazar}
@@ -344,7 +379,11 @@ export function HomeScreen({
               if (s.card === "ano")
                 return gasto ? <GastoAno key="ano" view={gasto} onMes={setDetalle} /> : null;
               return s.card === "cuentas" ? (
-                <Cuentas key="cuentas" view={view} {...(onPatrimonio ? { onPatrimonio } : {})} />
+                <Cuentas
+                  key="cuentas"
+                  view={view}
+                  onCuenta={(accountId) => ir(movimientosCon({ accountId }))}
+                />
               ) : (
                 <MesCard key="mes" view={view} onPress={() => setDetalle(mesEnCurso)} />
               );
@@ -431,9 +470,10 @@ function Saldo({
 
 /**
  * Las cuentas (013): una ficha de cristal por cuenta (nombre, de dónde sale el dato y saldo), en
- * una fila que se desliza si no caben. Tocar una ficha lleva a Patrimonio.
+ * una fila que se desliza si no caben. Tocar una ficha lleva a los movimientos de esa cuenta (023),
+ * como en la web.
  */
-function Cuentas({ view, onPatrimonio }: { view: ReadyView; onPatrimonio?: () => void }) {
+function Cuentas({ view, onCuenta }: { view: ReadyView; onCuenta: (id: string) => void }) {
   const tx = texto(useTema());
   return (
     <View style={styles.zona}>
@@ -453,7 +493,7 @@ function Cuentas({ view, onPatrimonio }: { view: ReadyView; onPatrimonio?: () =>
           {view.accounts.map((a) => (
             <Tocable
               key={a.accountId}
-              {...(onPatrimonio ? { onPress: onPatrimonio } : {})}
+              onPress={() => onCuenta(a.accountId)}
               accessibilityLabel={spoken(a.label)}
               style={styles.ficha}
             >

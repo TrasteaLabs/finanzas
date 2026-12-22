@@ -147,6 +147,16 @@ describe("alertTarget", () => {
     });
   });
 
+  it("el aviso de un recibo dice qué recibo es (023)", () => {
+    for (const facts of [LATE, UP]) {
+      expect(alertTarget(view({ ...facts, billId: "b1" } as AlertFactsText))).toMatchObject({
+        route: "recibos",
+        billId: "b1",
+      });
+      expect(alertTarget(view(facts))).not.toHaveProperty("billId");
+    }
+  });
+
   it("cada tipo lleva a su pantalla", () => {
     expect(alertTarget(view(LATE))).toMatchObject({ route: "recibos" });
     expect(alertTarget(view(UP))).toMatchObject({ route: "recibos" });

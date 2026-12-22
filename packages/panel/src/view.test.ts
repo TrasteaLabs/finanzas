@@ -294,17 +294,6 @@ describe("homeView: textos", () => {
     expect(v.balanceLine[0]).toBe(`${eur("1.000")} más que el 31 oct`);
   });
 
-  it("la banda de la cola no sale con la cola vacía y sí con pendientes", () => {
-    expect(readyOf(panel()).reviewBanner).toBeNull();
-    expect(readyOf(panel({ reviewPendingCount: 23 })).reviewBanner).toEqual({
-      text: "Tengo 23 movimientos que no sé clasificar.",
-      action: { label: "Revisar", href: "#/cola" },
-    });
-    expect(readyOf(panel({ reviewPendingCount: 1 })).reviewBanner?.text).toBe(
-      "Tengo 1 movimiento que no sé clasificar.",
-    );
-  });
-
   it("con 9 grupos salen 6 y «3 grupos más»", () => {
     const groups = Array.from({ length: 9 }, (_, i) => group(`G${i}`, (9 - i) * 1000, 3000));
     const v = readyOf(
@@ -1090,13 +1079,13 @@ describe("la burbuja de avisos (013)", () => {
     expect(alertsBubble(12, 0)).toMatchObject({ count: 12, label: "Avisos, 12 importantes" });
   });
 
-  it("los pendientes de revisión no suman a la campana: van como fila de la hoja", () => {
+  it("lo que hay por decidir no suma a la campana: va como fila de la hoja", () => {
     expect(alertsBubble(0, 1)).toEqual({
       count: 0,
       label: "Avisos",
-      review: { text: "Tengo 1 movimiento que no sé clasificar.", href: "#/cola" },
+      review: { text: "Tienes 1 cosa por decidir.", href: "#/movimientos?decidir=1" },
     });
-    expect(alertsBubble(2, 5).review?.text).toBe("Tengo 5 movimientos que no sé clasificar.");
+    expect(alertsBubble(2, 5).review?.text).toBe("Tienes 5 cosas por decidir.");
   });
 
   it("un recuento negativo (no debería) cuenta como ninguno", () => {

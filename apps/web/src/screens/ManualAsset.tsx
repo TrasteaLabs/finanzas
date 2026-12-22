@@ -189,7 +189,11 @@ export function Pias({ today = new Date() }: { today?: Date } = {}) {
 
   return (
     <section className="pantalla">
-      <Cabecera titulo="PIAS" />
+      <Cabecera titulo="PIAS">
+        <Pildora mini href="#/patrimonio">
+          Volver a Patrimonio
+        </Pildora>
+      </Cabecera>
       {message ? <Aviso className="ok" texto={message} onClose={closeMessage} /> : null}
       {error ? (
         <p role="alert" className="error">
@@ -616,7 +620,11 @@ export function Vivienda({ today = new Date() }: { today?: Date } = {}) {
 
   return (
     <section className="pantalla">
-      <Cabecera titulo="Vivienda" />
+      <Cabecera titulo="Vivienda">
+        <Pildora mini href="#/patrimonio">
+          Volver a Patrimonio
+        </Pildora>
+      </Cabecera>
       {message ? <Aviso className="ok" texto={message} onClose={closeMessage} /> : null}
       {error ? (
         <p role="alert" className="error">

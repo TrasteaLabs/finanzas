@@ -2744,6 +2744,37 @@ table.tabla-recibos {
 }
 .rec-nombre {
   display: block;
+  color: inherit;
+  text-decoration: none;
+}
+/* El nombre es el enlace y su zona pulsable cubre toda la fila (023). */
+.tabla-recibos tbody tr {
+  position: relative;
+}
+a.rec-nombre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .tabla-recibos tbody tr:hover {
+    background: var(--chip);
+  }
+}
+/* Sin hundirse: un `transform` encogería la zona pulsable al nombre a mitad del toque. */
+.tabla-recibos tbody tr a.rec-nombre:active {
+  transform: none;
+}
+.tabla-recibos tbody tr:active {
+  background: var(--chip);
+}
+a.rec-nombre:focus-visible {
+  outline: none;
+}
+a.rec-nombre:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .rec-sub {
   display: block;
@@ -2884,6 +2915,74 @@ a.patrimonio-inicio {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- «Por decidir», arriba de Movimientos (023) ---------- */
+.decidir,
+.decidir-lista {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.decidir-lista[hidden] {
+  display: none;
+}
+.decidir-cab {
+  display: grid;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.decidir-cab h3 {
+  margin: 0;
+}
+.decidir-abrir {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.decidir-abrir:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.decidir-abrir .insignia {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--base);
+  font-size: var(--t-labelMedium);
+  line-height: var(--l-labelMedium);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.decidir-v {
+  margin-left: auto;
+  font-size: var(--t-labelLarge);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.decidir-mes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  padding: 0 8px 8px;
+}
+
 /* ---------- Movimientos, detalle del mes y hojas editables (014, bloque 6) ---------- */
 /* Filtros en una línea; lo demás, plegado en "Más filtros". */
 .filtros-mov {
@@ -2904,6 +3003,43 @@ a.patrimonio-inicio {
 }
 .filtros-linea .buscar {
   flex: 1 1 220px;
+}
+/* Lo que está filtrado, a la vista y quitable de uno en uno; debajo, lo que suma (023). */
+.filtros-puestos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.total-filtrado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 28px;
+  margin: 0;
+}
+.total-filtrado > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.total-filtrado dt {
+  color: var(--ink-2);
+}
+.total-filtrado dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.total-filtrado > div:first-child dd {
+  font-size: var(--t-headlineMedium);
+}
+/* Mientras llega lo de los filtros nuevos, lo de antes se ve apagado. */
+.pidiendo {
+  opacity: 0.5;
 }
 .mas-filtros > summary {
   cursor: pointer;
@@ -3233,12 +3369,23 @@ a.patrimonio-inicio {
   gap: 16px 32px;
   padding: 4px 4px 16px;
 }
+.mc-todos {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.mes-entro {
+  justify-self: start;
+}
 .mc-bloque {
   flex: 1 1 260px;
   min-width: 0;
 }
 .mc-bloque.mc-movs {
   flex: 2 1 420px;
+}
+/* Suelto en su tarjeta (los de fuera del análisis): su alto es el de sus filas. */
+.mes-cats > .mc-bloque {
+  flex: none;
 }
 .mc-bloque h4 {
   margin: 0 0 6px;
@@ -3299,6 +3446,10 @@ a.patrimonio-inicio {
 .mc-mov .v {
   display: grid;
   justify-items: end;
+}
+.mc-mov.fuera .n,
+.mc-mov.fuera .v {
+  color: var(--ink-3);
 }
 .mc-devuelto {
   color: var(--ink-2);

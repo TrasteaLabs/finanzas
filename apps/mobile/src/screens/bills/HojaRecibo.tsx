@@ -31,7 +31,7 @@ export function CuerpoRecibo({
 }: {
   row: BillRow;
   api: BillsApi;
-  onQuitado: () => void;
+  onQuitado: (undo: string | undefined) => void;
   onClose: () => void;
 }) {
   const tx = texto(useTema());
@@ -42,7 +42,7 @@ export function CuerpoRecibo({
     setError(null);
     const r = await api.deleteBill(row.id, true);
     if (r.ok) {
-      onQuitado();
+      onQuitado(r.data.undo);
       onClose();
     } else setError(causa(r));
   }
@@ -90,7 +90,7 @@ export function HojaRecibo({
 }: {
   row: BillRow;
   api: BillsApi;
-  onQuitado: () => void;
+  onQuitado: (undo: string | undefined) => void;
   onClose: () => void;
   onFicha: (id: string) => void;
 }) {

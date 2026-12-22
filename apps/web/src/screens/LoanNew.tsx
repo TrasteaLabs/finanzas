@@ -238,7 +238,11 @@ export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
 
   return (
     <section className="pantalla">
-      <Cabecera titulo="Nuevo préstamo" />
+      <Cabecera titulo="Nuevo préstamo">
+        <Pildora mini href="#/patrimonio">
+          Volver a Patrimonio
+        </Pildora>
+      </Cabecera>
       {saved ? (
         <Aviso
           className="ok"

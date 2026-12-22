@@ -334,7 +334,7 @@ describe("Home: la burbuja de avisos (013)", () => {
     expect(within(hoja).getByRole("heading", { name: "Para mirar con calma" })).toBeTruthy();
   });
 
-  it("con pendientes de revisión: la campana no los cuenta y la hoja lleva una fila a Revisión", async () => {
+  it("con cosas por decidir: la campana no las cuenta y la hoja lleva una fila a ellas", async () => {
     const { api } = fakeApi({
       "GET /api/panel": panel({ alerts: alertsOf([]), reviewPendingCount: 23 }),
       "GET /api/alerts": listOf([]),
@@ -343,9 +343,9 @@ describe("Home: la burbuja de avisos (013)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Avisos" }));
     const hoja = await screen.findByRole("dialog", { name: "Avisos" });
     const fila = within(hoja).getByRole("link", {
-      name: /Tengo 23 movimientos que no sé clasificar/,
+      name: /Tienes 23 cosas por decidir/,
     });
-    expect(fila.getAttribute("href")).toBe("#/cola");
+    expect(fila.getAttribute("href")).toBe("#/movimientos?decidir=1");
     // Ya no hay banda en Inicio.
     expect(document.querySelector(".banda")).toBeNull();
   });
@@ -511,7 +511,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     );
     expect(screen.getByTestId("ficha-LOANS").textContent).toContain("1 de 2 ya han pasado");
     expect(screen.getByTestId("ficha-SUBSCRIPTIONS").getAttribute("href")).toBe(
-      "#/recibos?ver=suscripciones",
+      "#/movimientos?desde=2026-11-01&hasta=2026-11-30&categoria=suscripciones&tipo=gastos",
     );
     expect(screen.getByTestId("ficha-MONTH").getAttribute("href")).toBe("#/mes");
     expect(screen.getByTestId("ficha-MONTH").textContent).toContain("Lo que más pesa: Comida");
@@ -568,6 +568,10 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(within(tabla).getByRole("link", { name: "Ver todos" }).getAttribute("href")).toBe(
       "#/recibos",
     );
+    // 023: el nombre de cada recibo es un enlace que lo abre en Recibos; la fila conserva su nombre.
+    const enlace = within(tabla).getByRole("link", { name: "Gimnasio inventado" });
+    expect(enlace.getAttribute("href")).toMatch(/^#\/recibos\?recibo=.+/);
+    expect(filas[0]?.getAttribute("aria-label")).toContain("Gimnasio inventado");
   });
 
   it("los recibos sin conexión: lo dice y deja reintentar", async () => {

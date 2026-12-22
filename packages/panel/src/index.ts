@@ -8,7 +8,6 @@ export {
   estadoBancos,
   estadoCuentas,
   estadoPrivacidad,
-  estadoRevision,
   GRUPOS_AJUSTES,
   type GrupoAjustes,
 } from "./ajustes";
@@ -217,6 +216,33 @@ export {
   veloHoja,
 } from "./motion";
 export {
+  type AccountMoney,
+  accountFigure,
+  countedCents,
+  createEntriesList,
+  ENTRIES_PAGE,
+  ENTRIES_TEXTS,
+  ENTRY_STATUS_TEXTS,
+  type EntriesListState,
+  type EntriesPage,
+  type EntriesSummary,
+  type EntryCountData,
+  type EntryDay,
+  type EntryFilters,
+  type EntryTotals,
+  entriesHref,
+  entriesSummary,
+  entryDays,
+  entryMarks,
+  type FilterTag,
+  filterTags,
+  hasEntryFilters,
+  monthFilter,
+  NO_ENTRY_FILTERS,
+  readEntriesHref,
+  wholeMonth,
+} from "./movimientos";
+export {
   compareClose,
   compareNet,
   type FundData,
@@ -236,7 +262,16 @@ export {
   setAmountsHidden,
   spoken,
 } from "./privacy";
-export { type ExactTransferInput, exactTransferCount, REVIEW_TEXTS } from "./revision";
+export {
+  DECIDE_HREF,
+  DECIDE_TITLE,
+  decideCount,
+  decideText,
+  type ExactTransferInput,
+  entriesLabel,
+  exactTransferCount,
+  REVIEW_TEXTS,
+} from "./revision";
 export { SERIES, type SeriesPalette, seriesColor } from "./series";
 export {
   axisTicks,

@@ -1,7 +1,7 @@
 // Mide la fluidez de la release en el móvil por `adb` (encargo 005, P1).
 //
 // Uso:  pnpm run medir:movil -- <transición|todas> [--pasadas 2]
-// Transiciones: pestanas, detalle-grupo, hoja-categorias, desplazar-inicio, desplazar-revision,
+// Transiciones: pestanas, detalle-grupo, hoja-categorias, desplazar-inicio, desplazar-movimientos,
 // arranque-frio. Una fila por pasada, solo números: porcentajes de fotogramas lentos y
 // milisegundos. No imprime nada de lo que hay en pantalla (ni nombres ni importes).
 //
@@ -37,7 +37,7 @@ const TRANSICIONES = [
   "detalle-grupo",
   "hoja-categorias",
   "desplazar-inicio",
-  "desplazar-revision",
+  "desplazar-movimientos",
   "arranque-frio",
 ] as const;
 type Transicion = (typeof TRANSICIONES)[number];
@@ -117,8 +117,8 @@ function pantalla(): { ancho: number; alto: number } {
 }
 
 const PESTANAS = {
-  inicio: { desc: "Inicio", x: 0.12 },
-  revision: { desc: /^Revisión/, x: 0.69 },
+  inicio: { desc: /^Inicio/, x: 0.12 },
+  movimientos: { desc: /^Movimientos/, x: 0.31 },
   ajustes: { desc: "Ajustes", x: 0.87 },
 } as const;
 const Y_PESTANAS = 0.93;
@@ -135,7 +135,7 @@ function irA(pestana: keyof typeof PESTANAS): void {
   tocar({ x: Math.round(ancho * x), y: Math.round(alto * Y_PESTANAS) });
 }
 
-/** Reinicio de la propia app: un proceso viejo (tras recorrer Revisión) ya va lento sin tocarlo. */
+/** Reinicio de la propia app: un proceso viejo (tras recorrer una lista larga) ya va lento sin tocarlo. */
 async function reiniciar(): Promise<void> {
   shell("am", "force-stop", PAQUETE);
   shell("monkey", "-p", PAQUETE, "-c", "android.intent.category.LAUNCHER", "1");
@@ -172,7 +172,7 @@ async function tanda(gestos: () => Promise<void>): Promise<Tanda> {
 
 async function pestanas(): Promise<Tanda> {
   await preparar("inicio");
-  const orden = ["revision", "ajustes", "inicio"] as const;
+  const orden = ["movimientos", "ajustes", "inicio"] as const;
   return tanda(async () => {
     for (let i = 0; i < VECES; i++) {
       irA(orden[i % orden.length] as keyof typeof PESTANAS);
@@ -201,11 +201,17 @@ async function detalleGrupo(): Promise<Tanda> {
 }
 
 /**
- * Sin volcado esta transición no navega: se empieza con Revisión en el sitio y el botón
+ * Sin volcado esta transición no navega: se empieza con «Por decidir» en el sitio y el botón
  * «Elegir categoría» a la vista (sus puntos, en el fichero de puntos).
  */
 async function hojaCategorias(): Promise<Tanda> {
-  if (hayVolcado) await preparar("revision");
+  if (hayVolcado) {
+    await preparar("movimientos");
+    const decidir = buscarNodo(volcado(), { desc: /por decidir\.?$/ });
+    if (!decidir) throw new Error("No hay nada por decidir");
+    tocar(decidir);
+    await pausa(1800);
+  }
   return tanda(async () => {
     for (let i = 0; i < VECES / 2; i++) {
       tocar(
@@ -223,7 +229,7 @@ async function hojaCategorias(): Promise<Tanda> {
   });
 }
 
-async function desplazar(pestana: "inicio" | "revision"): Promise<Tanda> {
+async function desplazar(pestana: "inicio" | "movimientos"): Promise<Tanda> {
   await preparar(pestana);
   return tanda(async () => {
     for (let i = 0; i < VECES / 2; i++) {
@@ -273,7 +279,7 @@ const MIDEN: Record<Exclude<Transicion, "arranque-frio">, () => Promise<Tanda>> 
   "detalle-grupo": detalleGrupo,
   "hoja-categorias": hojaCategorias,
   "desplazar-inicio": () => desplazar("inicio"),
-  "desplazar-revision": () => desplazar("revision"),
+  "desplazar-movimientos": () => desplazar("movimientos"),
 };
 
 async function medir(t: Transicion, pasada: number): Promise<void> {

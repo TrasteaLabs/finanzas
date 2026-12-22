@@ -62,6 +62,7 @@ function api(over: Partial<Record<keyof BillsApi, unknown>> = {}) {
     deleteBill: vi.fn(async () => ok({ ok: true as const })),
     dismissProposal: vi.fn(async () => ok({ ok: true as const })),
     undismissProposal: vi.fn(async () => ok({ ok: true as const })),
+    undo: vi.fn(async () => ok({ ok: true as const })),
     ...over,
   };
   return f as unknown as BillsApi & typeof f;
@@ -403,6 +404,27 @@ describe("Recibos en el móvil: las hojas", () => {
     fireEvent.click(screen.getByText("No es un recibo"));
     await waitFor(() => expect(a.deleteBill).toHaveBeenCalledWith("tel", true));
     await waitFor(() => expect(a.getBills).toHaveBeenCalledTimes(2));
+  });
+
+  it("023: tras «No es un recibo», «Deshacer» lo devuelve; si no se puede, lo dice", async () => {
+    const undo = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ ok: true }))
+      .mockResolvedValue(mal("Ya no se puede.", "REJECTED"));
+    const { a } = pintar(
+      api({ undo, deleteBill: async () => ok({ ok: true as const, undo: "u1" }) }),
+    );
+    for (const pedidos of [3, 4]) {
+      await screen.findByText("Queda por pagar");
+      fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
+      fireEvent.click(await screen.findByText("No es un recibo"));
+      expect(await screen.findByText("«Movitel telecom» ya no es un recibo.")).toBeTruthy();
+      fireEvent.click(screen.getByText("Deshacer"));
+      await waitFor(() => expect(a.getBills).toHaveBeenCalledTimes(pedidos));
+      expect(screen.queryByText("«Movitel telecom» ya no es un recibo.")).toBeNull();
+    }
+    expect(undo).toHaveBeenCalledWith("u1");
+    expect(await screen.findByText("Ya no se puede.")).toBeTruthy();
   });
 
   it("un fallo al quitar se enseña y no cierra la hoja", async () => {

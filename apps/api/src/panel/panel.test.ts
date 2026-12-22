@@ -18,6 +18,7 @@ import { classifyLoanMovements } from "../loans/payments";
 import { addBank, addMovement, counter, loanInput } from "../loans/test-support";
 import { putAppSettings } from "../plan/settings";
 import { apiClient, myInvestorCsv } from "../server/test-support";
+import { accountsWithTotal } from "../worth/total";
 import { buildPanel } from "./panel";
 
 const NOW = "2026-11-07T06:02:00.000Z"; // 07:02 en Madrid
@@ -899,6 +900,10 @@ describe("el mes de nómina (010, H6 y H8)", () => {
       rest.balance.totalCents,
     );
     expect(rest.accounts.every((a) => a.inTotalCents !== undefined)).toBe(true);
+    // Y es la misma que da `/api/accounts`, de donde la toma Movimientos (023).
+    expect(accountsWithTotal(db, rest.today, manifest).map((a) => [a.id, a.inTotalCents])).toEqual(
+      rest.accounts.map((a) => [a.accountId, a.inTotalCents]),
+    );
     expect(period).toMatchObject({
       month: "2026-11",
       from: "2026-11-01",

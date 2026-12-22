@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiRequestError } from "../api";
 import { fakeApi, renderWithApi } from "../testUtils";
+import { month, payday } from "./bills/test-data";
 import {
   AjustesAsistente,
   AjustesAvisos,
@@ -65,6 +66,8 @@ const PLAN = {
 
 /** «El mes empieza» (010) también carga sus ajustes y el periodo: aquí no es lo que se prueba. */
 const PERIODO = {
+  // «Mi nómina» (023) lee la nómina de los recibos.
+  "GET /api/bills": month(),
   // «Cuentas» (019) carga las cuentas: aquí no es lo que se prueba.
   "GET /api/setup": { state: "DONE", start: null, accounts: [], archived: [] },
   "GET /api/plan": PLAN,
@@ -343,6 +346,59 @@ describe("Ajustes: «El mes empieza» y «Privacidad» (010, H22)", () => {
     );
     expect(calls.filter((c) => c.key === "GET /api/period").length).toBeGreaterThan(1);
   });
+
+  it("«Mi nómina» sale siempre: se cambia, se vuelve a la automática y se relee el mes (023)", async () => {
+    const user = userEvent.setup();
+    let bills = month();
+    const { api, calls } = fakeApi({
+      ...routes,
+      "GET /api/bills": () => bills,
+      "GET /api/bills/payday-candidates": {
+        candidates: [
+          {
+            key: "OTRA",
+            name: "Otra empresa inventada",
+            lastOn: "2026-11-02",
+            lastCents: 90_000,
+            count: 3,
+            payroll: true,
+          },
+        ],
+      },
+      "PUT /api/bills/payday": () => {
+        bills = month({ payday: { ...payday, chosen: true } });
+        return { ok: true };
+      },
+      "DELETE /api/bills/payday": { ok: true },
+    });
+    renderWithApi(<AjustesPlan />, api);
+    const zona = await screen.findByRole("region", { name: "Mi nómina" });
+    expect(await within(zona).findByText(/Cobras el viernes 4 dic \(estimada\)/)).toBeTruthy();
+    expect(zona.textContent).toContain("Es la automática.");
+    const lecturas = calls.filter((c) => c.key === "GET /api/period").length;
+    await user.click(within(zona).getByRole("button", { name: "Cambiar mi nómina" }));
+    await user.click(await within(zona).findByRole("button", { name: /Otra empresa inventada/ }));
+    expect(calls.find((c) => c.key === "PUT /api/bills/payday")?.body).toEqual({ key: "OTRA" });
+    await waitFor(() => expect(zona.textContent).toContain("La has elegido tú."));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === "GET /api/period").length).toBeGreaterThan(lecturas),
+    );
+    await user.click(within(zona).getByRole("button", { name: "Volver a la automática" }));
+    expect(calls.some((c) => c.key === "DELETE /api/bills/payday")).toBe(true);
+  });
+
+  it("sin nómina: «Elegir mi nómina», y «El mes empieza» no repite el botón (023)", async () => {
+    const { api } = fakeApi({
+      ...routes,
+      "GET /api/bills": month({ payday: null, free: null }),
+      "GET /api/period": { ...PERIODO["GET /api/period"], note: "NO_PAYDAY" },
+    });
+    renderWithApi(<AjustesPlan />, api);
+    expect(await screen.findByRole("button", { name: "Elegir mi nómina" })).toBeTruthy();
+    expect(screen.getByText("Aún no sé cuándo cobras.")).toBeTruthy();
+    expect(await screen.findByTestId("mes-resultante")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Marcar mi nómina" })).toBeNull();
+  });
 });
 
 describe("Ajustes: la portada (021)", () => {
@@ -377,30 +433,19 @@ describe("Ajustes: la portada (021)", () => {
       runs: [],
       lastSync: null,
     },
-    "GET /api/review": {
-      months: [
-        { month: "2026-11", count: 3 },
-        { month: "2026-10", count: 2 },
-      ],
-    },
   };
 
-  it("tres grupos con sus entradas, cada una con lo que hay dentro, su estado y su enlace", async () => {
+  it("dos grupos con sus entradas, cada una con lo que hay dentro, su estado y su enlace", async () => {
     const { api } = fakeApi(PORTADA);
     renderWithApi(<Settings />, api);
     expect(await screen.findByTestId("estado-cuentas")).toBeTruthy();
     const zonas = [...document.querySelectorAll(".ajustes-zona")];
-    expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual([
-      "Tu dinero",
-      "Tus movimientos",
-      "La app",
-    ]);
+    expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual(["Tu dinero", "La app"]);
     const enlaces = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(enlaces).toEqual([
       "#/ajustes/cuentas",
       "#/banco",
       "#/importar",
-      "#/movimientos",
       "#/categorias",
       "#/ajustes/plan",
       "#/ajustes/avisos",
@@ -411,9 +456,7 @@ describe("Ajustes: la portada (021)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("estado-bancos").textContent).toBe("BBVA hasta el 12 feb"),
     );
-    await waitFor(() =>
-      expect(screen.getByTestId("estado-movimientos").textContent).toBe("5 por revisar"),
-    );
+
     await waitFor(() =>
       expect(screen.getByTestId("estado-avisos").textContent).toMatch(/encendidos, de/),
     );

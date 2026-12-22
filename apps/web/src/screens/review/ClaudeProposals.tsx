@@ -127,7 +127,7 @@ export function ClaudeProposals({
                 send(
                   `/api/proposals/rule/${id(r.id)}/accept`,
                   AcceptRuleProposalResponse,
-                  `Regla creada: «${r.match.value}» → ${label(r.categoryId)}. Se aplica a lo que entre desde ahora (en Reglas puedes aplicarla a lo ya importado).`,
+                  `Regla creada: «${r.match.value}» → ${label(r.categoryId)}. Se aplica a lo que entre desde ahora (en Categorías y reglas puedes aplicarla a lo ya importado).`,
                 )
               }
             >

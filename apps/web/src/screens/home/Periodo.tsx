@@ -28,8 +28,15 @@ export const entriesHref = (p: Pick<Period, "from" | "to">) =>
 /**
  * «El mes empieza» (encargo 010, H22): elegir entre el día 1 y el día que cobro, con el mes que
  * sale, y «Marcar mi nómina» si aún no se sabe cuál es. La usan la hoja de Inicio y Ajustes.
+ * `sinMarcar` quita ese botón donde la nómina ya se elige al lado (Ajustes, 023).
  */
-export function MesEmpieza({ onChanged }: { onChanged?: () => void }) {
+export function MesEmpieza({
+  onChanged,
+  sinMarcar = false,
+}: {
+  onChanged?: () => void;
+  sinMarcar?: boolean;
+}) {
   const api = useApi();
   const sinServidor = useSinServidor();
   const settings = useLoad(() => getAppSettings(api), "app-settings");
@@ -106,7 +113,7 @@ export function MesEmpieza({ onChanged }: { onChanged?: () => void }) {
         </p>
       )}
       {note && <p className="pie">{note}.</p>}
-      {current?.note === "NO_PAYDAY" && candidates === null && (
+      {current?.note === "NO_PAYDAY" && candidates === null && !sinMarcar && (
         <Pildora mini onClick={showCandidates}>
           Marcar mi nómina
         </Pildora>

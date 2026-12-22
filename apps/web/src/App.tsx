@@ -1,9 +1,9 @@
-import { homeLabel } from "@finanzas/panel";
+import { DECIDE_HREF, decideCount, entriesLabel, homeLabel } from "@finanzas/panel";
 import { AlertsResponse } from "@finanzas/schema";
 import { AccountsResponse, ReviewResponse, SetupResponse } from "@finanzas/schema/api";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ApiProvider } from "./ApiContext";
-import { ALERTS_CHANGED, type Api, createApi, tokenStore } from "./api";
+import { ALERTS_CHANGED, type Api, createApi, ENTRIES_CHANGED, tokenStore } from "./api";
 import { conexion, vaciarCajaWeb } from "./conexion";
 import { BandaSinConexion, Escena, Rail, type RailItem } from "./cristal";
 import { usePrivacy } from "./privacy";
@@ -19,7 +19,6 @@ import { LoanNew } from "./screens/LoanNew";
 import { Login } from "./screens/Login";
 import { Pias, Vivienda } from "./screens/ManualAsset";
 import { Mes } from "./screens/Mes";
-import { Review } from "./screens/Review";
 import {
   AjustesAsistente,
   AjustesAvisos,
@@ -31,16 +30,16 @@ import {
 import { Setup } from "./screens/Setup";
 import { Worth } from "./screens/Worth";
 
-// El raíl (013): cinco secciones. Lo demás son páginas a las que se llega desde ellas: el detalle
-// del mes desde Inicio; Cuentas, Inversión, la vivienda y los PIAS desde Patrimonio; desde la
-// portada de Ajustes (021), cada una de sus entradas (Cuentas, Bancos, Importar, Movimientos,
-// Categorías, el mes y el techo, Avisos, Privacidad y Asistente). Cada una enciende en el raíl la
-// sección de la que cuelga (`parent`).
+// El raíl (013, 023): cinco secciones, las mismas y en el mismo orden que en el móvil. Lo demás son
+// páginas a las que se llega desde ellas: el detalle del mes desde Inicio; Inversión, la vivienda y
+// los PIAS desde Patrimonio; desde la portada de Ajustes (021), cada una de sus entradas (Cuentas,
+// Bancos, Importar, Categorías, el mes y el techo, Avisos, Privacidad y Asistente). Cada una
+// enciende en el raíl la sección de la que cuelga (`parent`).
 const ROUTES = [
   { path: "inicio", label: "Inicio", icono: "dashboard", view: Home },
-  { path: "patrimonio", label: "Patrimonio", icono: "account_balance", view: Worth },
+  { path: "movimientos", label: "Movimientos", icono: "receipt_long", view: Entries },
   { path: "recibos", label: "Recibos", icono: "schedule", view: Bills },
-  { path: "cola", label: "Revisión", icono: "fact_check", view: Review },
+  { path: "patrimonio", label: "Patrimonio", icono: "account_balance", view: Worth },
   { path: "ajustes", label: "Ajustes", icono: "settings", view: Settings },
 ] as const satisfies readonly (RailItem & { view: unknown })[];
 type RailPath = (typeof ROUTES)[number]["path"];
@@ -50,7 +49,7 @@ const HIDDEN: readonly { path: string; parent: RailPath; view: () => ReactNode }
   { path: "prestamo-nuevo", parent: "patrimonio", view: LoanNew },
   { path: "pias", parent: "patrimonio", view: Pias },
   { path: "vivienda", parent: "patrimonio", view: Vivienda },
-  { path: "movimientos", parent: "ajustes", view: Entries },
+
   { path: "importar", parent: "ajustes", view: Import },
   { path: "banco", parent: "ajustes", view: Bank },
   { path: "categorias", parent: "ajustes", view: Categories },
@@ -69,35 +68,44 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   // Cuentas e Inversión viven dentro de Patrimonio.
   cuentas: "patrimonio",
   inversion: "patrimonio/inversion",
+  // Revisión es «Por decidir», arriba de Movimientos (023).
+  cola: DECIDE_HREF.replace("#/", ""),
 };
 
-/** Lo que la cola pide decidir (el número de «Revisión»); `undefined` si no se sabe. */
+/** Suma uno cada vez que llega `event` a la ventana: con él, un contador se vuelve a pedir. */
+function useTick(event: string): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const on = () => setTick((t) => t + 1);
+    window.addEventListener(event, on);
+    return () => window.removeEventListener(event, on);
+  }, [event]);
+  return tick;
+}
+
+/** Lo que hay por decidir (el número de «Movimientos»); `undefined` si no se sabe. */
 function useReviewCount(api: Api | null, refreshKey: string): number | undefined {
   const [count, setCount] = useState<number>();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: se vuelve a contar al cambiar de sección.
+  const tick = useTick(ENTRIES_CHANGED);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: se vuelve a contar al cambiar de sección y cuando cambia algo.
   useEffect(() => {
     if (!api) return;
     let live = true;
     api.get("/api/review", ReviewResponse).then(
-      (r) => live && setCount(r.months.reduce((n, m) => n + m.count, 0)),
+      (r) => live && setCount(decideCount(r)),
       () => live && setCount(undefined),
     );
     return () => {
       live = false;
     };
-  }, [api, refreshKey]);
+  }, [api, refreshKey, tick]);
   return count;
 }
 
 /** Los avisos importantes abiertos (la insignia de «Inicio»); `undefined` si no se sabe. */
 function useImportantAlerts(api: Api | null, refreshKey: string): number | undefined {
   const [count, setCount] = useState<number>();
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const on = () => setTick((t) => t + 1);
-    window.addEventListener(ALERTS_CHANGED, on);
-    return () => window.removeEventListener(ALERTS_CHANGED, on);
-  }, []);
+  const tick = useTick(ALERTS_CHANGED);
   // biome-ignore lint/correctness/useExhaustiveDependencies: se vuelve a contar al cambiar de sección y con el aviso de cambio.
   useEffect(() => {
     if (!api) return;
@@ -172,7 +180,9 @@ export function App({ apiFactory = createApi }: { apiFactory?: typeof createApi 
   // Una ruta vieja se cambia por la nueva sin dejar rastro en el historial.
   useEffect(() => {
     const to = REDIRECTS[route];
-    if (to !== undefined) window.location.replace(`#/${to}${query}`);
+    if (to !== undefined) {
+      window.location.replace(`#/${to}${to.includes("?") ? query.replace("?", "&") : query}`);
+    }
   }, [route, query]);
 
   useEffect(() => {
@@ -260,7 +270,8 @@ export function App({ apiFactory = createApi }: { apiFactory?: typeof createApi 
       ? page.parent
       : (page?.path as RailPath);
   const items: RailItem[] = ROUTES.map((r) => {
-    if (r.path === "cola" && reviewCount) return { ...r, insignia: reviewCount };
+    if (r.path === "movimientos" && reviewCount)
+      return { ...r, insignia: reviewCount, etiqueta: entriesLabel(r.label, reviewCount) };
     // En Inicio los avisos ya están en su burbuja: el número del raíl, solo fuera de Inicio.
     if (r.path === "inicio" && importantAlerts && railPath !== "inicio")
       return {

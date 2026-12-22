@@ -44,6 +44,20 @@ describe("monthDetailView", () => {
     expect([first.previous, first.next]).toEqual([null, "2026-10"]);
     const outside = monthDetailView({ ...base, month: "2025-01", normalCents: null });
     expect([outside.previous, outside.next, outside.normal]).toEqual([null, null, null]);
+    // 023: cada cifra, con su enlace a los movimientos que la forman.
+    expect(monthDetailView({ ...base, incomeCents: 0 }).incomeHref).toBeNull();
+    const dias = "desde=2026-11-01&hasta=2026-11-30";
+    expect(v.incomeHref).toBe(`#/movimientos?${dias}&tipo=ingresos`);
+    const detalle = { categoryId: "restaurantes", name: "Restaurantes", totalCents: 100 };
+    const { rows } = monthDetailView({
+      ...base,
+      categories: [cat({ details: [detalle] }), cat({ categoryId: null })],
+    });
+    expect([rows[0]?.href, rows[0]?.details[0]?.href, rows[1]?.href]).toEqual(
+      ["comida", "restaurantes", "none"].map(
+        (id) => `#/movimientos?${dias}&categoria=${id}&tipo=gastos`,
+      ),
+    );
     const payday = monthDetailView({
       ...base,
       period: { from: "2026-10-27", to: "2026-11-26", kind: "PAYDAY" },
@@ -145,7 +159,7 @@ describe("monthDetailView", () => {
         }),
       ],
     }).rows;
-    expect(row?.details).toEqual([
+    expect(row?.details).toMatchObject([
       { key: "restaurantes", name: "Restaurantes", value: formatCents(5000) },
     ]);
     expect(row?.merchants.map((m) => m.count)).toEqual(["1 vez", "2 veces"]);

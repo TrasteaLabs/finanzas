@@ -1,6 +1,6 @@
 /**
  * Avisos y resumen en Inicio del móvil (encargo 008, P4; 013): la burbuja de la cabecera y su hoja
- * nativa con la fila de Revisión, todos los avisos, la banda del permiso de notificaciones y, debajo,
+ * nativa con la fila de «Por decidir», todos los avisos, la banda del permiso de notificaciones y, debajo,
  * «Tu semana».
  *
  * El servidor decide qué avisa y cuándo; el móvil solo enseña y confirma «Entendido». No guarda
@@ -202,11 +202,14 @@ export function useAvisos({
   api,
   ir,
   onFicha,
+  onMes,
 }: {
   alerts: PanelAlerts | null;
   api: AlertsApi;
   ir: Ir;
   onFicha: (loanId: string) => void;
+  /** Abre el detalle de un mes (los avisos de gasto, 023). */
+  onMes: (mes: string) => void;
 }): Avisos {
   const [data, setData] = useState<AlertsResponse | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -223,6 +226,15 @@ export function useAvisos({
       setProblem(null);
     } else setProblem(problemOf(r));
   }, [api]);
+
+  // Si Inicio vuelve a pedir el panel (al volver a la app o al tirar), la lista que ya se había
+  // pedido aparte también se pone al día: si no, taparía lo nuevo.
+  const pedida = useRef(false);
+  pedida.current = data !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo reacciona a un panel nuevo.
+  useEffect(() => {
+    if (pedida.current) void refresh().catch(() => undefined);
+  }, [alerts]);
 
   const dismiss = (view: AlertView) => {
     void (async () => {
@@ -286,7 +298,10 @@ export function useAvisos({
   const go = (view: AlertView) => {
     const d: AlertDestination = alertDestination(alertTarget(view));
     if (d.kind === "loan") onFicha(d.loanId);
-    else if (d.kind === "tab") ir({ kind: "tab", tab: d.tab });
+    else if (d.kind === "mes") {
+      setAbierta(false);
+      onMes(d.mes);
+    } else if (d.kind === "tab") ir({ kind: "tab", tab: d.tab });
     else ir({ kind: "web", path: d.path });
   };
 
@@ -455,7 +470,7 @@ const span = (w: WeekSummary["facts"]) =>
 /**
  * La burbuja de avisos de la cabecera de Inicio (013): la campana con el número de avisos
  * importantes (sin avisos, la campana sola). Tocarla abre la hoja con todos los avisos, la fila de
- * Revisión si hay pendientes y «Tu semana». Lleva la referencia del foco (tras tocar una notificación).
+ * «Por decidir» si hay algo y «Tu semana». Lleva la referencia del foco (tras tocar una notificación).
  */
 export function BurbujaAvisos({ av, reviewPending }: { av: Avisos; reviewPending: number }) {
   const t = useTema();
@@ -526,7 +541,7 @@ function Resueltos({ items, av }: { items: AlertView[]; av: Avisos }) {
   );
 }
 
-/** Lo que la hoja necesita de fuera: los pendientes de Revisión y el permiso de notificaciones. */
+/** Lo que la hoja necesita de fuera: lo que hay por decidir y el permiso de notificaciones. */
 export interface HojaAvisosProps {
   av: Avisos;
   reviewPending: number;
@@ -536,7 +551,7 @@ export interface HojaAvisosProps {
   onAjustes: () => void;
 }
 
-/** La hoja de la burbuja: la fila de Revisión, los avisos y, debajo, «Tu semana». */
+/** La hoja de la burbuja: la fila de «Por decidir», los avisos y, debajo, «Tu semana». */
 function HojaAvisos(p: HojaAvisosProps) {
   return (
     <Hoja

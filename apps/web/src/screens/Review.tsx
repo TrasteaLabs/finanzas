@@ -1,3 +1,4 @@
+import { DECIDE_TITLE, decideCount, REVIEW_TEXTS } from "@finanzas/panel";
 import type { ResolveLoanItem } from "@finanzas/schema";
 import {
   AcceptProposalResponse,
@@ -18,10 +19,16 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod";
 import { useApi } from "../ApiContext";
-import { resolveLoanItem, undoLoanItem } from "../api";
+import {
+  ENTRIES_CHANGED,
+  notifyEntriesChanged,
+  resolveLoanItem,
+  undoAction,
+  undoLoanItem,
+} from "../api";
 import { Aviso, Cristal, Esqueleto } from "../cristal";
 import { currentMonth, formatMonth } from "../format";
-import { Cabecera, Empty, Status } from "../ui";
+import { Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
 import { ClaudeProposals } from "./review/ClaudeProposals";
 import { FundSection } from "./review/FundSection";
@@ -31,6 +38,7 @@ import { HiddenContentNotice, NotificationsSection } from "./review/Notification
 import { PendingSection } from "./review/PendingSection";
 import { ProposalNote } from "./review/ProposalNote";
 import { TransfersSection } from "./review/TransfersSection";
+import type { Act, Hecho } from "./review/tipos";
 import { UncategorizedSection } from "./review/UncategorizedSection";
 
 export { ClaudeProposals, HiddenContentNotice, ProposalNote };
@@ -59,46 +67,18 @@ function ReviewRateLine({ month, version }: { month: string; version: number }) 
   );
 }
 
-/**
- * La cifra de Revisión (013): cuántas cosas quedan por decidir (del mes elegido o de todas; desde
- * 014, cada comercio y cada transferencia una vez, como la insignia), en cristal con su halo, y
- * debajo qué parte del mes fue a revisión.
- */
-function HeroRevision({
-  count,
-  month,
-  version,
-}: {
-  count: number;
-  month: string;
-  version: number;
-}) {
-  return (
-    <Cristal as="section" halo className="hero tarjeta" aria-labelledby="rev-cifra">
-      <div className="izq">
-        <p className="que" id="rev-cifra">
-          {month ? `Por revisar en ${formatMonth(month)}` : "Por revisar"}
-        </p>
-        <span className="cifra displayMedium" data-testid="review-count">
-          {count}
-        </span>
-        <ReviewRateLine month={month} version={version} />
-      </div>
-    </Cristal>
-  );
-}
-
 /** Selector de mes de la cola. El mes elegido sigue en la lista, con (0), aunque ya no tenga nada. */
 function MonthSelect({
   months,
+  total,
   value,
   onChange,
 }: {
   months: ReviewMonth[];
+  total: number;
   value: string;
   onChange: (month: string) => void;
 }) {
-  const total = months.reduce((n, m) => n + m.count, 0);
   const options =
     value && !months.some((m) => m.month === value)
       ? [...months, { month: value, count: 0 }].sort((a, b) => (a.month < b.month ? 1 : -1))
@@ -118,7 +98,15 @@ function MonthSelect({
   );
 }
 
-export function Review() {
+/** Lo que cuenta una respuesta: el total de toda la cola. */
+type Contado = { month: string; months: ReviewMonth[]; total: number };
+
+/**
+ * «Por decidir» (023): lo que era la pantalla Revisión, como una zona arriba de Movimientos. Es una
+ * línea con cuántas cosas esperan (cada comercio y cada transferencia una vez, el mismo número del
+ * menú); al abrirla salen todas en su sitio. Sin nada que decidir no ocupa sitio.
+ */
+export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
   const api = useApi();
   // "" = todos los meses. Corregir o confirmar recarga la cola con el mismo mes.
   const [month, setMonth] = useState("");
@@ -127,17 +115,20 @@ export function Review() {
     `review:${month}`,
   );
   // Último resultado recibido: el selector sigue ahí si una carga falla, para poder volver a «Todos».
-  const [loaded, setLoaded] = useState<{ month: string; months: ReviewMonth[] } | null>(null);
+  const [loaded, setLoaded] = useState<Contado | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: los datos que llegan son siempre los del mes pedido, y `month` no debe disparar el efecto.
   useEffect(() => {
-    if (review.data) setLoaded({ month, months: review.data.months });
+    if (review.data)
+      setLoaded({ month, months: review.data.months, total: decideCount(review.data) });
   }, [review.data]);
-  const monthOptions = review.data?.months ?? loaded?.months;
+  const total = loaded?.total ?? 0;
+  const { reload } = review;
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  // Lo último que se resolvió de un préstamo: el aviso ofrece «Deshacer».
-  const [undo, setUndo] = useState<{ id: string } | null>(null);
+  // Lo último que se hizo de un toque: el aviso ofrece «Deshacer» (préstamos y, desde el 023, las
+  // categorías y los grupos).
+  const [undo, setUndo] = useState<{ run: () => Promise<unknown> } | null>(null);
   const closeMessage = useCallback(() => {
     setMessage(null);
     setUndo(null);
@@ -145,27 +136,52 @@ export function Review() {
   const [error, setError] = useState<string | null>(null);
   // Cada acción hecha cambia el % del mes: la línea se vuelve a pedir.
   const [version, setVersion] = useState(0);
+  // Lo que cambia aquí o en la hoja de un movimiento: la zona, la lista y el menú, a la vez.
+  useEffect(() => {
+    const on = () => {
+      reload();
+      setVersion((v) => v + 1);
+    };
+    window.addEventListener(ENTRIES_CHANGED, on);
+    return () => window.removeEventListener(ENTRIES_CHANGED, on);
+  }, [reload]);
 
-  async function act(run: () => Promise<unknown>) {
+  const act: Act = async (run) => {
     setBusy(true);
     setError(null);
     try {
       setUndo(null);
       const r = await run();
-      setMessage(typeof r === "string" ? r : null);
-      review.reload();
-      setVersion((v) => v + 1);
+      const undoId = typeof r === "object" ? r.undo : undefined;
+      if (undoId !== undefined) setUndo({ run: () => undoAction(api, undoId) });
+      setMessage((typeof r === "object" ? r.texto : r) ?? null);
+      notifyEntriesChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
-  }
+  };
+
+  /** Lo que se dice al poner una categoría, y con qué se deshace. */
+  const corregido = (
+    r: CorrectionResponse,
+    categoryId: string | null,
+    comercio: string | undefined,
+  ): Hecho => {
+    const name = cats.data?.categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
+    return {
+      texto: r.rule
+        ? `Apuntado en ${name}: «${comercio}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
+        : `Apuntado en ${name}. No hay comercio con el que crear una regla.`,
+      undo: r.undo,
+    };
+  };
 
   const correct = (group: UncategorizedGroup, categoryId: string) =>
     act(async () => {
       const first = group.entries[0];
-      if (!first) return;
+      if (!first) return undefined;
       const r = await api.send(
         "POST",
         `/api/review/${encodeURIComponent(first.id)}/correct`,
@@ -175,10 +191,7 @@ export function Review() {
           applyToGroup: true,
         },
       );
-      const name = cats.data?.categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
-      return r.rule
-        ? `Apuntado en ${name}: «${group.merchant || first.description}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
-        : `Apuntado en ${name}. No hay comercio con el que crear una regla.`;
+      return corregido(r, categoryId, group.merchant || first.description);
     });
 
   const accept = (group: UncategorizedGroup, proposal: CategoryProposal) =>
@@ -188,20 +201,16 @@ export function Review() {
         `/api/review/proposals/${encodeURIComponent(proposal.id)}/accept`,
         AcceptProposalResponse,
       );
-      const name =
-        cats.data?.categories.find((c) => c.id === proposal.categoryId)?.name ?? "la categoría";
-      return r.rule
-        ? `Apuntado en ${name}: «${group.merchant || group.entries[0]?.description}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
-        : `Apuntado en ${name}. No hay comercio con el que crear una regla.`;
+      return corregido(r, proposal.categoryId, group.merchant || group.entries[0]?.description);
     });
 
   /** Resuelve un aviso de préstamo y deja a mano «Deshacer». */
   const resolveLoan = (item: ReviewLoanItem, r: z.input<typeof ResolveLoanItem>, text: string) =>
     act(async () => {
       await resolveLoanItem(api, item.id, r);
-      setUndo({ id: item.id });
+      setUndo({ run: () => undoLoanItem(api, item.id) });
       return text;
-    }).then(() => undefined);
+    });
 
   const post = (
     path: string,
@@ -218,14 +227,8 @@ export function Review() {
       return text;
     });
 
-  return (
-    <section className="pantalla ancha">
-      <Cabecera titulo="Revisión">
-        {monthOptions && <MonthSelect months={monthOptions} value={month} onChange={setMonth} />}
-      </Cabecera>
-      {review.data && (
-        <HeroRevision count={review.data.decisions} month={month} version={version} />
-      )}
+  const avisos = (
+    <>
       {message && (
         <Aviso
           className="ok"
@@ -234,11 +237,11 @@ export function Review() {
           {...(undo
             ? {
                 accion: {
-                  label: "Deshacer",
+                  label: REVIEW_TEXTS.undo,
                   onClick: () =>
                     void act(async () => {
-                      await undoLoanItem(api, undo.id);
-                      return "Deshecho: vuelve a la cola.";
+                      await undo.run();
+                      return REVIEW_TEXTS.undone;
                     }),
                 },
               }
@@ -250,6 +253,10 @@ export function Review() {
           {error}
         </p>
       )}
+    </>
+  );
+  const lista = (
+    <>
       <HiddenContentNotice />
       <ClaudeProposals
         version={version}
@@ -301,31 +308,31 @@ export function Review() {
             return (
               <>
                 {budgetNotice}
-                <Cristal>
-                  {month ? (
+                {/* Sin mes, lo que queda es lo del asistente, que ya sale arriba. */}
+                {month && (
+                  <Cristal>
                     <Empty>
-                      No queda nada por revisar en {formatMonth(month)}.
-                      {months.length > 0 &&
-                        " Quedan movimientos en otros meses: elige otro mes o «Todos»."}
+                      No queda nada por decidir en {formatMonth(month)}.
+                      {months.length > 0 && " Queda en otros meses: elige otro o «Todos»."}
                     </Empty>
-                  ) : (
-                    <Empty>No hay nada que revisar. Todo lo importado está categorizado.</Empty>
-                  )}
-                </Cristal>
+                  </Cristal>
+                )}
               </>
             );
           return (
             <>
               {budgetNotice}
               {/* La limpieza va primero: es lo que más hay (014). */}
-              <UncategorizedSection
-                uncategorized={uncategorized}
-                categories={cats.data?.categories ?? []}
-                busy={busy}
-                act={act}
-                correct={correct}
-                accept={accept}
-              />
+              {uncategorized.length > 0 && (
+                <UncategorizedSection
+                  uncategorized={uncategorized}
+                  categories={cats.data?.categories ?? []}
+                  busy={busy}
+                  act={act}
+                  correct={correct}
+                  accept={accept}
+                />
+              )}
               {proposedMatches.length > 0 && (
                 <MatchesSection matches={proposedMatches} busy={busy} post={post} />
               )}
@@ -342,6 +349,50 @@ export function Review() {
           );
         }}
       </Status>
-    </section>
+    </>
+  );
+  // Cerrada o sin nada, un fallo de la cola no se cuenta aquí: la lista de abajo ya dirá el suyo.
+  if (total === 0 && open && review.error) return <Status s={review}>{() => null}</Status>;
+
+  // Los avisos van siempre en el mismo sitio: al resolver lo último, «Deshacer» no pierde el foco.
+  return (
+    <>
+      {avisos}
+      {total > 0 && (
+        <section className="decidir" aria-label={DECIDE_TITLE}>
+          <Cristal className="decidir-cab">
+            <h3>
+              <button
+                type="button"
+                className="decidir-abrir t"
+                aria-expanded={open}
+                aria-controls="decidir-lista"
+                onClick={() => onOpen(!open)}
+              >
+                <span className="decidir-t">{DECIDE_TITLE}</span>
+                <span className="insignia" data-testid="review-count">
+                  {total}
+                </span>
+                <span className="decidir-v">{open ? "Cerrar" : "Revisar"}</span>
+              </button>
+            </h3>
+            {open && (
+              <div className="decidir-mes">
+                <MonthSelect
+                  months={loaded?.months ?? []}
+                  total={total}
+                  value={month}
+                  onChange={setMonth}
+                />
+                <ReviewRateLine month={month} version={version} />
+              </div>
+            )}
+          </Cristal>
+          <div id="decidir-lista" className="decidir-lista" hidden={!open}>
+            {open && lista}
+          </div>
+        </section>
+      )}
+    </>
   );
 }

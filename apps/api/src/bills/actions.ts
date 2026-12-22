@@ -6,17 +6,21 @@
 import type { BillPeriod } from "@finanzas/schema";
 import { assignableCategory } from "../books/categories";
 import { conflict, invalid, notFound } from "../books/errors";
+import type { Undo } from "../books/undo";
 import type { Db } from "../db/db";
 import { readOutflow } from "./charges";
 import { loadContext, proposalsOf } from "./month";
 import {
   addBillKeys,
   addDismissal,
+  type BillKey,
   type BillRecord,
   clearPayday,
   deleteBill,
   getBill,
   insertBill,
+  listBills,
+  listDismissals,
   removeDismissal,
   setPayday,
   updateBill,
@@ -139,12 +143,26 @@ export function mergeBills(db: Db, id: string, otherId: string): void {
   deleteBill(db, b.id);
 }
 
-/** Quita un recibo. Con `dismiss`, es «No es un recibo»: sus orígenes no vuelven a proponerse. */
-export function removeBill(db: Db, id: string, dismiss: boolean, ctx: BillsActionContext): void {
+const sameKey = (a: BillKey) => (b: BillKey) => a.key === b.key && a.bandCents === b.bandCents;
+
+/**
+ * Quita un recibo. Con `dismiss`, es «No es un recibo»: sus orígenes no vuelven a proponerse.
+ * Devuelve cómo deshacerlo (023): el recibo vuelve entero, con su nombre, su categoría y sus
+ * orígenes, y lo que ya estaba descartado antes sigue descartado.
+ */
+export function removeBill(db: Db, id: string, dismiss: boolean, ctx: BillsActionContext): Undo {
   const bill = getBill(db, id);
   if (!bill) throw notFound(`No existe el recibo ${id}.`);
-  if (dismiss) for (const k of bill.keys) addDismissal(db, k.key, k.bandCents, ctx.now);
+  const dismissed = listDismissals(db);
+  const added = dismiss ? bill.keys.filter((k) => !dismissed.some(sameKey(k))) : [];
+  for (const k of added) addDismissal(db, k.key, k.bandCents, ctx.now);
   deleteBill(db, id);
+  return () => {
+    const taken = listBills(db).some((b) => b.keys.some((k) => bill.keys.some(sameKey(k))));
+    if (taken) throw conflict("Ya no se puede deshacer: ese origen ya es de otro recibo.");
+    insertBill(db, bill);
+    for (const k of added) removeDismissal(db, k.key, k.bandCents);
+  };
 }
 
 export function dismissProposal(

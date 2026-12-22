@@ -66,7 +66,7 @@ for (const modo of MODOS) {
     await page.getByRole("button", { name: "Entrar" }).click();
 
     // Importar: el extracto inventado de MyInvestor (si ya estaba, entra con 0 nuevos).
-    await expect(page.getByRole("link", { name: "Revisión" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Movimientos" })).toBeVisible();
     await page.goto("/#/importar");
     await expect(page.getByRole("heading", { name: "Importar" })).toBeVisible();
     await page.getByLabel("Fichero del extracto").setInputFiles(MYINVESTOR);
@@ -89,17 +89,11 @@ for (const modo of MODOS) {
     await sinFallosDeAxe(page, "movimientos");
     await captura(page, `movimientos-${modo.name}`);
 
-    // Revisión.
-    await page.getByRole("link", { name: "Revisión" }).click();
-    await expect(page.getByRole("heading", { name: "Revisión" })).toBeVisible();
-    await expect(
-      page
-        .getByTestId("group")
-        .first()
-        .or(page.getByText(/No hay nada que revisar/)),
-    ).toBeVisible();
-    await sinFallosDeAxe(page, "revision");
-    await captura(page, `revision-${modo.name}`);
+    // «Por decidir», abierto en la misma pantalla.
+    await page.getByRole("button", { name: /Por decidir/ }).click();
+    await expect(page.getByTestId("group").first()).toBeVisible();
+    await sinFallosDeAxe(page, "por decidir");
+    await captura(page, `por-decidir-${modo.name}`);
 
     // Categorías y reglas.
     await page.goto("/#/categorias");

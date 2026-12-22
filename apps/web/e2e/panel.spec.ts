@@ -132,10 +132,10 @@ test("Inicio: saldo total, una ficha por cuenta y «Gasto de noviembre» (H5, H7
   await expect(page.locator(".banda")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Noviembre/ })).toHaveCount(0);
 
-  // El raíl tiene cinco entradas; «Revisión» lleva su número y «Dashboard» no sale.
+  // El raíl tiene cinco entradas; «Movimientos» lleva lo que hay por decidir y «Dashboard» no sale.
   const rail = page.getByRole("navigation", { name: "Secciones" });
   await expect(rail.getByRole("link")).toHaveCount(5);
-  await expect(rail.getByRole("link", { name: /Revisión \d+/ })).toBeVisible();
+  await expect(rail.getByRole("link", { name: /^Movimientos ?, \d+ por decidir/ })).toBeVisible();
   await expect(rail.getByRole("link", { name: /Dashboard/ })).toHaveCount(0);
 });
 
@@ -231,7 +231,7 @@ test("Inversiones: el fondo a precio en el saldo y en su cuenta, y su página co
   await expect(cuentas.getByText(/aportaciones? previstas?/).first()).toBeVisible();
 });
 
-test("«Tengo N movimientos que no sé clasificar» está en la hoja de avisos y lleva a la cola", async ({
+test("«Tienes N cosas por decidir» está en la hoja de avisos y las abre en Movimientos, con el mismo número", async ({
   page,
 }) => {
   await entrar(page);
@@ -239,11 +239,17 @@ test("«Tengo N movimientos que no sé clasificar» está en la hoja de avisos y
   await expect(page.locator(".banda")).toHaveCount(0);
   await page.getByRole("button", { name: /^Avisos/ }).click();
   const hoja = page.getByRole("dialog", { name: "Avisos" });
-  const fila = hoja.getByRole("link", { name: /que no sé clasificar/ });
-  await expect(fila).toContainText(/Tengo \d+ movimientos que no sé clasificar\./);
+  const fila = hoja.getByRole("link", { name: /por decidir/ });
+  const texto = (await fila.textContent()) ?? "";
+  const n = /Tienes (\d+) cosas por decidir\./.exec(texto)?.[1];
+  expect(n).toBeTruthy();
   await fila.click();
-  await expect(page).toHaveURL(/#\/cola$/);
-  await expect(page.getByRole("heading", { name: "Revisión" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/movimientos\?decidir=1$/);
+  await expect(page.getByTestId("review-count")).toHaveText(n as string);
+  await expect(
+    page.getByRole("link", { name: new RegExp(`^Movimientos ?, ${n} por decidir`) }),
+  ).toBeVisible();
+  await expect(page.getByTestId("group").first()).toBeVisible();
 });
 
 for (const modo of MODOS) {

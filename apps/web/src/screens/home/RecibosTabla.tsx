@@ -72,7 +72,12 @@ export function RecibosTabla({ tonos }: { tonos: ReadonlyMap<string, string> }) 
                         tono={r.categoryId ? tonos.get(r.categoryId) : undefined}
                       />
                       <span>
-                        <span className="rec-nombre">{r.name}</span>
+                        <a
+                          className="rec-nombre"
+                          href={`#/recibos?recibo=${encodeURIComponent(r.id)}`}
+                        >
+                          {r.name}
+                        </a>
                         {r.subscription && <span className="rec-sub">Suscripción</span>}
                       </span>
                     </span>

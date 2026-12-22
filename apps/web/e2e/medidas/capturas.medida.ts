@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { chromium, expect, type Page, test } from "@playwright/test";
 
-// Encargo 005, P8 (H9): capturas de Inicio, Revisión y el panel de un grupo a 450 × 900, en claro y
+// Encargo 005, P8 (H9): capturas de Inicio, «Por decidir» y el panel de un grupo a 450 × 900, en claro y
 // en oscuro, con los datos inventados del servidor de pruebas. `CAPTURA=antes|despues` pone el
 // sufijo del nombre. Se lanzan con `pnpm --filter @finanzas/web capturas`.
 
@@ -55,10 +55,10 @@ test("capturas de la web a 450 × 900", async () => {
       await page.waitForTimeout(800);
       await guardar("inicio");
 
-      await page.goto("/#/cola");
-      await expect(page.getByRole("heading", { name: "Revisión" })).toBeVisible();
+      await page.goto("/#/movimientos?decidir=1");
+      await expect(page.getByRole("region", { name: "Por decidir" })).toBeVisible();
       await page.waitForTimeout(800);
-      await guardar("revision");
+      await guardar("por-decidir");
 
       await page.goto("/#/inicio");
       await expect(page.locator(".grupos button").first()).toBeVisible();

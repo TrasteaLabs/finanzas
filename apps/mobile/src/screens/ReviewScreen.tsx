@@ -1,4 +1,6 @@
 import {
+  DECIDE_TITLE,
+  decideCount,
   ENTRY_TEXTS,
   formatCents,
   maskText,
@@ -18,6 +20,7 @@ import * as Haptics from "expo-haptics";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { FlatList, Platform, ScrollView, StyleSheet, type TextInput, View } from "react-native";
 import {
+  Aviso,
   BARRA_ALTO,
   Banda,
   BarraSuperior,
@@ -34,6 +37,7 @@ import {
   useTema,
   useTituloFuera,
 } from "../cristal";
+import { useRefresco } from "../refresco";
 import { monthOptions, type ReviewController } from "../review/controller";
 import { type FilaRevision, filasDeRevision } from "../review/filas";
 import { useReview } from "../review/useReview";
@@ -233,11 +237,11 @@ function Devolucion({
 
 function MonthBar(props: {
   months: Parameters<typeof monthOptions>[0];
+  total: number;
   selected: string;
   disabled: boolean;
   onSelect: (month: string) => void;
 }) {
-  const total = props.months.reduce((n, m) => n + m.count, 0);
   const options = monthOptions(props.months, props.selected);
   return (
     <ScrollView
@@ -247,7 +251,7 @@ function MonthBar(props: {
       contentContainerStyle={styles.monthBarContent}
     >
       {[
-        { month: "", label: `Todos (${total})` },
+        { month: "", label: `Todos (${props.total})` },
         ...options.map((m) => ({
           month: m.month,
           label: `${monthLabel(m.month)} (${m.count})`,
@@ -266,8 +270,23 @@ function MonthBar(props: {
   );
 }
 
-export function ReviewScreen() {
+/**
+ * «Por decidir» (023): lo que era la pestaña Revisión. Se abre desde Movimientos; `onPendientes`
+ * dice cuántas cosas quedan tras cada acción, para que el número del menú baje en el acto.
+ */
+export function ReviewScreen({
+  onBack,
+  onPendientes,
+}: {
+  onBack?: () => void;
+  onPendientes?: (n: number) => void;
+} = {}) {
   const { controller, state } = useReview();
+  const quedan = state.review ? decideCount(state.review) : null;
+  useEffect(() => {
+    if (quedan !== null) onPendientes?.(quedan);
+  }, [quedan, onPendientes]);
+  const refresco = useRefresco(() => controller?.reload() ?? Promise.resolve());
   const [picking, setPicking] = useState<UncategorizedGroup | null>(null);
   const [devolviendo, setDevolviendo] = useState<UncategorizedGroup | null>(null);
   const t = useTema();
@@ -277,7 +296,7 @@ export function ReviewScreen() {
   if (!controller || state.phase === "LOADING") {
     return (
       <View style={styles.content} accessibilityLabel="Cargando la cola">
-        <Titulo />
+        <Titulo onBack={onBack} />
         {[0, 1, 2].map((i) => (
           <Cristal key={i}>
             <Esqueleto alto={18} ancho="55%" />
@@ -292,7 +311,7 @@ export function ReviewScreen() {
   if (state.phase !== "READY" || !state.review) {
     const help =
       state.phase === "OFFLINE"
-        ? "Sin conexión no se puede revisar nada: la cola vive en el servidor."
+        ? "Sin conexión no se puede decidir nada: lo pendiente vive en el servidor."
         : null;
     return (
       <EstadoCentro
@@ -302,6 +321,7 @@ export function ReviewScreen() {
         alerta
       >
         <Btn label="Reintentar" lee onPress={() => void controller.load()} disabled={state.busy} />
+        {onBack && <Btn label={VOLVER} lee onPress={onBack} disabled={false} />}
       </EstadoCentro>
     );
   }
@@ -311,7 +331,11 @@ export function ReviewScreen() {
   const fundCount = review.fund?.length ?? 0;
   // Lo mismo con los avisos de préstamos (encargo 006): se resuelven en el PC.
   const loanCount = review.loans?.length ?? 0;
+  // Y con lo que propone el asistente (023): se acepta o se descarta en el PC.
+  const assistantCount = review.assistant ?? 0;
+  const enElPc = fundCount + loanCount + assistantCount > 0;
   const empty =
+    !enElPc &&
     review.uncategorized.length === 0 &&
     review.pending.length === 0 &&
     review.transfers.length === 0 &&
@@ -321,15 +345,16 @@ export function ReviewScreen() {
   const cabecera = (
     <View style={styles.cabecera}>
       <View style={styles.cabeza}>
-        <Titulo />
+        <Titulo onBack={onBack} />
       </View>
       <MonthBar
         months={review.months}
+        total={decideCount(review)}
         selected={state.month}
         disabled={state.busy}
         onSelect={(month) => void controller.setMonth(month)}
       />
-      {state.message && (
+      {state.message && state.undo === null && (
         <Text style={[tx.fuerte, { color: t.c.jade }]} accessibilityLiveRegion="polite">
           {state.message}
         </Text>
@@ -350,6 +375,15 @@ export function ReviewScreen() {
             fundCount === 1
               ? "1 aviso del fondo: resuélvelo en el PC"
               : `${fundCount} avisos del fondo: resuélvelos en el PC`
+          }
+        />
+      )}
+      {assistantCount > 0 && (
+        <Banda
+          texto={
+            assistantCount === 1
+              ? "1 propuesta del asistente: resuélvela en el PC"
+              : `${assistantCount} propuestas del asistente: resuélvelas en el PC`
           }
         />
       )}
@@ -384,13 +418,14 @@ export function ReviewScreen() {
                 icono="fact_check"
                 frase={
                   state.month
-                    ? `No queda nada por revisar en ${monthLabel(state.month)}.`
-                    : "Lo tienes todo al día. Cuando entre algo que no sepa clasificar, lo verás aquí."
+                    ? `No queda nada por decidir en ${monthLabel(state.month)}.`
+                    : "Lo tienes todo al día. Cuando haya algo que decidir, lo verás aquí."
                 }
               />
             </View>
           ) : undefined
         }
+        refreshControl={refresco}
         contentContainerStyle={styles.contenidoLista}
         onScroll={alDesplazar}
         scrollEventThrottle={16}
@@ -398,7 +433,15 @@ export function ReviewScreen() {
         windowSize={5}
         removeClippedSubviews={Platform.OS === "android"}
       />
-      <BarraSuperior titulo="Revisión" visible={fuera} />
+      <BarraSuperior titulo={DECIDE_TITLE} visible={fuera} />
+      {/* Lo que se puede deshacer flota sobre la lista: arriba no se vería al elegir abajo (023). */}
+      {state.message && state.undo !== null && (
+        <Aviso
+          texto={state.message}
+          onClose={controller.closeMessage}
+          accion={{ label: REVIEW_TEXTS.undo, onPress: () => void controller.undo() }}
+        />
+      )}
 
       {picking && (
         <CategorySheet
@@ -533,12 +576,17 @@ function Fila(props: {
   }
 }
 
-function Titulo() {
+const VOLVER = "Volver a Movimientos";
+
+function Titulo({ onBack }: { onBack?: (() => void) | undefined }) {
   const tx = texto(useTema());
   return (
-    <Text style={tx.pantalla} accessibilityRole="header">
-      Revisión
-    </Text>
+    <>
+      {onBack && <Pildora label={VOLVER} onPress={onBack} style={styles.volver} />}
+      <Text style={tx.pantalla} accessibilityRole="header">
+        {DECIDE_TITLE}
+      </Text>
+    </>
   );
 }
 
@@ -637,7 +685,8 @@ function NotificationCard(props: {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  cabeza: { paddingTop: 4 },
+  cabeza: { paddingTop: 4, gap: 6 },
+  volver: { alignSelf: "flex-start" },
   content: {
     paddingHorizontal: HUECO.pantalla,
     paddingTop: 8,

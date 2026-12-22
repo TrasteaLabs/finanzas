@@ -214,6 +214,24 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
     expect(await screen.findByText("Streamflix")).toBeTruthy();
   });
 
+  it("«No es un recibo» lo dice con «Deshacer», y deshacerlo vuelve a pedir el mes (023)", async () => {
+    const user = userEvent.setup();
+    const { calls } = show({
+      "GET /api/bills/tel": detail(),
+      "DELETE /api/bills/tel?dismiss=1": { ok: true, undo: "u9" },
+      "POST /api/undo/u9": { ok: true },
+    });
+    await user.click(await screen.findByRole("button", { name: /Movitel telecom.*Pendiente/ }));
+    await user.click(await screen.findByRole("button", { name: "No es un recibo" }));
+    expect(await screen.findByText("«Movitel telecom» ya no es un recibo.")).toBeTruthy();
+    const pedidos = () => calls.filter((c) => c.key === "GET /api/bills").length;
+    await waitFor(() => expect(pedidos()).toBe(2));
+    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(pedidos()).toBe(3));
+    expect(calls.some((c) => c.key === "POST /api/undo/u9")).toBe(true);
+    expect(screen.queryByText("«Movitel telecom» ya no es un recibo.")).toBeNull();
+  });
+
   it("un cargo pagado a otra fecha dice cuándo tocaba", async () => {
     show({ "GET /api/bills": month({ bills: [paid({ paidOn: "2026-11-03" })] }) });
     expect(await screen.findByText(/tocaba el 1 nov/)).toBeTruthy();
@@ -253,6 +271,24 @@ describe("Recibos: pestañas (014)", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: /^Casa/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Luz sur/ })).toBeTruthy());
     expect(screen.queryByRole("button", { name: /Tele inventada/ })).toBeNull();
+    window.location.hash = "";
+  });
+
+  it("`recibo` en la URL abre su hoja, y al cerrarla se quita de la dirección (023)", async () => {
+    window.location.hash = "#/recibos?ver=todos&recibo=late";
+    show({ "GET /api/bills/late": detail() });
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    await userEvent.setup().keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.hash).toBe("#/recibos?ver=todos");
+    window.location.hash = "";
+  });
+
+  it("un `recibo` que no está en el mes deja la lista sin más (023)", async () => {
+    window.location.hash = "#/recibos?recibo=no-esta";
+    show();
+    expect(await screen.findByText("Queda por pagar")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
     window.location.hash = "";
   });
 });

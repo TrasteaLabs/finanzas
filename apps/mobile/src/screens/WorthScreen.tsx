@@ -47,6 +47,7 @@ import {
 } from "../cristal";
 import { CifraTocable, HojaExplica } from "../explica";
 import type { Result } from "../http";
+import { useAlTocarSuPestana, useRefresco } from "../refresco";
 
 export interface WorthScreenProps {
   /** Pide el patrimonio al servidor (en la app, `GET /api/net-worth`). */
@@ -55,7 +56,7 @@ export interface WorthScreenProps {
   onFicha: (id: string) => void;
   /** Las cuentas una a una (`GET /api/accounts`); sin él, «Cuentas» es una sola fila con la suma. */
   cargarCuentas?: () => Promise<Result<AccountsResponse>>;
-  /** Abre los movimientos de una cuenta (en la web del PC: el móvil no tiene Movimientos). */
+  /** Abre los movimientos de una cuenta (023). */
   onCuenta?: (id: string) => void;
   /** Abrir ya en la zona «Debo» (la ficha Préstamos del gasto de Inicio, 015). */
   zona?: "debo";
@@ -302,7 +303,6 @@ function ZonaCuentas({
   onFicha: (id: string) => void;
   onCuenta: ((id: string) => void) | undefined;
 }) {
-  const tx = texto(useTema());
   const item = w.assets.find((a) => a.kind === "ACCOUNTS");
   // Por id, como /api/net-worth: los PIAS sin valor o el fondo sin precio no traen `marketValueCents`.
   const filas = cuentas?.filter((a) => !INVESTMENT_ACCOUNT_IDS.includes(a.id)) ?? null;
@@ -322,9 +322,6 @@ function ZonaCuentas({
               {...(onCuenta ? { onPress: () => onCuenta(a.id) } : {})}
             />
           ))}
-      {filas !== null && onCuenta && (
-        <Text style={tx.pie}>Sus movimientos se abren en la web del PC.</Text>
-      )}
     </Cristal>
   );
 }
@@ -404,10 +401,11 @@ export function WorthScreen({
     | { status: "ok"; w: NetWorthResponse }
   >({ status: "loading" });
   const vez = useRef(0);
-  const pedir = useCallback(() => {
+  // Con cifras delante no se vacía: ni al pedirlas otra vez ni si esa vez falla (023).
+  const pedir = useCallback((): Promise<void> => {
     const esta = ++vez.current;
-    setEstado({ status: "loading" });
-    void cargar()
+    setEstado((antes) => (antes.status === "ok" ? antes : { status: "loading" }));
+    return cargar()
       .then((r) =>
         r.ok
           ? { status: "ok" as const, w: r.data }
@@ -418,38 +416,44 @@ export function WorthScreen({
         cause: e instanceof Error ? e.message : String(e),
       }))
       .then((s) => {
-        if (esta === vez.current) setEstado(s);
+        if (esta !== vez.current) return;
+        setEstado((antes) => (s.status === "error" && antes.status === "ok" ? antes : s));
       });
   }, [cargar]);
-  useEffect(pedir, [pedir]);
   const [cuentas, setCuentas] = useState<readonly AccountSummary[] | null>(null);
-  useEffect(() => {
-    if (!cargarCuentas) return;
-    let vivo = true;
-    void cargarCuentas()
-      .then((r) => {
-        if (vivo && r.ok) setCuentas(r.data.accounts);
-      })
-      .catch(() => undefined);
-    return () => {
-      vivo = false;
-    };
+  const pedirCuentas = useCallback(async () => {
+    const r = await cargarCuentas?.().catch(() => null);
+    if (r?.ok) setCuentas(r.data.accounts);
   }, [cargarCuentas]);
+  useEffect(() => {
+    void pedir();
+  }, [pedir]);
+  useEffect(() => {
+    void pedirCuentas();
+  }, [pedirCuentas]);
+  const refresco = useRefresco(() => Promise.all([pedir(), pedirCuentas()]));
   const { fuera, alDesplazar } = useTituloFuera();
   /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
   const [explica, setExplica] = useState<Explanation | null>(null);
-  const alIrDeParte = (t: ExplainTarget): (() => void) | null =>
-    t.kind === "loan"
-      ? () => {
-          setExplica(null);
-          onFicha(t.id);
-        }
-      : null;
+  const alIrDeParte = (t: ExplainTarget): (() => void) | null => {
+    const con = (hacer: () => void) => () => {
+      setExplica(null);
+      hacer();
+    };
+    if (t.kind === "loan") return con(() => onFicha(t.id));
+    if (t.kind === "account" && onCuenta) return con(() => onCuenta(t.id));
+    return null;
+  };
   const w = estado.status === "ok" ? estado.w : null;
   // 015: con `zona="debo"`, se baja hasta «Debo» cada vez que se coloca (las cuentas pueden llegar
   // después y empujarla hacia abajo), hasta que la persona arrastra la lista ella misma.
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
   const movida = useRef(false);
+  useAlTocarSuPestana(() => {
+    movida.current = true;
+    setExplica(null);
+    lista.current?.scrollTo({ y: 0 });
+  });
   const alColocarDebo = (y: number) => {
     if (zona !== "debo" || movida.current) return;
     lista.current?.scrollTo({ y: Math.max(0, y - 8), animated: false });
@@ -460,6 +464,7 @@ export function WorthScreen({
     <View style={styles.flex}>
       <ScrollView
         ref={lista}
+        refreshControl={refresco}
         contentContainerStyle={styles.lista}
         testID="patrimonio"
         onScroll={alDesplazar}
@@ -478,7 +483,7 @@ export function WorthScreen({
               <Text style={[tx.sub, styles.centrado]}>
                 {TEXTS.errorText} ({estado.cause})
               </Text>
-              <Pildora label={TEXTS.retry} variante="prim" onPress={pedir} />
+              <Pildora label={TEXTS.retry} variante="prim" onPress={() => void pedir()} />
             </EstadoCentro>
           </Cristal>
         )}

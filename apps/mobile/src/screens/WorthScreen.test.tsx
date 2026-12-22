@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, AppState } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { patrimonio, prestamo } from "../home/fixtures";
 import type { Result } from "../http";
@@ -398,7 +398,27 @@ describe("Patrimonio: la zona «Cuentas» (013)", () => {
     expect(screen.queryAllByText("PIAS de prueba")).toEqual([]);
     fireEvent.click(screen.getByText("Tarjeta"));
     expect(onCuenta).toHaveBeenCalledWith("tarjeta");
-    expect(hasText("Sus movimientos se abren en la web del PC.").length).toBe(1);
+    expect(screen.queryByText(/movimientos se abren en la web/)).toBeNull();
+  });
+
+  it("al volver a la app pide otra vez sin vaciarse; si falla, se queda lo que había (023)", async () => {
+    const oyentes: ((s: string) => void)[] = [];
+    vi.spyOn(AppState, "addEventListener").mockImplementation(((
+      _: string,
+      f: (s: string) => void,
+    ) => {
+      oyentes.push(f);
+      return { remove: () => undefined };
+    }) as never);
+    const cargar = vi.fn().mockResolvedValueOnce(ok(patrimonio())).mockResolvedValue(mal("no"));
+    await pintar(cargar);
+    await waitFor(() => hasText("Debo 142.518 €"));
+    await act(async () => {
+      for (const f of oyentes) f("active");
+      expect(screen.queryByLabelText("Cargando Patrimonio")).toBeNull();
+    });
+    expect(cargar).toHaveBeenCalledTimes(2);
+    hasText("Debo 142.518 €");
   });
 
   it("si las cuentas no llegan, queda la suma en una sola fila", async () => {

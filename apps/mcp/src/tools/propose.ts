@@ -12,7 +12,7 @@ import {
 import type { ToolSpec } from "./spec";
 
 const PENDING_NOTE =
-  "Queda pendiente en la cola de la web («Propuestas de Claude»): no cambia nada hasta que el usuario la acepte.";
+  "Queda pendiente en la web, en Movimientos > «Por decidir» («Propuestas de Claude»): no cambia nada hasta que el usuario la acepte.";
 
 export const proposeTools: readonly ToolSpec[] = [
   {

@@ -54,6 +54,7 @@ import {
   FlowResponse,
   OkResponse,
   PaydayCandidatesResponse,
+  RemoveBillResponse,
   ReviewEntryResponse,
 } from "@finanzas/schema/api";
 import { z } from "zod";
@@ -391,7 +392,12 @@ export function mergeBills(api: Api, id: string, otherId: string) {
 
 /** Quita un recibo; con `dismiss`, «No es un recibo» (no vuelve a proponerse). */
 export function deleteBill(api: Api, id: string, dismiss = false) {
-  return api.send("DELETE", `${billPath(id)}${dismiss ? "?dismiss=1" : ""}`, OkResponse);
+  return api.send("DELETE", `${billPath(id)}${dismiss ? "?dismiss=1" : ""}`, RemoveBillResponse);
+}
+
+/** Deshace lo último que se hizo de un toque (`POST /api/undo/:id`, encargo 023). */
+export function undoAction(api: Api, id: string) {
+  return api.send("POST", `/api/undo/${encodeURIComponent(id)}`, OkResponse);
 }
 
 /** Descarta una propuesta (`POST /api/bills/proposals/dismiss`). */
@@ -486,6 +492,13 @@ export function undismissAlert(api: Api, id: number) {
 /** Aviso a la insignia de «Inicio» de que los avisos importantes cambiaron (tras «Entendido»…). */
 export const ALERTS_CHANGED = "finanzas:alerts-changed";
 export const notifyAlertsChanged = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
+
+/**
+ * Aviso de que cambió un movimiento o algo de «Por decidir» (023): el número del menú, la zona y la
+ * lista vuelven a pedir lo suyo en el acto, sin esperar a cambiar de pantalla.
+ */
+export const ENTRIES_CHANGED = "finanzas:entries-changed";
+export const notifyEntriesChanged = () => window.dispatchEvent(new Event(ENTRIES_CHANGED));
 
 // --- Objetivos, cuenta común y techo (encargo 010, P3) -----------------------------------------
 

@@ -28,6 +28,15 @@ export function fundTotalCents(db: Db, today: string): number | null {
   return p.contributedCents + p.plannedCents + (p.gainCents ?? 0);
 }
 
+/** Las cuentas para las pantallas, cada una con lo que cuenta en el saldo total (023). */
+export function accountsWithTotal(db: Db, today: string, manifest?: Manifest): AccountSummary[] {
+  const fund = fundTotalCents(db, today);
+  return accountSummaries(db, manifest, today).map((a) => ({
+    ...a,
+    inTotalCents: moneyValueOf(a, fund),
+  }));
+}
+
 /** El saldo total de hoy. */
 export function totalNow(db: Db, today: string, manifest?: Manifest): number {
   const fund = fundTotalCents(db, today);

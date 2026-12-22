@@ -1,7 +1,7 @@
 import type { UncategorizedGroup } from "@finanzas/schema/api";
 import { describe, expect, it } from "vitest";
 import { createReviewClient } from "./client";
-import { createReviewController, monthOptions, reviewTotal } from "./controller";
+import { createReviewController, monthOptions } from "./controller";
 import { categories, correction, emptyReview, entry, group, review, transfer } from "./fixtures";
 
 const json = (body: unknown, status = 200) =>
@@ -54,6 +54,44 @@ describe("estado de la cola", () => {
     expect(s.categories).toHaveLength(3);
     expect(s.busy).toBe(false);
     expect(calls).toEqual(["/api/review", "/api/categories"]);
+  });
+
+  it("volver a pedir no quita lo que se ve; si falla, dice por qué (023)", async () => {
+    let cola: unknown = review;
+    const { controller, setOffline } = setup({
+      respond: (path) => (path === "/api/review" ? json(cola) : undefined),
+    });
+    await controller.load();
+    const fases = new Set<string>();
+    controller.subscribe(() => fases.add(controller.getState().phase));
+    cola = emptyReview;
+    await controller.reload();
+    expect(controller.getState().review?.uncategorized).toHaveLength(0);
+    setOffline(true);
+    await controller.reload();
+    expect(controller.getState()).toMatchObject({ phase: "READY", busy: false });
+    expect(controller.getState().error).not.toBeNull();
+    setOffline(false);
+    await controller.reload();
+    expect(controller.getState().error).toBeNull();
+    expect([...fases]).toEqual(["READY"]);
+  });
+
+  it("lo que se decide mientras se vuelve a pedir no se pierde ni lo pisa lo que llega tarde (023)", async () => {
+    const { controller, calls } = setup();
+    await controller.load();
+    const tarde = controller.reload();
+    expect(controller.getState().busy).toBe(false);
+    await controller.correct(theGroup, "super");
+    await tarde;
+    expect(actionCalls(calls)).toHaveLength(1);
+    expect(controller.getState().review?.uncategorized).toHaveLength(0);
+    // Durante la primera carga no se pide otra a la vez.
+    const otro = setup();
+    const primera = otro.controller.load();
+    await otro.controller.reload();
+    await primera;
+    expect(otro.calls.filter((c) => c === "/api/review")).toHaveLength(1);
   });
 
   it("avisa a los suscritos y deja de avisar al darse de baja", async () => {
@@ -146,6 +184,49 @@ describe("estado de la cola", () => {
     );
     expect(s.review?.uncategorized).toEqual([]);
     expect(s.busy).toBe(false);
+  });
+
+  it("lo corregido se puede deshacer una vez: vuelve a la cola y el aviso deja de ofrecerlo (023)", async () => {
+    let deshecho = false;
+    const { controller, calls } = setup({
+      respond: (p) => {
+        if (p.endsWith("/correct")) return json({ ...correction, undo: "u1" });
+        if (p === "/api/undo/u1") {
+          deshecho = true;
+          return json({ ok: true });
+        }
+        return p === "/api/review" && deshecho ? json(review) : undefined;
+      },
+    });
+    await controller.load();
+    await controller.undo();
+    expect(calls.some((c) => c.startsWith("/api/undo"))).toBe(false);
+    await controller.correct(theGroup, "super");
+    expect(controller.getState().undo).toBe("u1");
+    await controller.undo();
+    expect(controller.getState()).toMatchObject({
+      message: "Deshecho: vuelve a «Por decidir».",
+      undo: null,
+    });
+    expect(controller.getState().review?.uncategorized).toHaveLength(1);
+    await controller.undo();
+    expect(calls.filter((c) => c === "/api/undo/u1")).toHaveLength(1);
+  });
+
+  it("si ya no se puede deshacer, lo dice con la frase del servidor (023)", async () => {
+    const { controller } = setup({
+      respond: (p) => {
+        if (p.endsWith("/correct")) return json({ ...correction, undo: "u1" });
+        return p === "/api/undo/u1" ? json({ error: "Ya no se puede." }, 409) : undefined;
+      },
+    });
+    await controller.load();
+    await controller.correct(theGroup, "super");
+    await controller.undo();
+    expect(controller.getState()).toMatchObject({ error: "Ya no se puede.", undo: null });
+    await controller.correct(theGroup, "super");
+    controller.closeMessage();
+    expect(controller.getState()).toMatchObject({ message: null, undo: null });
   });
 
   it("corregir sin regla lo dice", async () => {
@@ -266,11 +347,6 @@ describe("estado de la cola", () => {
 });
 
 describe("ayudas", () => {
-  it("reviewTotal suma los meses", () => {
-    expect(reviewTotal(review)).toBe(3);
-    expect(reviewTotal(emptyReview)).toBe(0);
-  });
-
   it("monthOptions mantiene el mes elegido con (0) y ordena de más reciente a más antiguo", () => {
     const months = [
       { month: "2026-09", count: 1 },

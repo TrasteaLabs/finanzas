@@ -1,4 +1,4 @@
-import { MUELLES } from "@finanzas/panel";
+import { entriesLabel, MUELLES } from "@finanzas/panel";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef } from "react";
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -17,11 +17,11 @@ export interface Pestana<Id extends string> {
   id: Id;
   label: string;
   icono: IconoName;
-  /** El número de la insignia (Revisión, Inicio); sin insignia si es 0 o no está. */
+  /** El número de la insignia (Movimientos, Inicio); sin insignia si es 0 o no está. */
   numero?: number;
   /** `neutro`: la insignia en tinta invertida (los avisos de Inicio); sin él, canela (lo que pide decidir). */
   tono?: "neutro";
-  /** El nombre accesible con la insignia («Inicio, 2 avisos importantes»); sin él, «<nombre>, N por revisar». */
+  /** El nombre accesible con la insignia («Inicio, 2 avisos importantes»); sin él, «<nombre>, N por decidir». */
   etiqueta?: string;
 }
 
@@ -49,6 +49,7 @@ export function BarraPestanas<Id extends string>({
 }: {
   pestanas: readonly Pestana<Id>[];
   elegida: Id;
+  /** También al tocar la que ya se ve: su pantalla vuelve a su portada (023). */
   onChange: (id: Id) => void;
 }) {
   const soloLaElegida = useWindowDimensions().fontScale >= LETRA_MUY_GRANDE;
@@ -68,7 +69,6 @@ export function BarraPestanas<Id extends string>({
             on={p.id === elegida}
             rotulo={!soloLaElegida || p.id === elegida}
             onPress={() => {
-              if (p.id === elegida) return;
               void Haptics.selectionAsync().catch(() => undefined);
               onChange(p.id);
             }}
@@ -124,7 +124,7 @@ function Boton<Id extends string>({
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityLabel={
-        numero > 0 ? (pestana.etiqueta ?? `${pestana.label}, ${numero} por revisar`) : pestana.label
+        numero > 0 ? (pestana.etiqueta ?? entriesLabel(pestana.label, numero)) : pestana.label
       }
       accessibilityState={{ selected: on }}
       style={styles.tab}
@@ -187,7 +187,8 @@ const styles = StyleSheet.create({
   pildora: { ...StyleSheet.absoluteFill, borderRadius: 16, backgroundColor: PILDORA_NAV },
   insignia: {
     position: "absolute",
-    top: -4,
+    // Sin salirse por arriba: la pestaña recorta lo que asoma (la onda al tocar) y la partía.
+    top: 0,
     right: -2,
     minWidth: 18,
     height: 18,

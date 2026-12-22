@@ -100,7 +100,14 @@ test("sin servidor la web abre con lo último, avisa y no deja escribir; al volv
     .toBe(true);
 
   // Se recorre cada sección: cada lectura queda en la caja.
-  for (const ruta of ["patrimonio", "recibos", "cola", "ajustes", "ajustes/plan", "inicio"]) {
+  for (const ruta of [
+    "patrimonio",
+    "recibos",
+    "movimientos",
+    "ajustes",
+    "ajustes/plan",
+    "inicio",
+  ]) {
     await page.goto(`${BASE}/#/${ruta}`);
     await page.waitForLoadState("networkidle");
     // Ajustes carga sus apartados por separado: se espera a ellos antes de seguir.

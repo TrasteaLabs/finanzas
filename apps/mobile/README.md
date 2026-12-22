@@ -4,10 +4,10 @@ App móvil con **Expo** (React Native + TypeScript). Una sola base de código pa
 
 Qué hace:
 
-- **Revisión** táctil de lo que el servidor no ha sabido categorizar (Android e iOS).
+- **Movimientos**, con su buscador y sus filtros, y arriba **Por decidir**, lo que el servidor no ha sabido categorizar (Android e iOS).
 - **Ajustes:** dirección y token del servidor (en `expo-secure-store`, el token enmascarado), «Probar conexión», permiso de avisos y **Banco** (conectar y renovar Enable Banking, con avisos de caducidad).
 - **Widgets nativos** de saldos y gasto (`modules/finance-widgets`, Kotlin; hablan solos con el servidor).
-- Avisos en la banda de arriba (`src/sync/notices.ts`): servidor sin configurar, token rechazado, cosas por revisar y avisos del banco. Al abrir, al volver al primer plano y en segundo plano (`expo-background-task`, como pronto cada 15 min) se refrescan los widgets y el estado del banco (`refreshNow()` en `src/device.ts`).
+- Avisos en la banda de arriba (`src/sync/notices.ts`): servidor sin configurar, token rechazado y avisos del banco. Al abrir, al volver al primer plano y en segundo plano (`expo-background-task`, como pronto cada 15 min) se refrescan los widgets y el estado del banco (`refreshNow()` en `src/device.ts`).
 
 **Sin lector de notificaciones ni efectivo** desde el encargo 004: los movimientos llegan del banco por la API y por extractos. El lector (`NotificationListenerService`, filtro de OTP, lista blanca), la cola local y Efectivo están guardados, fuera de la compilación, en [`reserva/lector-notificaciones/`](../../reserva/lector-notificaciones/LEEME.md), con los pasos para volver a meterlos.
 

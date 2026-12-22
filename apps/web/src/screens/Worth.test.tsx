@@ -454,4 +454,14 @@ describe("Worth: la zona «Cuentas» (013)", () => {
     renderWithApi(<Worth />, api);
     expect(await screen.findByRole("heading", { name: "Inversiones" })).toBeTruthy();
   });
+
+  it("sin cuentas, dice que se dan de alta en Ajustes > Cuentas y lleva allí (023)", async () => {
+    const { api } = fakeApi({
+      "GET /api/net-worth": worth(),
+      "GET /api/accounts": { accounts: [] },
+    });
+    renderWithApi(<Worth />, api);
+    const link = await screen.findByRole("link", { name: "Ajustes > Cuentas" });
+    expect(link.getAttribute("href")).toBe("#/ajustes/cuentas");
+  });
 });

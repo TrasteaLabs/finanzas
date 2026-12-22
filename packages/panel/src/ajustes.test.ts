@@ -5,18 +5,16 @@ import {
   estadoBancos,
   estadoCuentas,
   estadoPrivacidad,
-  estadoRevision,
   GRUPOS_AJUSTES,
 } from "./ajustes";
 
 describe("la portada de Ajustes", () => {
-  it("tres grupos y nueve entradas, en este orden y sin repetir", () => {
-    expect(GRUPOS_AJUSTES.map((g) => g.titulo)).toEqual(["Tu dinero", "Tus movimientos", "La app"]);
+  it("dos grupos y ocho entradas, en este orden y sin repetir", () => {
+    expect(GRUPOS_AJUSTES.map((g) => g.titulo)).toEqual(["Tu dinero", "La app"]);
     expect(ENTRADAS_AJUSTES.map((e) => e.titulo)).toEqual([
       "Cuentas",
       "Bancos",
       "Importar un extracto",
-      "Movimientos",
       "Categorías y reglas",
       "El mes y el techo",
       "Avisos",
@@ -53,9 +51,7 @@ describe("estados de la portada", () => {
     );
   });
 
-  it("revisión, avisos y privacidad", () => {
-    expect(estadoRevision(0)).toBe("Nada por revisar");
-    expect(estadoRevision(12)).toBe("12 por revisar");
+  it("avisos y privacidad", () => {
     expect(
       estadoAvisos({
         enabled: { A: true, B: false, C: true },

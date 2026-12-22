@@ -30,6 +30,21 @@ export type ConnectionResult =
       message: string;
     };
 
+/** El estado de verdad de la conexión, en una línea, para la portada de Ajustes (023). */
+export function connectionState(result: ConnectionResult): string {
+  if (result.ok) return "Conectado";
+  switch (result.reason) {
+    case "NO_ADDRESS":
+      return "Falta la dirección";
+    case "UNREACHABLE":
+      return "No contesta";
+    case "UNAUTHORIZED":
+      return "Contesta, pero no acepta el token";
+    case "UNEXPECTED":
+      return "Contesta algo que no entiendo";
+  }
+}
+
 /** «Probar conexión»: `/health` (sin token) y `GET /api/ingest/status` (con token). */
 export async function testConnection(deps: {
   baseUrl: string;

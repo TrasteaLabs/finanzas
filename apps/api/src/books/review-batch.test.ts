@@ -55,6 +55,7 @@ describe("aceptar un grupo entero (POST /api/review/accept-batch)", () => {
       entries: 3,
       rulesCreated: 2,
       rulesUpdated: 0,
+      undo: expect.any(String),
     });
     expect((await queue()).uncategorized.map((g) => g.merchant)).toEqual(["TIENDA TRES"]);
     const rules = RulesResponse.parse((await api.get("/api/rules")).body).rules;
@@ -169,7 +170,7 @@ describe("insignia", () => {
       ["05/03/2026", "TIENDA TRES", "-30,00"],
     ]);
     const q = await queue();
-    expect(q.months.reduce((n, m) => n + m.count, 0)).toBe(4);
+    expect(q.months.reduce((n, m) => n + m.count, 0)).toBe(2);
     expect(q.decisions).toBe(2);
     expect(reviewPendingCount(db)).toBe(2);
   });

@@ -59,8 +59,12 @@ function factoryWith(validToken: string) {
             matches: [],
             notifications: [],
             months: [{ month: "2026-11", count: 3 }],
+            decisions: 3,
+            total: 3,
           };
         if (path === "/api/panel") return EMPTY_PANEL;
+        if (path === "/api/stats/review-rate") return [];
+        if (path === "/api/proposals") return { entries: [], rules: [] };
         if (path === "/api/reports/flow")
           return {
             period: {
@@ -255,21 +259,35 @@ describe("App", () => {
     expect(tokenStore.get()).toBeNull();
   });
 
-  it("abre en Inicio; el raíl tiene cinco secciones (013), y Revisión lleva su número", async () => {
+  it("abre en Inicio; el raíl tiene cinco secciones (023), y Movimientos lleva lo que hay por decidir", async () => {
     tokenStore.set("bueno");
     render(<App apiFactory={factoryWith("bueno")} />);
     await waitFor(() => expect(screen.getByText("Aún no hay ninguna cuenta")).toBeTruthy());
     const rail = screen.getByRole("navigation", { name: "Secciones" });
     const links = Array.from(rail.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(links).toEqual(["#/inicio", "#/patrimonio", "#/recibos", "#/cola", "#/ajustes"]);
+    expect(links).toEqual(["#/inicio", "#/movimientos", "#/recibos", "#/patrimonio", "#/ajustes"]);
     // Cada una con su icono, distinto de los demás.
     const iconos = Array.from(rail.querySelectorAll("a svg path")).map((p) => p.getAttribute("d"));
     expect(new Set(iconos).size).toBe(5);
     expect(screen.getByRole("link", { name: "Inicio" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("link", { name: /Dashboard/ })).toBeNull();
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: /Revisión/ }).textContent).toContain("3"),
+      expect(
+        screen.getByRole("link", { name: "Movimientos, 3 por decidir" }).textContent,
+      ).toContain("3"),
     );
+  });
+
+  it("#/cola (la de antes) lleva a Movimientos con «Por decidir» abierto (023)", async () => {
+    tokenStore.set("bueno");
+    window.location.hash = "#/cola";
+    render(<App apiFactory={factoryWith("bueno")} />);
+    await waitFor(() => expect(window.location.hash).toBe("#/movimientos?decidir=1"));
+    const abrir = await screen.findByRole("button", { name: /Por decidir/ });
+    expect(abrir.getAttribute("aria-expanded")).toBe("true");
+    // El mismo número en el menú y en la zona.
+    expect((await screen.findByTestId("review-count")).textContent).toBe("3");
+    expect(await screen.findByRole("link", { name: "Movimientos, 3 por decidir" })).toBeTruthy();
   });
 
   it("«Inicio» lleva la insignia con los avisos importantes y los dice en su etiqueta; «Ajustes» abre", async () => {
@@ -319,7 +337,7 @@ describe("App", () => {
   it("lo que salió del raíl y las páginas de Ajustes se abren y encienden la sección de la que cuelgan (013, 021)", async () => {
     tokenStore.set("bueno");
     for (const [hash, title, parent] of [
-      ["#/movimientos", "Movimientos", "Ajustes"],
+      ["#/movimientos", "Movimientos", "Movimientos"],
       ["#/importar", "Importar", "Ajustes"],
       ["#/banco", "Bancos", "Ajustes"],
       ["#/categorias", "Categorías y reglas", "Ajustes"],
@@ -335,9 +353,9 @@ describe("App", () => {
       await waitFor(() =>
         expect(screen.getAllByRole("heading", { name: title }).length).toBeGreaterThan(0),
       );
-      expect(screen.getByRole("link", { name: parent }).getAttribute("aria-current"), hash).toBe(
-        "page",
-      );
+      // «Movimientos» puede llevar ya su número en el nombre.
+      const seccion = screen.getByRole("link", { name: new RegExp(`^${parent}(,|$)`) });
+      expect(seccion.getAttribute("aria-current"), hash).toBe("page");
       view.unmount();
     }
   });

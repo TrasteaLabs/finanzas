@@ -1,12 +1,11 @@
 import {
   type EntradaAjustesId,
   estadoPrivacidad,
-  estadoRevision,
   GRUPOS_AJUSTES,
   SELLO,
   versionTexto,
 } from "@finanzas/panel";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Linking, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import {
   BARRA_ALTO,
@@ -25,9 +24,12 @@ import {
 import { notificationPermission, requestNotificationPermission, settingsStore } from "../device";
 import { CuentaComunAjustes, type PlanApi } from "../home/CuentaComun";
 import { type MesApi, MesEmpieza } from "../home/Periodo";
+import type { PaginaAjustes } from "../home/sections";
 import { TechoAjuste, type TechoApi } from "../home/Techo";
 import { usePrivacy } from "../privacy";
-import { maskToken, normalizeBaseUrl, testConnection } from "../sync/connection";
+import { useAlTocarSuPestana, useAlVolverALaApp } from "../refresco";
+import { useConexion } from "../sinServidor/conexion";
+import { connectionState, maskToken, normalizeBaseUrl, testConnection } from "../sync/connection";
 import { permissionState } from "./alerts/AlertsCards";
 import { BankSection } from "./BankSection";
 
@@ -42,19 +44,21 @@ type Props = {
   periodo?: MesApi;
   techo?: TechoApi;
   plan?: PlanApi;
-  /** Abre una pantalla de la web del PC (Cuentas, Importar, Categorías, Movimientos, el asistente). */
+  /** Abre una pantalla de la web del PC (Cuentas, Importar, Categorías, el asistente). */
   abrirWeb?: (path: string) => void;
-  /** Lo que espera en Revisión: el estado de «Movimientos». */
-  pendientes?: number;
   /** Los estados que hay que pedir al servidor (cuentas y bancos). */
   cargarEstados?: () => Promise<EstadosAjustes>;
+  /** La página con la que se abre (Bancos, desde una banda o una notificación; 023). */
+  abrir?: PaginaAjustes;
+  /** Se ha vuelto a la portada: la próxima vez ya no se abre esa página sola. */
+  onPortada?: () => void;
 };
 
 /** Lo que vive en la web del PC y se abre allí desde la portada (021, como en la web). */
 export const EN_LA_WEB: Partial<Record<EntradaAjustesId, string>> = {
   cuentas: "#/ajustes/cuentas",
   importar: "#/importar",
-  movimientos: "#/movimientos",
+
   categorias: "#/categorias",
   asistente: "#/ajustes/asistente",
 };
@@ -91,8 +95,9 @@ export function SettingsScreen({
   techo,
   plan,
   abrirWeb,
-  pendientes,
   cargarEstados,
+  abrir: inicial,
+  onPortada,
 }: Props) {
   const privacidad = usePrivacy();
   const t = useTema();
@@ -105,20 +110,44 @@ export function SettingsScreen({
   const [testing, setTesting] = useState(false);
   const [permiso, setPermiso] = useState<{ granted: boolean; canAskAgain: boolean } | null>(null);
   const { fuera, alDesplazar } = useTituloFuera();
-  const [abierta, setAbierta] = useState<EntradaMovil | null>(null);
+  const [abierta, setAbierta] = useState<EntradaMovil | null>(inicial ?? null);
+  useEffect(() => {
+    if (abierta === null) onPortada?.();
+  }, [abierta, onPortada]);
   const [remotos, setRemotos] = useState<EstadosAjustes>({});
+  /** Cómo está de verdad la conexión con el servidor; sin saberlo todavía, no se dice (023). */
+  const [servidor, setServidor] = useState<string | null>(null);
+  const { offline } = useConexion();
+  /** Sube al volver a la app: los estados de la portada se piden otra vez. */
+  const [vez, setVez] = useState(0);
+  useAlVolverALaApp(() => setVez((v) => v + 1));
+  const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+  useAlTocarSuPestana(() => {
+    setAbierta(null);
+    lista.current?.scrollTo({ y: 0 });
+  });
 
   // Al enseñar la portada (también al volver de una página, p. ej. tras guardar el servidor).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `vez` y `offline` hacen que se repita.
   useEffect(() => {
-    if (!cargarEstados || abierta !== null) return;
+    if (abierta !== null) return;
     let vivo = true;
-    void cargarEstados()
+    void cargarEstados?.()
       .then((e) => vivo && setRemotos(e))
+      .catch(() => undefined);
+    void settingsStore
+      .load()
+      .then(async (s) =>
+        s.token
+          ? connectionState(await testConnection({ baseUrl: s.serverUrl, token: s.token, fetch }))
+          : "Sin token guardado",
+      )
+      .then((e) => vivo && setServidor(e))
       .catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, [cargarEstados, abierta]);
+  }, [cargarEstados, abierta, vez, offline]);
 
   useEffect(() => {
     if (abierta === null) return;
@@ -172,10 +201,10 @@ export function SettingsScreen({
       : `Notificaciones ${permissionState(permiso) === "granted" ? "activadas" : "apagadas"}`;
   const estados: EstadosAjustes = {
     ...remotos,
-    ...(pendientes === undefined ? {} : { movimientos: estadoRevision(pendientes) }),
+
     ...(notificaciones === undefined ? {} : { avisos: notificaciones }),
     privacidad: estadoPrivacidad(privacidad.hidden),
-    servidor: savedToken ? "Conectado con token guardado" : "Sin token guardado",
+    ...(servidor === null ? {} : { servidor }),
   };
   const hayPlan = Boolean(periodo || techo || plan);
 
@@ -348,6 +377,7 @@ export function SettingsScreen({
   return (
     <View style={styles.flex}>
       <ScrollView
+        ref={lista}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         onScroll={alDesplazar}

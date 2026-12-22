@@ -211,6 +211,8 @@ test("La vivienda enseña lo que ya es tuyo al vincular la hipoteca, con teclado
 
   // El neto no se mueve por vincularla; la vivienda enseña lo que queda y lo que ya es tuyo.
   await page.getByRole("link", { name: "Ver la vivienda" }).click();
+  await expect(page).toHaveURL(/#\/vivienda$/);
+  await page.getByRole("link", { name: "Volver a Patrimonio" }).click();
   await expect(page).toHaveURL(/#\/patrimonio$/);
   const vivienda = page.locator(".fila-tengo", { hasText: "Vivienda" });
   await expect(vivienda).toContainText("Queda de hipoteca");

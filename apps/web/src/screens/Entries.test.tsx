@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { notifyEntriesChanged } from "../api";
 import { fakeApi, renderWithApi } from "../testUtils";
 import { Entries } from "./Entries";
+
+afterEach(() => {
+  window.location.hash = "";
+});
 
 const base = {
   type: "WITHDRAWAL",
@@ -76,8 +81,134 @@ describe("Movimientos: el periodo de la URL (010, H9)", () => {
     window.location.hash = "#/movimientos?desde=ayer&hasta=";
     const { api } = fakeApi(routes);
     renderWithApi(<Entries />, api);
-    await screen.findByText(/No hay movimientos con estos filtros/);
+    // Sin filtros y sin nada, sí es momento de importar (023).
+    await screen.findByText(/Aún no hay movimientos/);
+    expect(screen.getAllByRole("link", { name: "Importar un extracto" })).toHaveLength(2);
     expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("");
+  });
+});
+
+describe("Movimientos: lo filtrado, a la vista (023)", () => {
+  const mov = (id: string, over: object = {}) => ({
+    ...base,
+    id,
+    status: "POSTED",
+    description: `MOV ${id}`,
+    amountCents: -1000,
+    ...over,
+  });
+  type Pedido = { q?: string; categoryId?: string; cursor?: string; limit?: string };
+  const servidor = (entradas: (q: Pedido) => object) =>
+    fakeApi({
+      "GET /api/accounts": { accounts: [] },
+      "GET /api/categories": {
+        categories: [
+          { id: "comida", name: "Comida", kind: "EXPENSE", color: "#123456", archived: false },
+        ],
+      },
+      "GET /api/entries": (q: unknown) => entradas(q as Pedido),
+    });
+  const plano = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ");
+
+  it("se llega con la categoría y el mes: etiquetas con ✕, el total arriba y «Quitar filtros»", async () => {
+    window.location.hash =
+      "#/movimientos?desde=2026-11-01&hasta=2026-11-30&categoria=comida&tipo=gastos";
+    const { api, calls } = servidor((q) => ({
+      entries: q.categoryId ? [mov("a", { categoryId: "comida" })] : [mov("todo")],
+      nextCursor: null,
+      ...(q.categoryId ? { totals: { count: 1, expenseCents: 1000, incomeCents: 0 } } : {}),
+    }));
+    renderWithApi(<Entries />, api);
+    expect(plano(await screen.findByTestId("total-filtrado"))).toBe("Gasto10,00 €");
+    expect(calls.find((c) => c.key === "GET /api/entries")?.body).toMatchObject({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      categoryId: "comida",
+      flow: "EXPENSE",
+    });
+    await screen.findByRole("button", { name: "Quitar el filtro Comida" });
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el filtro Noviembre de 2026" }));
+    expect(window.location.hash).toBe("#/movimientos?categoria=comida&tipo=gastos");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
+    await screen.findByText("MOV todo");
+    expect(window.location.hash).toBe("#/movimientos");
+    expect(screen.queryByTestId("total-filtrado")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Filtros puestos" })).toBeNull();
+  });
+
+  it("busca al dejar de escribir; sin nada, ofrece quitar los filtros y no importar", async () => {
+    window.location.hash = "#/movimientos";
+    const { api, calls } = servidor((q) => ({
+      entries: q.q ? [] : [mov("a")],
+      nextCursor: null,
+    }));
+    renderWithApi(<Entries />, api);
+    await screen.findByText("MOV a");
+    const buscar = screen.getByRole("searchbox");
+    for (const value of ["l", "lu", "luz"]) fireEvent.change(buscar, { target: { value } });
+    await screen.findByText("No hay movimientos con estos filtros.");
+    expect(
+      calls.filter((c) => c.key === "GET /api/entries").map((c) => (c.body as Pedido).q ?? ""),
+    ).toEqual(["", "luz"]);
+    expect(screen.queryByText(/Importa un extracto/)).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Quitar filtros" })[1] as HTMLElement);
+    await screen.findByText("MOV a");
+    expect((buscar as HTMLInputElement).value).toBe("");
+  });
+
+  it("un cambio tras «Cargar más» cambia la fila en su sitio: ni se vacía ni vuelve a los 100", async () => {
+    window.location.hash = "#/movimientos";
+    let categoria: string | null = null;
+    const { api } = servidor((q) =>
+      q.cursor === undefined
+        ? { entries: Array.from({ length: 100 }, (_, i) => mov(`p${i}`)), nextCursor: "2" }
+        : {
+            entries: [mov("z", { effectiveDate: "2026-11-01", categoryId: categoria })],
+            nextCursor: null,
+          },
+    );
+    renderWithApi(<Entries />, api);
+    fireEvent.click(await screen.findByRole("button", { name: "Cargar más" }));
+    const fila = () => screen.getByText("MOV z").closest("button")?.textContent;
+    await screen.findByText("MOV z");
+    expect(fila()).toContain("Sin categoría");
+    categoria = "comida";
+    notifyEntriesChanged();
+    // Mientras llega lo nuevo, sigue ahí lo de antes.
+    expect(fila()).toContain("Sin categoría");
+    await waitFor(() => expect(fila()).toContain("Comida"));
+    expect(screen.getAllByTestId("fila-mov")).toHaveLength(101);
+  });
+
+  it("el total del día no suma traspasos ni lo que está fuera del análisis", async () => {
+    window.location.hash = "#/movimientos";
+    const { api } = servidor(() => ({
+      entries: [
+        mov("a"),
+        mov("b", { type: "TRANSFER", amountCents: -50000 }),
+        mov("c", { excludedFromAnalysis: true, amountCents: -7000 }),
+        mov("d", { effectiveDate: "2026-11-01", type: "TRANSFER" }),
+      ],
+      nextCursor: null,
+    }));
+    renderWithApi(<Entries />, api);
+    await screen.findByText("MOV a");
+    expect(screen.getAllByRole("heading", { level: 3 }).map(plano)).toEqual([
+      "lunes 2 nov−10,00 €",
+      "domingo 1 nov",
+    ]);
+  });
+
+  it("«Movimientos» del menú, estando ya aquí, quita los filtros", async () => {
+    window.location.hash = "#/movimientos?categoria=comida";
+    const { api } = servidor((q) => ({
+      entries: [mov(q.categoryId || "todo")],
+      nextCursor: null,
+    }));
+    renderWithApi(<Entries />, api);
+    await screen.findByText("MOV comida");
+    window.location.hash = "#/movimientos";
+    await screen.findByText("MOV todo");
   });
 });
 
@@ -134,7 +265,7 @@ describe("Movimientos: borradores", () => {
     await screen.findByText("COMPRA SUPER");
     const draftRow = screen.getByText("HAKUNA MATATA").closest("button");
     expect(draftRow?.textContent).toContain("Sin confirmar");
-    expect(draftRow?.textContent).toContain("del móvil");
+    expect(draftRow?.textContent).toContain("Del móvil");
     // Lo normal (confirmado) no se repite en cada fila.
     expect(screen.getByText("COMPRA SUPER").closest("button")?.textContent).not.toContain(
       "Sin confirmar",
@@ -264,7 +395,7 @@ describe("Movimientos: por días (014)", () => {
       "GET /api/entries": { entries: [], nextCursor: null },
     });
     renderWithApi(<Entries />, api);
-    await screen.findByText(/No hay movimientos con estos filtros/);
+    await screen.findByText(/Aún no hay movimientos/);
     fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-02" } });
     await waitFor(() =>
       expect(
@@ -306,7 +437,7 @@ describe("Movimientos: «Descargar CSV» (010, P4; H17)", () => {
     window.location.hash = "#/movimientos";
     const { api } = fakeApi(routes);
     renderWithApi(<Entries />, api);
-    await screen.findByText(/No hay movimientos con estos filtros/);
+    await screen.findByText(/Aún no hay movimientos/);
     expect(
       (screen.getByRole("button", { name: "Descargar CSV" }) as HTMLButtonElement).disabled,
     ).toBe(true);

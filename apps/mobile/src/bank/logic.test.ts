@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { connection, isoIn, NOW, status } from "./fixtures";
-import { bankNotices, expiryAlerts, parseAppReturn } from "./logic";
+import {
+  BANK_NOTIFICATION_DATA,
+  bankNotices,
+  expiryAlerts,
+  opensBanks,
+  parseAppReturn,
+} from "./logic";
 
 const DAY = 24 * 3_600_000;
 const expiring = (days: number) =>
@@ -106,6 +112,12 @@ describe("descuadre de saldo", () => {
 });
 
 describe("notificación de caducidad", () => {
+  it("tocarla abre Ajustes > Bancos; la de avisos, no (023)", () => {
+    expect(opensBanks(BANK_NOTIFICATION_DATA)).toBe(true);
+    expect(opensBanks({ to: "home", focus: "alerts" })).toBe(false);
+    expect(opensBanks(undefined)).toBe(false);
+  });
+
   const none = new Set<string>();
 
   it("a 8 días no; a 7 sí; a 1 día sí; una sola vez cada una", () => {

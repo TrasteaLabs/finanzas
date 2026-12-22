@@ -121,6 +121,7 @@ import {
   ReclassifyResponse,
   ReimbursementCandidatesResponse,
   ReimbursementResponse,
+  RemoveBillResponse,
   ReprocessResponse,
   ResultsQuery,
   ResultsResponse,
@@ -182,6 +183,7 @@ import {
   transferCandidates,
   unmarkTransfer,
 } from "../books/entry-edit";
+import { entryTotals, isFiltered } from "../books/entry-totals";
 import { conflict, invalid, notFound } from "../books/errors";
 import { flow } from "../books/flow";
 import { periodFor } from "../books/period";
@@ -222,6 +224,7 @@ import {
 import { spending } from "../books/spending";
 import { reviewRate } from "../books/stats";
 import { confirmTransfer, rejectTransfer } from "../books/transfers";
+import { createUndoStore, withUndo } from "../books/undo";
 import { type Db, inTransaction } from "../db/db";
 import { transferRules, updateTransferRule } from "../fund/movements";
 import { fundResponse, pauseRule, putRule } from "../fund/plan";
@@ -251,8 +254,8 @@ import { createAccount, deleteAccount, patchAccount, withDbAccounts } from "../s
 import { finishSetup, putSetup, setupResponse } from "../setup/state";
 import { homeEstimate, runHomeEstimateNow, setHomeEstimate } from "../worth/home-estimate";
 import { netWorth } from "../worth/net-worth";
+import { accountsWithTotal } from "../worth/total";
 import { putValuation, valuationInfo } from "../worth/valuations";
-import { accountSummaries } from "./accounts";
 
 /** Tamaño máximo de un extracto subido por `POST /api/imports`. */
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -297,16 +300,26 @@ const reply = <S extends z.ZodType>(c: Context, schema: S, value: z.input<S>, st
 export function registerRoutes(app: Hono, deps: RouteDeps): void {
   const { db, now } = deps;
   const tx = <T>(fn: () => T): T => inTransaction(db, fn);
+  // «Deshacer» (encargo 023): lo último que se hizo de un toque, y cómo se vuelve atrás.
+  const undos = createUndoStore();
+  const undoable = <T extends object>(action: () => T): T & { undo: string } => {
+    const { result, undo } = tx(() => withUndo(db, action));
+    return { ...result, undo: undos.keep(undo) };
+  };
+  app.post("/api/undo/:id", (c) => {
+    tx(() => undos.run(c.req.param("id")));
+    return reply(c, OkResponse, { ok: true });
+  });
 
   // --- Cuentas ---------------------------------------------------------------------------
   const todayOf = () => localDate(new Date(now()));
   const accountReply = (c: Context, id: string, status = 200) => {
-    const account = accountSummaries(db, deps.manifest, todayOf()).find((a) => a.id === id);
+    const account = accountsWithTotal(db, todayOf(), deps.manifest).find((a) => a.id === id);
     if (account === undefined) throw notFound("No existe esa cuenta.");
     return reply(c, AccountSummary, account, status);
   };
   app.get("/api/accounts", (c) =>
-    reply(c, AccountsResponse, { accounts: accountSummaries(db, deps.manifest) }),
+    reply(c, AccountsResponse, { accounts: accountsWithTotal(db, todayOf(), deps.manifest) }),
   );
   // Alta y corrección desde la app (encargo 018).
   app.post("/api/accounts", async (c) => {
@@ -331,7 +344,9 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     const unknown = ids.find((id) => !known.has(id));
     if (unknown !== undefined) throw invalid(`No existe la cuenta ${unknown}.`);
     tx(() => saveAccountOrder(db, ids));
-    return reply(c, AccountsResponse, { accounts: accountSummaries(db, deps.manifest) });
+    return reply(c, AccountsResponse, {
+      accounts: accountsWithTotal(db, todayOf(), deps.manifest),
+    });
   });
   app.delete("/api/accounts/:id", (c) => {
     tx(() => deleteAccount(db, c.req.param("id")));
@@ -353,9 +368,15 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   });
 
   // --- Movimientos -----------------------------------------------------------------------
-  app.get("/api/entries", (c) =>
-    reply(c, EntriesResponse, listEntries(db, validate(EntriesQuery, c.req.query()))),
-  );
+  app.get("/api/entries", (c) => {
+    const query = validate(EntriesQuery, c.req.query());
+    return reply(c, EntriesResponse, {
+      ...listEntries(db, query),
+      ...(query.cursor === undefined && isFiltered(query)
+        ? { totals: entryTotals(db, query) }
+        : {}),
+    });
+  });
   // Antes de `/api/entries/:id`: «entries.csv» no es un id.
   app.get("/api/entries.csv", (c) => {
     const query = validate(EntriesCsvQuery, c.req.query());
@@ -506,7 +527,7 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     return reply(
       c,
       AcceptBatchResponse,
-      tx(() => acceptBatch(db, request, { now: now(), newRuleId: deps.newId })),
+      undoable(() => acceptBatch(db, request, { now: now(), newRuleId: deps.newId })),
     );
   });
   app.post("/api/review/transfers/confirm-exact", (c) =>
@@ -545,7 +566,7 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     reply(
       c,
       AcceptProposalResponse,
-      tx(() => acceptProposal(db, c.req.param("id"), { now: now(), newRuleId: deps.newId })),
+      undoable(() => acceptProposal(db, c.req.param("id"), { now: now(), newRuleId: deps.newId })),
     ),
   );
   app.post("/api/review/fund/:id/accept", (c) => {
@@ -580,7 +601,7 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   );
   app.post("/api/review/:entryId/correct", async (c) => {
     const { categoryId, applyToGroup, createRule } = await jsonBody(c, CorrectRequest);
-    const result = tx(() =>
+    const result = undoable(() =>
       correctEntry(db, c.req.param("entryId"), categoryId, {
         applyToGroup: applyToGroup && createRule,
         createRule,
@@ -985,8 +1006,8 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   });
   app.delete("/api/bills/:id", (c) => {
     const dismiss = c.req.query("dismiss") === "1";
-    tx(() => billActions.removeBill(db, c.req.param("id"), dismiss, billsContext()));
-    return reply(c, OkResponse, { ok: true });
+    const undo = tx(() => billActions.removeBill(db, c.req.param("id"), dismiss, billsContext()));
+    return reply(c, RemoveBillResponse, { ok: true, undo: undos.keep(undo) });
   });
 
   // --- Perfil del asistente (encargo 009, P2): lo escribe el usuario; el token del MCP solo lo lee ---

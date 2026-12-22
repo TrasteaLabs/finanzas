@@ -58,7 +58,7 @@ Cuando `docker compose -f infra/docker-compose.yml ps` diga `healthy`, abre http
 2. **Tus cuentas.** Se dan de alta eligiendo el banco o el tipo (BBVA, BBVA PIAS, MyInvestor, otro banco con Norma 43, efectivo), un nombre y el saldo. Si es de BBVA, también el IBAN, para enlazarla con la conexión del banco.
 3. **Tus movimientos.** Conectas el banco (si Enable Banking está configurado en el servidor, mira el apartado 5) o subes un extracto (hoy, los de BBVA y MyInvestor; también Norma 43). Se puede dejar para luego e ir directo al panel, y más adelante arrastrar un extracto a la web cuando quieras.
 
-Lo que la app no sabe clasificar va a Revisión: cuando corriges uno, se crea una regla y los siguientes ya entran solos.
+Lo que la app no sabe clasificar va a «Por decidir», en Movimientos: cuando corriges uno, se crea una regla y los siguientes ya entran solos.
 
 Una vez terminado el asistente, las cuentas se llevan desde Ajustes → Cuentas en la web (la portada de Ajustes se explica en el apartado 4). Se puede dar de alta una cuenta (pide su saldo y su fecha), cambiar su nombre, su IBAN o sus últimos dígitos, archivarla (solo si no tiene dinero dentro o no tiene movimientos) y recuperarla. Las reglas de una cuenta que ya no existe se pueden pasar a otra cuenta.
 
@@ -166,11 +166,11 @@ Es una estimación del mercado de tu comunidad, no una tasación de tu casa. Nec
 
 ## 6. Que la inteligencia artificial clasifique (opcional)
 
-Lo que ninguna regla reconoce puede clasificarlo Claude. Pon tu clave de la API de Anthropic en `ANTHROPIC_API_KEY` y recrea la API como arriba. Lo que proponga con poca seguridad va igualmente a Revisión. Se puede poner un tope de gasto al mes en `AI_MONTHLY_BUDGET_EUR`. Qué datos salen del servidor, en [`PRIVACY.md`](../PRIVACY.md).
+Lo que ninguna regla reconoce puede clasificarlo Claude. Pon tu clave de la API de Anthropic en `ANTHROPIC_API_KEY` y recrea la API como arriba. Lo que proponga con poca seguridad va igualmente a «Por decidir». Se puede poner un tope de gasto al mes en `AI_MONTHLY_BUDGET_EUR`. Qué datos salen del servidor, en [`PRIVACY.md`](../PRIVACY.md).
 
 ## 7. El asistente en la app de escritorio de Claude (opcional)
 
-`apps/mcp` es un servidor MCP: deja a la app de escritorio de Claude leer tus cifras (saldos, movimientos, resultados del mes, préstamos, recibos, avisos) y **proponer** una categoría, una regla o una revisión. No puede escribir asientos ni cambiar saldos: lo que propone espera en Revisión hasta que lo aceptas.
+`apps/mcp` es un servidor MCP: deja a la app de escritorio de Claude leer tus cifras (saldos, movimientos, resultados del mes, préstamos, recibos, avisos) y **proponer** una categoría, una regla o una revisión. No puede escribir asientos ni cambiar saldos: lo que propone espera en «Por decidir» hasta que lo aceptas.
 
 1. Genera otro token (como el de arriba, distinto) y ponlo en `FINANZAS_MCP_TOKEN` del `.env`. Recrea la API.
 2. En la app de escritorio de Claude: Ajustes › Desarrollador › Editar configuración. En `claude_desktop_config.json`, añade (con las rutas de tu carpeta del repo):

@@ -15,7 +15,8 @@ import { CuerpoExplica } from "../../explica";
 import { Status } from "../../ui";
 import { useLoad } from "../../useLoad";
 
-function Candidatos({ onPick }: { onPick: (key: string) => void }) {
+/** Los ingresos entre los que elegir la nómina; también en Ajustes > El mes y el techo. */
+export function Candidatos({ onPick }: { onPick: (key: string) => void }) {
   const api = useApi();
   const sinServidor = useSinServidor();
   const s = useLoad(() => getPaydayCandidates(api), "candidatos");
@@ -32,12 +33,11 @@ function Candidatos({ onPick }: { onPick: (key: string) => void }) {
               <button
                 key={c.key}
                 type="button"
-                className="fila-recibo t"
+                className="fila-recibo sin-ico t"
                 disabled={sinServidor}
                 title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                 onClick={() => onPick(c.key)}
               >
-                <span />
                 <span className="fr-txt">
                   <span className="n" title={c.name}>
                     {c.name}

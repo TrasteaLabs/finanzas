@@ -28,6 +28,7 @@ import {
 } from "@finanzas/schema/api";
 import { type ReactNode, useState } from "react";
 import { useApi } from "../ApiContext";
+import { notifyEntriesChanged } from "../api";
 import { CategoryPicker, categoryLabel } from "../CategoryPicker";
 import { Hoja, Pildora } from "../cristal";
 import { formatDate } from "../format";
@@ -578,6 +579,7 @@ export function EntrySheet({
     setMsg(text);
     setVersion((v) => v + 1);
     onChanged();
+    notifyEntriesChanged();
   };
   const d = s.data;
   const offers = d ? entrySheetOffers(d) : null;

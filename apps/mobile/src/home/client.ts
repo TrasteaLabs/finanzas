@@ -1,4 +1,4 @@
-import type { HomeInput } from "@finanzas/panel";
+import type { EntryFilters, HomeInput } from "@finanzas/panel";
 import {
   AlertsResponse,
   AlertView,
@@ -28,6 +28,7 @@ import {
   type CorrectEntryRequest,
   CorrectionResponse,
   type CreateReimbursementRequest,
+  EntriesResponse,
   EntryDetail,
   EntrySummary,
   MerchantImpact,
@@ -37,6 +38,7 @@ import {
   RecategorizeRuleResponse,
   ReimbursementCandidatesResponse,
   ReimbursementResponse,
+  RemoveBillResponse,
   RuleImpact,
   TransferCandidatesResponse,
   TransferResponse,
@@ -70,9 +72,11 @@ export function createPanelClient(config: ClientConfig) {
     createBill: (body: CreateBillRequest) => call("POST", "/api/bills", BillDetail, { body }),
     /** Quita un recibo; con `dismiss`, «No es un recibo» (no vuelve a proponerse). */
     deleteBill: (id: string, dismiss = false) =>
-      call("DELETE", `/api/bills/${encodeURIComponent(id)}`, OkResponse, {
+      call("DELETE", `/api/bills/${encodeURIComponent(id)}`, RemoveBillResponse, {
         query: { dismiss: dismiss ? "1" : undefined },
       }),
+    /** Deshace lo último que se hizo de un toque (023), con el `undo` de su respuesta. */
+    undo: (id: string) => call("POST", `/api/undo/${encodeURIComponent(id)}`, OkResponse),
     /** Descarta una propuesta. */
     dismissProposal: (key: string, bandCents: number) =>
       call("POST", "/api/bills/proposals/dismiss", OkResponse, { body: { key, bandCents } }),
@@ -118,6 +122,11 @@ export function createPanelClient(config: ClientConfig) {
     getMonth: (month?: string) =>
       call("GET", "/api/reports/month", MonthDetailResponse, { query: { month } }),
     getCategories: () => call("GET", "/api/categories", CategoriesResponse),
+    /** La lista de movimientos (023), con los filtros de la pantalla y por páginas. */
+    getEntries: (filters: EntryFilters, page: { limit: number; cursor?: string }) =>
+      call("GET", "/api/entries", EntriesResponse, {
+        query: { ...filters, limit: String(page.limit), cursor: page.cursor },
+      }),
     /** La hoja de un movimiento (015, las mismas rutas que `EntrySheet` de la web). */
     getEntry: (id: string) => call("GET", `/api/entries/${encodeURIComponent(id)}`, EntryDetail),
     /** Qué tocaría «todos los de este comercio». */

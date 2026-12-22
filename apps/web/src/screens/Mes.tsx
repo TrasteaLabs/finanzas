@@ -1,11 +1,13 @@
 import {
+  ENTRIES_TEXTS,
+  ENTRY_TEXTS,
   explainMonth,
   explainNormal,
   type MonthCategoryRow,
   monthDetailView,
 } from "@finanzas/panel";
 import { AccountsResponse, CategoriesResponse, MonthDetailResponse } from "@finanzas/schema/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi } from "../ApiContext";
 import { Cristal, Pildora } from "../cristal";
 import { EntrySheet } from "../entries/EntrySheet";
@@ -31,6 +33,39 @@ function categoryFromUrl(): string | null {
 const goMonth = (m: string) => {
   window.location.hash = `#/mes?mes=${m}`;
 };
+
+/** Un movimiento del mes; `fuera`, atenuado como en Movimientos. Pulsarlo abre su hoja. */
+function Movimiento({
+  e,
+  fuera = false,
+  onEntry,
+  accountName,
+}: {
+  e: MonthCategoryRow["entries"][number];
+  fuera?: boolean;
+  onEntry: (id: string) => void;
+  accountName: (id: string) => string;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        className={fuera ? "mc-mov t fuera" : "mc-mov t"}
+        onClick={() => onEntry(e.id)}
+      >
+        <span className="d">{formatDate(e.date)}</span>
+        <span className="n">
+          {e.description}
+          <span className="mc-veces"> · {accountName(e.accountId)}</span>
+        </span>
+        <span className="v">
+          {e.value}
+          {e.refund && <span className="mc-devuelto">{e.refund}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
 
 /** Una categoría: su fila con barra y, abierta, sus detalles, comercios y gastos. */
 function Categoria({
@@ -70,13 +105,18 @@ function Categoria({
       </button>
       {open && (
         <div className="mc-detalle">
+          <p className="mc-todos">
+            <Pildora mini href={row.href} aria-label={`${ENTRIES_TEXTS.see}: ${row.name}`}>
+              {ENTRIES_TEXTS.see}
+            </Pildora>
+          </p>
           {row.details.length > 1 && (
             <div className="mc-bloque">
               <h4>Por detalle</h4>
               <ul>
                 {row.details.map((d) => (
                   <li key={d.key}>
-                    <span>{d.name}</span>
+                    <a href={d.href}>{d.name}</a>
                     <span className="v">{d.value}</span>
                   </li>
                 ))}
@@ -100,19 +140,7 @@ function Categoria({
             <h4>Movimientos</h4>
             <ul>
               {row.entries.map((e) => (
-                <li key={e.id}>
-                  <button type="button" className="mc-mov t" onClick={() => onEntry(e.id)}>
-                    <span className="d">{formatDate(e.date)}</span>
-                    <span className="n">
-                      {e.description}
-                      <span className="mc-veces"> · {accountName(e.accountId)}</span>
-                    </span>
-                    <span className="v">
-                      {e.value}
-                      {e.refund && <span className="mc-devuelto">{e.refund}</span>}
-                    </span>
-                  </button>
-                </li>
+                <Movimiento key={e.id} e={e} onEntry={onEntry} accountName={accountName} />
               ))}
             </ul>
           </div>
@@ -139,6 +167,15 @@ export function Mes() {
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats-mes");
   const accounts = useLoad(() => api.get("/api/accounts", AccountsResponse), "cuentas-mes");
   const [open, setOpen] = useState<string | null>(categoryFromUrl);
+  // La categoría abierta va en la dirección: «Atrás» desde sus movimientos vuelve a ella (023).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (month) params.set("mes", month);
+    if (open !== null) params.set("categoria", open);
+    const query = params.toString();
+    const url = `${window.location.pathname}${window.location.search}#/mes${query ? `?${query}` : ""}`;
+    window.history.replaceState(null, "", url);
+  }, [month, open]);
   const [entry, setEntry] = useState<string | null>(null);
   const view = s.data ? monthDetailView(s.data) : null;
   const accName = (id: string) => accounts.data?.accounts.find((a) => a.id === id)?.name ?? id;
@@ -199,7 +236,13 @@ export function Mes() {
                     <Explica e={explainNormal(d)} />
                   </span>
                 )}
-                <span className="pie">{v.income}</span>
+                {v.incomeHref === null ? (
+                  <span className="pie">{v.income}</span>
+                ) : (
+                  <a className="pie mes-entro" href={v.incomeHref}>
+                    {v.income}
+                  </a>
+                )}
               </div>
               <Cristal as="section" aria-labelledby="mes-cats-t" className="mes-cats">
                 <h3 id="mes-cats-t">En qué se ha ido</h3>
@@ -220,6 +263,25 @@ export function Mes() {
                   </ul>
                 )}
               </Cristal>
+              {v.excluded.length > 0 && (
+                <Cristal as="section" aria-labelledby="mes-fuera-t" className="mes-cats">
+                  <h3 id="mes-fuera-t">{ENTRY_TEXTS.excludedMark}</h3>
+                  <p className="pie">{ENTRY_TEXTS.excludedList}</p>
+                  <div className="mc-bloque mc-movs">
+                    <ul>
+                      {v.excluded.map((e) => (
+                        <Movimiento
+                          key={e.id}
+                          e={e}
+                          fuera
+                          onEntry={setEntry}
+                          accountName={accName}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                </Cristal>
+              )}
               <Flujo version={`${d.period.from}-${version}`} month={d.month} />
             </>
           );

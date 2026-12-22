@@ -5,7 +5,7 @@ export interface RailItem {
   path: string;
   label: string;
   icono: IconName;
-  /** Número de la insignia (Revisión, avisos de Inicio); sin número, no sale. */
+  /** Número de la insignia (lo que hay por decidir, avisos de Inicio); sin número, no sale. */
   insignia?: number;
   /** Lo que lee el lector de pantalla si es más que el nombre («Inicio, 2 avisos importantes»). */
   etiqueta?: string;

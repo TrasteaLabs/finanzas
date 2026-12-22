@@ -8,18 +8,20 @@ export type Notice = {
   id:
     | "NOT_CONFIGURED"
     | "UNAUTHORIZED"
-    | "REVIEW"
     /** Avisos del banco: `BANK_<motivo>_<banco o cuenta>`. */
     | `BANK_${string}`;
   level: "info" | "warning" | "error";
   text: string;
 };
 
+/** La página de Ajustes donde se arregla lo que dice una banda (023). */
+export const noticePage = (id: Notice["id"]): "bancos" | "servidor" =>
+  id === "NOT_CONFIGURED" || id === "UNAUTHORIZED" ? "servidor" : "bancos";
+
 export type NoticeInput = {
   configured: boolean;
   unauthorized: boolean;
-  /** Movimientos por revisar según `GET /api/review`; ausente o `null` si no se ha podido consultar. */
-  reviewCount?: number | null;
+
   /** Último estado conocido de `GET /api/bank/status` (de la copia local si no hay red). */
   bank?: BankStatusResponse | null;
   now: number;
@@ -39,9 +41,10 @@ export function formatSince(at: number, now: number): string {
   return sameDay ? time : `${date.getDate()}/${date.getMonth() + 1} ${time}`;
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
-
-/** Los avisos de la banda de arriba, del más importante al menos. */
+/**
+ * Los avisos de la banda de arriba, del más importante al menos. Lo que hay por decidir no está:
+ * tiene su número en la pestaña Movimientos y su fila en la hoja de avisos.
+ */
 export function computeNotices(input: NoticeInput): Notice[] {
   const notices: Notice[] = [];
 
@@ -56,14 +59,6 @@ export function computeNotices(input: NoticeInput): Notice[] {
       id: "UNAUTHORIZED",
       level: "error",
       text: "El servidor no acepta el token. Escríbelo otra vez en «Ajustes».",
-    });
-  }
-
-  if (input.reviewCount != null && input.reviewCount > 0) {
-    notices.push({
-      id: "REVIEW",
-      level: "info",
-      text: `${plural(input.reviewCount, "cosa por revisar", "cosas por revisar")}. Míralo en «Revisión».`,
     });
   }
 

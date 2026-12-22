@@ -20,7 +20,7 @@ import { Entries } from "./screens/Entries";
 import { Home } from "./screens/Home";
 import { Investment } from "./screens/Investment";
 import { Loan } from "./screens/Loan";
-import { Review } from "./screens/Review";
+import { Abierta } from "./screens/review/abierta";
 import { AjustesAvisos, Settings } from "./screens/Settings";
 import { Worth } from "./screens/Worth";
 import { fakeApi } from "./testUtils";
@@ -497,13 +497,14 @@ describe("Revisión con el modo puesto", () => {
         matches: [],
         notifications: [],
         months: [{ month: "2026-10", count: 2 }],
+        total: 1,
       },
       "GET /api/categories": { categories: [] },
       "GET /api/proposals": { entries: [], rules: [] },
       "GET /api/ingest/status": { devices: [], hiddenContentLast30Days: 0 },
       "GET /api/stats/review-rate": [],
     });
-    show(<Review />, api);
+    show(<Abierta />, api);
     await screen.findByText("COMERCIO DE PRUEBA");
     expectNoAmounts();
   });
