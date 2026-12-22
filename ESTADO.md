@@ -1,10 +1,11 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-14 (021 entregado y desplegado).
+Actualizado: 2026-12-22 (022 en construcción).
 
 ## Encargo en curso
-021-bancos-vivienda-ajustes · fase: entregado · [plan](docs/encargos/021-bancos-vivienda-ajustes/plan.md) · [entrega](docs/encargos/021-bancos-vivienda-ajustes/entrega.md).
-Desplegado en el servidor de casa el 2026-12-14, con copia antes. La app del móvil es ya la del 021.
+022-cifras-que-cuadran · fase: construcción · [plan](docs/encargos/022-cifras-que-cuadran/plan.md).
+Primero de tres que salen de la revisión del 2026-12-22. Después, en este orden y cada uno al cerrar el anterior: [023 · Encontrar las cosas](docs/encargos/023-encontrar-las-cosas/plan.md) y [024 · Pantallas más ligeras](docs/encargos/024-pantallas-mas-ligeras/plan.md), con el plan ya escrito.
+El 021 está desplegado en el servidor de casa desde el 2026-12-14 y es la app del móvil.
 Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
