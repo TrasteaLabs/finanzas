@@ -2762,6 +2762,13 @@ a.rec-nombre::after {
     background: var(--chip);
   }
 }
+/* Sin hundirse: un `transform` encogería la zona pulsable al nombre a mitad del toque. */
+.tabla-recibos tbody tr a.rec-nombre:active {
+  transform: none;
+}
+.tabla-recibos tbody tr:active {
+  background: var(--chip);
+}
 a.rec-nombre:focus-visible {
   outline: none;
 }
@@ -3375,6 +3382,10 @@ a.patrimonio-inicio {
 }
 .mc-bloque.mc-movs {
   flex: 2 1 420px;
+}
+/* Suelto en su tarjeta (los de fuera del análisis): su alto es el de sus filas. */
+.mes-cats > .mc-bloque {
+  flex: none;
 }
 .mc-bloque h4 {
   margin: 0 0 6px;

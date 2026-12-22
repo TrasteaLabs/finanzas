@@ -33,12 +33,11 @@ export function Candidatos({ onPick }: { onPick: (key: string) => void }) {
               <button
                 key={c.key}
                 type="button"
-                className="fila-recibo t"
+                className="fila-recibo sin-ico t"
                 disabled={sinServidor}
                 title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
                 onClick={() => onPick(c.key)}
               >
-                <span />
                 <span className="fr-txt">
                   <span className="n" title={c.name}>
                     {c.name}

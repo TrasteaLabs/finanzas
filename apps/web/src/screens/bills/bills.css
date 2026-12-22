@@ -106,6 +106,10 @@
   border-top: 1px solid var(--line);
   cursor: pointer;
 }
+/* Sin logo ni icono (elegir la nómina): el nombre se queda con todo el ancho. */
+.fila-recibo.sin-ico {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .fila-recibo:first-child {
   border-top: 0;
 }
