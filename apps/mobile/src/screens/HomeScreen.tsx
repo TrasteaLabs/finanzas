@@ -1,4 +1,10 @@
 import {
+  type ExplainTarget,
+  type Explanation,
+  explainBalance,
+  explainCard,
+  explainNormal,
+  explainSpent,
   type HomeInput,
   homeView,
   type ReadyView,
@@ -28,6 +34,7 @@ import {
   useTema,
   useTituloFuera,
 } from "../cristal";
+import { CifraTocable, HojaExplica } from "../explica";
 import { GastoAno, GastoMes } from "../home/Gasto";
 import {
   type HomeAction,
@@ -206,8 +213,22 @@ export function HomeScreen({
     cambiado.current = true;
   }, []);
   const { fuera, alDesplazar } = useTituloFuera();
+  /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
+  const [explica, setExplica] = useState<Explanation | null>(null);
+  const alIrDeParte = (t: ExplainTarget): (() => void) | null => {
+    const con = (hacer: () => void) => () => {
+      setExplica(null);
+      hacer();
+    };
+    if (t.kind === "month") return con(() => setDetalle(t.month));
+    if (t.kind === "category") return con(() => setDetalle(t.month, t.id));
+    if (t.kind === "worth") return con(() => ir({ kind: "tab", tab: "worth" }));
+    // Los movimientos de una cuenta se ven en la web del PC: aquí esa parte solo se lee.
+    return null;
+  };
   const view = homeView(input, now());
-  const gasto = panel?.spending ? spendingView(panel.spending, panel.period) : null;
+  const datosGasto = panel?.spending;
+  const gasto = datosGasto ? spendingView(datosGasto, panel?.period) : null;
   const mesEnCurso = panel?.spending?.month ?? panel?.month ?? null;
   const secciones = homeSections(view, gasto !== null);
   const alFichaGasto = (target: SpendingTarget) => {
@@ -296,13 +317,30 @@ export function HomeScreen({
                 </Cristal>
               );
             case "hero":
-              return view.kind === "ready" ? (
-                <Saldo key="hero" view={view} {...(desde === undefined ? {} : { desde })} />
+              return view.kind === "ready" && panel ? (
+                <Saldo
+                  key="hero"
+                  view={view}
+                  onExplica={() => setExplica(explainBalance(panel))}
+                  {...(desde === undefined ? {} : { desde })}
+                />
               ) : null;
             case "card":
               if (view.kind !== "ready" || !panel) return null;
               if (s.card === "gasto")
-                return gasto ? <GastoMes key="gasto" view={gasto} onFicha={alFichaGasto} /> : null;
+                return gasto && datosGasto ? (
+                  <GastoMes
+                    key="gasto"
+                    view={gasto}
+                    onFicha={alFichaGasto}
+                    onExplica={setExplica}
+                    explica={{
+                      total: explainSpent(datosGasto, panel.period),
+                      normal: explainNormal(datosGasto),
+                      ficha: (target) => explainCard(datosGasto, target, panel.period),
+                    }}
+                  />
+                ) : null;
               if (s.card === "ano")
                 return gasto ? <GastoAno key="ano" view={gasto} onMes={setDetalle} /> : null;
               return s.card === "cuentas" ? (
@@ -319,6 +357,7 @@ export function HomeScreen({
         titulo={titulo?.kind === "head" ? titulo.monthTitle : "Inicio"}
         visible={fuera}
       />
+      {explica && <HojaExplica e={explica} onIr={alIrDeParte} onClose={() => setExplica(null)} />}
       {hojas}
     </View>
   );
@@ -359,22 +398,30 @@ function Cabeza({
 }
 
 /** El protagonista (013): el saldo total en cristal con su halo, la línea de datos y 12 meses. */
-function Saldo({ view, desde }: { view: ReadyView; desde?: number }) {
+function Saldo({
+  view,
+  desde,
+  onExplica,
+}: {
+  view: ReadyView;
+  desde?: number;
+  onExplica: () => void;
+}) {
   const tx = texto(useTema());
   return (
     <Cristal desenfoque halo>
       {/* Un solo elemento para el lector (012): la frase con el valor final y la referencia, no
           los pasos de la cifra que viaja ni sus trozos. */}
-      <View
+      <CifraTocable
+        titulo={<Text style={[tx.boton, { color: tx.sub.color }]}>Saldo total</Text>}
+        etiqueta={view.balanceSpoken}
+        onPress={onExplica}
         style={styles.heroCifra}
-        accessible
-        accessibilityLabel={view.balanceSpoken}
         testID="hero-saldo"
       >
-        <Text style={[tx.boton, { color: tx.sub.color }]}>Saldo total</Text>
         <Cifra cents={view.balanceCents} {...(desde === undefined ? {} : { desde })} />
         <LineaDatos tramos={view.balanceLine} />
-      </View>
+      </CifraTocable>
       {view.history.length > 0 && (
         <GraficaLinea puntos={view.history} etiqueta={view.historyLabel} alto={110} />
       )}

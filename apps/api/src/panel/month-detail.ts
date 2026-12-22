@@ -20,7 +20,7 @@ import { EFFECTIVE_DATE_SQL } from "../books/entries";
 import { periodWithPrevious } from "../books/period";
 import { allReimbursements } from "../books/reimbursements";
 import type { Db } from "../db/db";
-import { normalOf, topCategories, yearPeriods } from "./spending";
+import { normalMonthsOf, normalOf, topCategories, yearPeriods } from "./spending";
 
 const UNCLASSIFIED = "Sin clasificar";
 
@@ -38,6 +38,7 @@ function periodsOf(db: Db, today: string, month: string | undefined) {
 export function monthDetail(db: Db, today: string, month?: string): MonthDetailResponse {
   const { year, period, previous } = periodsOf(db, today, month);
   const dash = dashboardRange(db, period.month, period, previous);
+  const normalMonths = normalMonthsOf(db, previous);
   const { topOf, isExpense } = topCategories(db);
 
   // Los gastos del periodo, con su descripción y lo que les devolvieron. Un ingreso atado entero
@@ -125,7 +126,8 @@ export function monthDetail(db: Db, today: string, month?: string): MonthDetailR
     period,
     months: year.map((p) => p.month),
     totalCents: dash.totals.expenseCents,
-    normalCents: normalOf(db, previous),
+    normalCents: normalOf(normalMonths),
+    normalMonths,
     incomeCents: dash.totals.incomeCents,
     categories: result,
     excluded: excludedOf(db, period.from, nextDay(period.to)),

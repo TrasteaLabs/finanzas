@@ -1,9 +1,15 @@
-import { type MonthCategoryRow, monthDetailView } from "@finanzas/panel";
+import {
+  explainMonth,
+  explainNormal,
+  type MonthCategoryRow,
+  monthDetailView,
+} from "@finanzas/panel";
 import { AccountsResponse, CategoriesResponse, MonthDetailResponse } from "@finanzas/schema/api";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
 import { Cristal, Pildora } from "../cristal";
 import { EntrySheet } from "../entries/EntrySheet";
+import { Explica } from "../explica";
 import { formatDate } from "../format";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -178,11 +184,21 @@ export function Mes() {
                 </Pildora>
               </div>
               <div className="mes-cifra">
-                <span className="que">{v.range}</span>
-                <span className="mes-v grande" data-testid="mes-total">
-                  {v.total}
-                </span>
-                {v.normal && <span className="pie">{v.normal}</span>}
+                <div className="ex-zona">
+                  <span className="que ex-tit">
+                    {v.range}
+                    <Explica e={explainMonth(d)} cubre />
+                  </span>
+                  <span className="mes-v grande" data-testid="mes-total">
+                    {v.total}
+                  </span>
+                </div>
+                {v.normal && (
+                  <span className="pie ex-tit">
+                    {v.normal}
+                    <Explica e={explainNormal(d)} />
+                  </span>
+                )}
                 <span className="pie">{v.income}</span>
               </div>
               <Cristal as="section" aria-labelledby="mes-cats-t" className="mes-cats">

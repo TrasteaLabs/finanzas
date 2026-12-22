@@ -6,6 +6,8 @@ import { fakeApi, renderWithApi } from "../../testUtils";
 import { FreeSheet } from "./FreeSheet";
 import { free, payday } from "./test-data";
 
+const NB = " ";
+
 const candidates = {
   candidates: [
     {
@@ -52,15 +54,13 @@ describe("libre hasta la nómina: el desglose (H8)", () => {
     open();
     expect(screen.getByRole("dialog", { name: "Libre hasta la nómina" })).toBeTruthy();
     expect(screen.getByText("Saldo de hoy")).toBeTruthy();
-    expect(screen.getByText("= Libre")).toBeTruthy();
+    expect(screen.getAllByText(`2.257,10${NB}€`)).toHaveLength(2);
     expect(screen.getByText("Recibos")).toBeTruthy();
     expect(screen.getByText("A tus cuentas")).toBeTruthy();
     // Las cuotas valen cero: esa línea no sale.
     expect(screen.queryByText("Préstamos")).toBeNull();
-    expect(
-      screen.getByText("Mira solo la cuenta donde cobras, y no cuenta el gasto del día a día."),
-    ).toBeTruthy();
-    expect(screen.getByText(/Cobras el viernes 4 dic \(estimada/)).toBeTruthy();
+    expect(screen.getByText(/^Tus otras cuentas y el gasto del día a día/)).toBeTruthy();
+    expect(screen.getByText(/^De hoy al viernes 4 dic, cuando espero que cobres/)).toBeTruthy();
   });
 
   it("nómina retrasada: lo dice", () => {

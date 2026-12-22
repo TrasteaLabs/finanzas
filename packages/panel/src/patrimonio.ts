@@ -42,11 +42,6 @@ export function compareNet(
   return compareClose(w.netCents, w.previousNetCents, date);
 }
 
-/** «Tengo 270.000 € · Debo 142.518 €»: la palabra ya dice si suma o resta, sin otro signo. */
-export function worthSides(w: { assetsCents: number; debtsCents: number }): string {
-  return `Tengo ${formatEuros(w.assetsCents)} · Debo ${formatEuros(w.debtsCents)}`;
-}
-
 /** Lo que debes tú de un préstamo y, si va a medias, de cuánto en total. */
 export function myDebt(l: {
   pendingCents: number | null;

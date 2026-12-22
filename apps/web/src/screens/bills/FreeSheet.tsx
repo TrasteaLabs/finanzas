@@ -1,12 +1,9 @@
 import {
   BILL_TEXTS,
   dayName,
+  explainFree,
   formatCents,
-  freeBreakdown,
-  freeLines,
-  freeSummary,
   SIN_CONEXION_ESCRIBIR,
-  spoken,
 } from "@finanzas/panel";
 import type { FreeUntilPayday, Payday } from "@finanzas/schema";
 import { useState } from "react";
@@ -14,6 +11,7 @@ import { useApi } from "../../ApiContext";
 import { clearPayday, getPaydayCandidates, setPayday } from "../../api";
 import { useSinServidor } from "../../conexion";
 import { Hoja, Pildora } from "../../cristal";
+import { CuerpoExplica } from "../../explica";
 import { Status } from "../../ui";
 import { useLoad } from "../../useLoad";
 
@@ -91,28 +89,13 @@ export function FreeSheet({
   return (
     <Hoja titulo={BILL_TEXTS.free} onClose={onClose}>
       {free ? (
-        <>
-          <p className="h-resumen">{freeSummary(free)}</p>
-          <dl className="des-libre" aria-label={spoken(freeBreakdown(free))}>
-            {freeLines(free).map((l) => (
-              <div key={l.key} className={l.key === "FREE" ? "total" : undefined}>
-                <dt>{l.key === "FREE" ? `= ${l.label}` : l.label}</dt>
-                <dd>{formatCents(l.cents)}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="muted">
-            Mira solo la cuenta donde cobras, y no cuenta el gasto del día a día.
-          </p>
-        </>
+        <>{payday && <CuerpoExplica e={explainFree(free, payday)} onIr={onClose} />}</>
       ) : (
         <p className="muted">{payday ? BILL_TEXTS.noBalance : BILL_TEXTS.noPayday}</p>
       )}
       {payday && (
         <p className="muted">
-          {payday.late
-            ? `La nómina se retrasa: esperaba cobrarla el ${dayName(payday.on)}. `
-            : `Cobras el ${dayName(payday.on)} (estimada, según tus últimos cobros de ${payday.name}). `}
+          {!free && `Cobras el ${dayName(payday.on)} (estimada). `}
           Una prestación temporal u otro ingreso suelto no la mueve.
         </p>
       )}

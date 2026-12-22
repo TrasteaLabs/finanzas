@@ -1,5 +1,12 @@
 import {
   compareNet,
+  type ExplainTarget,
+  type Explanation,
+  explainFund,
+  explainHave,
+  explainNet,
+  explainOwe,
+  explainOwned,
   formatEuros,
   lastDayOfMonth,
   loanTexts,
@@ -10,7 +17,6 @@ import {
   spoken,
   subTengo,
   TEXTS,
-  worthSides,
 } from "@finanzas/panel";
 import type { LoanSummary, NetWorthItem, NetWorthResponse } from "@finanzas/schema";
 import {
@@ -39,6 +45,7 @@ import {
   useTema,
   useTituloFuera,
 } from "../cristal";
+import { CifraTocable, HojaExplica } from "../explica";
 import type { Result } from "../http";
 
 export interface WorthScreenProps {
@@ -101,12 +108,11 @@ export function BarraPagado({
   );
 }
 
-/** Lo que dice la línea de datos bajo el neto: referencia, Tengo y Debo, y la hora de los datos. */
+/** Lo que dice la línea de datos bajo el neto: la referencia y la hora de los datos. */
 export function worthLine(w: NetWorthResponse): string[] {
   const at = localParts(new Date(w.dataAt));
   return [
     compareNet(w, lastDayOfMonth(shiftMonth(at.date.slice(0, 7), -1))),
-    worthSides(w),
     `datos de las ${at.time}`,
   ].filter((x): x is string => x !== null);
 }
@@ -180,12 +186,15 @@ function VidaVivienda({
   item,
   loans,
   onFicha,
+  onExplica,
 }: {
   item: NetWorthItem;
   loans: readonly LoanSummary[];
   onFicha: (id: string) => void;
+  onExplica: (e: Explanation) => void;
 }) {
   const tx = texto(useTema());
+  const suyo = explainOwned(item);
   if (item.ownedMissing === "LOAN" && loans.length === 0) return null;
   const named = loans.filter((l) => item.loanIds.includes(l.id));
   return (
@@ -204,6 +213,7 @@ function VidaVivienda({
             icono="check"
             nombre={loanTexts.homeOwned}
             importe={plus(item.ownedCents ?? 0)}
+            {...(suyo ? { onPress: () => onExplica(suyo) } : {})}
           />
           <BarraPagado
             pct={item.ownedPct ?? 0}
@@ -227,12 +237,15 @@ function FilaTengo({
   item,
   loans,
   onFicha,
+  onExplica = () => undefined,
 }: {
   item: NetWorthItem;
   loans: readonly LoanSummary[];
   onFicha: (id: string) => void;
+  onExplica?: (e: Explanation) => void;
 }) {
   const sub = subTengo(item);
+  const { fund } = item;
   const fila = (
     <FilaDato
       icono={item.kind === "FUND" ? "monitoring" : "account_balance"}
@@ -240,13 +253,14 @@ function FilaTengo({
       sub={sub}
       lineasSub={item.estimatedQuarter || item.fund || (item.sharePct ?? 100) < 100 ? 3 : 1}
       {...(item.valueCents === null ? {} : { importe: plus(item.valueCents) })}
+      {...(fund ? { onPress: () => onExplica(explainFund(fund)) } : {})}
     />
   );
   if (item.kind !== "HOME") return fila;
   return (
     <>
       {fila}
-      <VidaVivienda item={item} loans={loans} onFicha={onFicha} />
+      <VidaVivienda item={item} loans={loans} onFicha={onFicha} onExplica={onExplica} />
     </>
   );
 }
@@ -316,7 +330,15 @@ function ZonaCuentas({
 }
 
 /** «Inversiones» (o «Inversiones y vivienda»): el fondo, los PIAS y la vivienda. */
-function ZonaInversiones({ w, onFicha }: { w: NetWorthResponse; onFicha: (id: string) => void }) {
+function ZonaInversiones({
+  w,
+  onFicha,
+  onExplica,
+}: {
+  w: NetWorthResponse;
+  onFicha: (id: string) => void;
+  onExplica: (e: Explanation) => void;
+}) {
   const tx = texto(useTema());
   const inversiones = w.assets.filter((a) => a.kind !== "ACCOUNTS");
   if (inversiones.length === 0) return null;
@@ -327,7 +349,13 @@ function ZonaInversiones({ w, onFicha }: { w: NetWorthResponse; onFicha: (id: st
   return (
     <Cristal titulo={`${titulo}  ${plus(total)}`}>
       {inversiones.map((a) => (
-        <FilaTengo key={a.id} item={a} loans={[...w.loans, ...w.paidOff]} onFicha={onFicha} />
+        <FilaTengo
+          key={a.id}
+          item={a}
+          loans={[...w.loans, ...w.paidOff]}
+          onFicha={onFicha}
+          onExplica={onExplica}
+        />
       ))}
       {inversiones.some((a) => a.valueCents === null) && (
         <Text style={tx.pie}>
@@ -408,6 +436,15 @@ export function WorthScreen({
     };
   }, [cargarCuentas]);
   const { fuera, alDesplazar } = useTituloFuera();
+  /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
+  const [explica, setExplica] = useState<Explanation | null>(null);
+  const alIrDeParte = (t: ExplainTarget): (() => void) | null =>
+    t.kind === "loan"
+      ? () => {
+          setExplica(null);
+          onFicha(t.id);
+        }
+      : null;
   const w = estado.status === "ok" ? estado.w : null;
   // 015: con `zona="debo"`, se baja hasta «Debo» cada vez que se coloca (las cuentas pueden llegar
   // después y empujarla hacia abajo), hasta que la persona arrastra la lista ella misma.
@@ -449,21 +486,42 @@ export function WorthScreen({
           <>
             <Cristal halo>
               {/* La cifra de la pantalla, en cristal con su halo (013); sin desenfoque fuera de Inicio. */}
-              <View
-                style={styles.hero}
-                accessible
-                accessibilityLabel={spoken(
-                  `${TEXTS.worthTitle} ${formatEuros(w.netCents)}. ${worthLine(w).join(". ")}.`,
+              <CifraTocable
+                titulo={<Text style={[tx.boton, { color: tx.sub.color }]}>{TEXTS.worthTitle}</Text>}
+                etiqueta={spoken(
+                  `${TEXTS.worthTitle} ${formatEuros(w.netCents)}. ${worthLine(w).join(". ")}`,
                 )}
+                onPress={() => setExplica(explainNet(w, localParts(new Date(w.dataAt)).date))}
+                style={styles.hero}
               >
-                <Text style={[tx.boton, { color: tx.sub.color }]}>{TEXTS.worthTitle}</Text>
                 <Cifra cents={w.netCents} />
                 <LineaDatos tramos={worthLine(w)} />
+              </CifraTocable>
+              {/* La palabra ya dice si suma o resta: sin otro signo (022). */}
+              <View style={styles.lados}>
+                {(
+                  [
+                    [TEXTS.have, w.assetsCents, explainHave],
+                    [TEXTS.owe, w.debtsCents, explainOwe],
+                  ] as const
+                ).map(([palabra, cents, de]) => (
+                  <CifraTocable
+                    key={palabra}
+                    titulo={
+                      <Text style={tx.fuerte}>
+                        {palabra} {formatEuros(cents)}
+                      </Text>
+                    }
+                    etiqueta={spoken(`${palabra} ${formatEuros(cents)}`)}
+                    onPress={() => setExplica(de(w))}
+                    style={styles.lado}
+                  />
+                ))}
               </View>
             </Cristal>
 
             <ZonaCuentas w={w} cuentas={cuentas} onFicha={onFicha} onCuenta={onCuenta} />
-            <ZonaInversiones w={w} onFicha={onFicha} />
+            <ZonaInversiones w={w} onFicha={onFicha} onExplica={setExplica} />
             <View testID="zona-debo" onLayout={(e) => alColocarDebo(e.nativeEvent.layout.y)}>
               <Cristal titulo={`${TEXTS.owe}  ${minus(w.debtsCents)}`}>
                 {w.missingPending.length > 0 && (
@@ -507,6 +565,7 @@ export function WorthScreen({
         )}
       </ScrollView>
       <BarraSuperior titulo="Patrimonio" visible={fuera} />
+      {explica && <HojaExplica e={explica} onIr={alIrDeParte} onClose={() => setExplica(null)} />}
     </View>
   );
 }
@@ -519,6 +578,8 @@ const styles = StyleSheet.create({
     gap: HUECO.entre,
   },
   hero: { gap: 6, paddingVertical: 4 },
+  lados: { flexDirection: "row", flexWrap: "wrap", columnGap: 20 },
+  lado: { minHeight: 44, justifyContent: "center" },
   cargando: { gap: HUECO.entre },
   centrado: { textAlign: "center", maxWidth: 320 },
   prestamos: { gap: 12 },

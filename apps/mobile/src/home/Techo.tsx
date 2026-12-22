@@ -1,8 +1,9 @@
-import { formatCents, GOAL_TEXTS } from "@finanzas/panel";
+import { capText, type Explanation, explainCap, formatCents, GOAL_TEXTS } from "@finanzas/panel";
 import type { SpendCapView } from "@finanzas/schema";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { campo, Pildora, Texto as Text, texto, useTema } from "../cristal";
+import { CifraTocable, HojaExplica } from "../explica";
 import type { PanelApi } from "./client";
 
 export type TechoApi = Pick<PanelApi, "getPlan" | "putAppSettings">;
@@ -56,10 +57,22 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
     }
   }
 
+  /** La hoja «de dónde sale» de lo que llevas (022). */
+  const [explica, setExplica] = useState<Explanation | null>(null);
+
   if (!cap) return error ? <Text style={tx.sub}>{error}</Text> : null;
   return (
     <View style={styles.bloque}>
       <Text style={tx.sub}>{GOAL_TEXTS.capHelp}</Text>
+      {cap.on && (
+        <CifraTocable
+          titulo={<Text style={[tx.cuerpo, styles.encoge]}>{capText(cap).line}</Text>}
+          etiqueta={capText(cap).line}
+          onPress={() => setExplica(explainCap(cap))}
+          style={styles.linea}
+        />
+      )}
+      {explica && <HojaExplica e={explica} onClose={() => setExplica(null)} />}
       <View style={styles.fila}>
         <Pildora
           escribe
@@ -119,6 +132,8 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
 
 const styles = StyleSheet.create({
   bloque: { gap: 8 },
+  linea: { minHeight: 44, justifyContent: "center" },
+  encoge: { flexShrink: 1 },
   fila: { flexDirection: "row", gap: 12, flexWrap: "wrap" },
   pista: { height: 10, borderRadius: 5, overflow: "hidden" },
   relleno: { height: 10 },

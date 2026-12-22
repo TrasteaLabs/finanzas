@@ -1,7 +1,8 @@
-import type { ReadyView } from "@finanzas/panel";
+import type { Explanation, ReadyView } from "@finanzas/panel";
 import { formatCents } from "@finanzas/panel";
 import { useEffect, useState } from "react";
 import { Cifra, Cristal, GraficaLinea, LineaDatos } from "../../cristal";
+import { Explica } from "../../explica";
 
 const SEEN_KEY = "finanzas.saldoVisto";
 
@@ -20,7 +21,7 @@ function lastSeen(): number | undefined {
  * El protagonista (013): el saldo total en la tarjeta de cristal con el halo jade, con su línea de
  * datos y, a su lado (debajo en una ventana estrecha), la línea de 12 meses, más baja que antes.
  */
-export function Saldo({ view }: { view: ReadyView }) {
+export function Saldo({ view, explica }: { view: ReadyView; explica: Explanation }) {
   const [from] = useState(lastSeen);
   // Región viva que cambia una sola vez: vacía mientras la cifra viaja y, al llegar, la frase con
   // el valor final y la referencia (012). Los pasos intermedios no se anuncian.
@@ -35,14 +36,19 @@ export function Saldo({ view }: { view: ReadyView }) {
   return (
     <Cristal as="section" halo className="hero" aria-labelledby="saldo-t">
       <div className="izq">
-        <h2 className="que" id="saldo-t">
-          Saldo total
-        </h2>
-        <Cifra
-          cents={view.balanceCents}
-          {...(from === undefined ? {} : { desde: from })}
-          alAcabar={() => setAnuncio(view.balanceSpoken)}
-        />
+        <div className="ex-zona">
+          <div className="ex-tit">
+            <h2 className="que" id="saldo-t">
+              Saldo total
+            </h2>
+            <Explica e={explica} cubre />
+          </div>
+          <Cifra
+            cents={view.balanceCents}
+            {...(from === undefined ? {} : { desde: from })}
+            alAcabar={() => setAnuncio(view.balanceSpoken)}
+          />
+        </div>
         <p className="sr-only" aria-live="polite" data-testid="anuncio-saldo">
           {anuncio}
         </p>

@@ -1,5 +1,9 @@
 import {
   compareNet,
+  explainHave,
+  explainNet,
+  explainOwe,
+  explainOwned,
   formatEuros,
   lastDayOfMonth,
   loanTexts,
@@ -9,7 +13,6 @@ import {
   spoken,
   subTengo,
   TEXTS,
-  worthSides,
 } from "@finanzas/panel";
 import type { LoanSummary, NetWorthItem, NetWorthResponse } from "@finanzas/schema";
 import {
@@ -21,6 +24,7 @@ import { useEffect } from "react";
 import { useApi } from "../ApiContext";
 import { getNetWorth } from "../api";
 import { Banda, Cifra, Cristal, Icono, LineaDatos, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { Cabecera, Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
 
@@ -124,7 +128,10 @@ function VidaVivienda({ item, loans }: { item: NetWorthItem; loans: readonly Loa
           <dd>{minus(item.linkedPendingCents ?? 0)}</dd>
         </div>
         <div>
-          <dt>{loanTexts.homeOwned}</dt>
+          <dt className="ex-tit">
+            {loanTexts.homeOwned}
+            <Explica e={explainOwned(item)} />
+          </dt>
           <dd>
             {item.ownedCents !== null && item.ownedCents < 0
               ? minus(-item.ownedCents)
@@ -349,17 +356,27 @@ function Ready({
     <>
       <Cristal as="section" halo className="hero tarjeta" aria-labelledby="pat-neto">
         <div className="izq">
-          <h2 className="que" id="pat-neto">
-            {TEXTS.worthTitle}
-          </h2>
-          <Cifra cents={w.netCents} />
-          <LineaDatos
-            tramos={[
-              compareNet(w, previous),
-              worthSides(w),
-              `datos de las ${madridTime(w.dataAt)}`,
-            ]}
-          />
+          <div className="ex-zona">
+            <div className="ex-tit">
+              <h2 className="que" id="pat-neto">
+                {TEXTS.worthTitle}
+              </h2>
+              <Explica e={explainNet(w, today)} cubre />
+            </div>
+            <Cifra cents={w.netCents} />
+          </div>
+          <LineaDatos tramos={[compareNet(w, previous), `datos de las ${madridTime(w.dataAt)}`]} />
+          {/* La palabra ya dice si suma o resta: sin otro signo (022). */}
+          <div className="pat-lados">
+            <span className="pat-lado">
+              {TEXTS.have} <b>{formatEuros(w.assetsCents)}</b>
+              <Explica e={explainHave(w)} cubre />
+            </span>
+            <span className="pat-lado">
+              {TEXTS.owe} <b>{formatEuros(w.debtsCents)}</b>
+              <Explica e={explainOwe(w)} cubre />
+            </span>
+          </div>
         </div>
       </Cristal>
 

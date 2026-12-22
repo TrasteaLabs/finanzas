@@ -8,7 +8,6 @@ import {
   homeShareText,
   myDebt,
   NO_PREVIOUS,
-  worthSides,
 } from "./patrimonio";
 import { subTengo } from "./vivienda";
 
@@ -34,12 +33,6 @@ describe("la comparación con el cierre", () => {
 });
 
 describe("lo tuyo", () => {
-  it("Tengo y Debo van sin otro signo", () => {
-    expect(worthSides({ assetsCents: 10_000, debtsCents: 5_000 })).toBe(
-      `Tengo ${e(10_000)} · Debo ${e(5_000)}`,
-    );
-  });
-
   it("de un préstamo a medias, tu parte y de cuánto en total", () => {
     const loan = { pendingCents: 10_000, myPendingCents: 5_000, sharePct: 50 };
     expect(myDebt(loan)).toEqual({ cents: 5_000, of: `de ${e(10_000)} en total` });

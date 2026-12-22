@@ -1,10 +1,17 @@
-import { formatCents, fundView, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import {
+  explainFund,
+  explainGain,
+  formatCents,
+  fundView,
+  SIN_CONEXION_ESCRIBIR,
+} from "@finanzas/panel";
 import type { AdjustmentPreview, FundResponse, PlannedBuy } from "@finanzas/schema";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { getFund, pauseFundRule, postFundAdjustment, putFundRule } from "../api";
 import { useSinServidor } from "../conexion";
 import { Aviso, Cifra, Cristal, LineaDatos, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Money, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -38,6 +45,8 @@ export function formatUnits(unitsE6: number): string {
   const frac = String(thousandths % 1000).padStart(3, "0");
   return `${negative && thousandths > 0 ? "−" : ""}${new Intl.NumberFormat("es-ES").format(whole)},${frac}`;
 }
+
+const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 function summaryLine(d: FundResponse): string {
   if (!d.rule) return "Aún no hay ninguna aportación programada.";
@@ -102,11 +111,22 @@ export function Investment({ today = new Date() }: { today?: Date } = {}) {
             <>
               <Cristal as="section" halo className="hero tarjeta" aria-labelledby="inv-vale">
                 <div className="izq">
-                  <h3 className="que" id="inv-vale">
-                    Lo que vale tu fondo
-                  </h3>
-                  <Cifra cents={fondo.worthCents} />
-                  <LineaDatos tramos={[fondo.put, fondo.gain, fondo.price]} />
+                  <div className="ex-zona">
+                    <div className="ex-tit">
+                      <h3 className="que" id="inv-vale">
+                        Lo que vale tu fondo
+                      </h3>
+                      <Explica e={explainFund(d.position)} cubre />
+                    </div>
+                    <Cifra cents={fondo.worthCents} />
+                  </div>
+                  {fondo.gain && (
+                    <span className="pat-lado">
+                      <b>{capital(fondo.gain)}</b>
+                      <Explica e={explainGain(d.position)} cubre />
+                    </span>
+                  )}
+                  <LineaDatos tramos={[fondo.put, fondo.price]} />
                 </div>
               </Cristal>
 

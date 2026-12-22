@@ -7,6 +7,13 @@
 import { formatCents, formatEuros, monthName, shortMonth } from "./format";
 import { type PeriodData, periodRange } from "./period";
 
+/** Una parte de una cifra tal como llega del servidor: una categoría o un comercio. */
+export interface PartData {
+  categoryId: string | null;
+  name: string;
+  cents: number;
+}
+
 /** Lo que llega en `PanelResponse.spending` (sin depender de Zod). */
 export interface SpendingData {
   month: string;
@@ -24,6 +31,16 @@ export interface SpendingData {
     cents: number;
     top: { categoryId: string | null; name: string; cents: number } | null;
   };
+  /** De qué está hecha cada ficha (022); ausente en un servidor anterior. */
+  parts?:
+    | {
+        loans: readonly PartData[];
+        subscriptions: readonly PartData[];
+        rest: readonly PartData[];
+      }
+    | undefined;
+  /** Los meses enteros que entran en «lo normal» (022). */
+  normalMonths?: readonly { month: string; cents: number }[] | undefined;
   year: {
     months: readonly string[];
     firstMonth: string | null;

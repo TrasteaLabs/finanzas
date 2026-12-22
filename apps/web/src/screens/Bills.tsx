@@ -5,6 +5,7 @@ import {
   billTabFromParam,
   billTabs,
   dayName,
+  explainBills,
   formatCents,
   inBillTab,
   monthTitle,
@@ -19,6 +20,7 @@ import { useState } from "react";
 import { useApi } from "../ApiContext";
 import { getBills } from "../api";
 import { Banda, Cifra, Cristal, Esqueleto, EstadoCentro, LineaDatos, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { Cabecera } from "../ui";
 import { useLoad } from "../useLoad";
 import { BillSheet } from "./bills/BillSheet";
@@ -228,8 +230,13 @@ function Ready({
         <>
           <Cristal as="section" halo className="hero tarjeta" aria-label={shown.leftTitle}>
             <div className="izq">
-              <p className="muted">{shown.leftTitle}</p>
-              <Cifra cents={shown.leftCents} />
+              <div className="ex-zona">
+                <div className="ex-tit">
+                  <p className="muted">{shown.leftTitle}</p>
+                  <Explica e={explainBills(shown, all.filter(keep), billsRange(m.month))} cubre />
+                </div>
+                <Cifra cents={shown.leftCents} />
+              </div>
               <BarraPagado pct={shown.pct} label={shown.paidLabel} />
               <LineaDatos
                 tramos={[

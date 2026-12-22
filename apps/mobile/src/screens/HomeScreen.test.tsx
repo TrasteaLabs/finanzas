@@ -209,10 +209,13 @@ describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () =
   it("el héroe es un solo elemento para el lector: valor final y referencia (012)", async () => {
     pintar(() => Promise.resolve(ok()));
     await screen.findByText("Cómo va noviembre");
-    const heroe = screen.getByTestId("hero-saldo");
+    const heroe = screen.getByLabelText(/^Saldo total: /);
     expect(plain(heroe.getAttribute("aria-label"))).toBe(
-      "Saldo total: 16.885 €, 768 € menos que el 31 oct",
+      "Saldo total: 16.885 €, 768 € menos que el 31 oct. Toca para ver de dónde sale.",
     );
+    fireEvent.click(heroe);
+    expect(await screen.findByTestId("explica")).toBeTruthy();
+    expect(screen.getByText("Qué no cuenta")).toBeTruthy();
   });
 
   it("mientras carga, esqueletos y ningún texto de «Cargando…»", () => {

@@ -132,6 +132,17 @@ export type SharedAccount = z.infer<typeof SharedAccount>;
 export const SpendCapState = z.enum(["OK", "NEAR", "OVER"]);
 export type SpendCapState = z.infer<typeof SpendCapState>;
 
+/**
+ * Una parte de una cifra (022): lo que se enseña en «de dónde sale». Una categoría, o un comercio
+ * (con la categoría en la que está).
+ */
+export const FigurePart = z.object({
+  categoryId: Id.nullable(),
+  name: z.string().min(1),
+  cents: Cents,
+});
+export type FigurePart = z.infer<typeof FigurePart>;
+
 export const SpendCapView = z.object({
   on: z.boolean(),
   cents: Cents.nullable(),
@@ -144,6 +155,8 @@ export const SpendCapView = z.object({
   daysLeft: z.int(),
   perDayCents: Cents.nullable(),
   period: Period,
+  /** `spentCents` por categorías (022). Opcional: un servidor de antes no lo manda. */
+  parts: z.array(FigurePart).optional(),
 });
 export type SpendCapView = z.infer<typeof SpendCapView>;
 

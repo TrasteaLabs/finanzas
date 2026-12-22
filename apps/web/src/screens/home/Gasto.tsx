@@ -1,5 +1,6 @@
 import {
   type ChartSlot,
+  type Explanation,
   LOANS_CATEGORY,
   type SpendingTarget,
   type SpendingView,
@@ -10,6 +11,7 @@ import {
 } from "@finanzas/panel";
 import { useState } from "react";
 import { Cristal, Icono } from "../../cristal";
+import { Explica } from "../../explica";
 
 /** Adónde lleva cada ficha del gasto (encargo 014). */
 export const SPENDING_HREF: Record<SpendingTarget, string> = {
@@ -30,7 +32,20 @@ export const OPEN_ALERTS = "finanzas:abrir-avisos";
  * suscripciones y el resto), cada una a la página que la explica. Debajo, si hay un aviso
  * importante, una franja con el primero.
  */
-export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | null }) {
+export function GastoMes({
+  view,
+  aviso,
+  explica,
+}: {
+  view: SpendingView;
+  aviso: string | null;
+  /** De dónde sale cada cifra (022). */
+  explica: {
+    total: Explanation;
+    normal: Explanation | null;
+    ficha: (target: SpendingTarget) => Explanation;
+  };
+}) {
   return (
     <Cristal
       as="section"
@@ -38,17 +53,27 @@ export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | 
       aria-labelledby="gasto-mes-t"
       data-testid="gasto-mes"
     >
-      <h2 className="zona-t" id="gasto-mes-t">
-        {view.title}
-      </h2>
       <div className="gm-cifra">
-        <span className="gm-v">{view.amount}</span>
-        {view.normal && <span className="gm-normal">{view.normal}</span>}
+        <div className="ex-zona">
+          <div className="ex-tit">
+            <h2 className="zona-t" id="gasto-mes-t">
+              {view.title}
+            </h2>
+            <Explica e={explica.total} cubre />
+          </div>
+          <span className="gm-v">{view.amount}</span>
+        </div>
+        {view.normal && (
+          <span className="gm-normal ex-tit">
+            {view.normal}
+            <Explica e={explica.normal} />
+          </span>
+        )}
       </div>
       {view.range && <p className="gm-rango">{view.range}</p>}
       <ul className="gm-fichas">
         {view.cards.map((c) => (
-          <li key={c.target}>
+          <li key={c.target} className="ex-caja ficha-chip">
             <a
               className="gm-ficha t"
               href={SPENDING_HREF[c.target]}
@@ -58,6 +83,7 @@ export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | 
               <span className="gm-ficha-v">{c.amount}</span>
               <span className="gm-ficha-s">{c.line}</span>
             </a>
+            <Explica e={explica.ficha(c.target)} />
           </li>
         ))}
       </ul>

@@ -4,6 +4,7 @@ import {
   billsRange,
   billTabs,
   dayName,
+  explainBills,
   formatCents,
   freeSummary,
   inBillTab,
@@ -27,6 +28,7 @@ import {
   texto,
   useTema,
 } from "../../cristal";
+import { CifraTocable, HojaExplica } from "../../explica";
 import type { BillsApi } from "../BillsScreen";
 import { BarraPagado } from "../WorthScreen";
 import { styles } from "./estilos";
@@ -37,7 +39,12 @@ import { HojaRecibo } from "./HojaRecibo";
 
 const MIN_MONTHS = 3;
 
-type Abierta = { kind: "bill"; row: BillRow } | { kind: "free" } | { kind: "proposals" } | null;
+type Abierta =
+  | { kind: "bill"; row: BillRow }
+  | { kind: "free" }
+  | { kind: "left" }
+  | { kind: "proposals" }
+  | null;
 
 export function Listo({
   m,
@@ -136,18 +143,18 @@ export function Listo({
           </View>
           <Cristal halo>
             {/* La cifra de la pantalla, en cristal con su halo (013); sin desenfoque fuera de Inicio. */}
-            <View
-              style={styles.hero}
-              accessible
-              accessibilityLabel={spoken(
-                `${elegida.leftTitle} ${formatCents(elegida.leftCents)}, ${billsRange(m.month)}. ${elegida.what}. ${elegida.paidLabel}.`,
+            <CifraTocable
+              titulo={<Text style={[tx.boton, { color: tx.sub.color }]}>{elegida.leftTitle}</Text>}
+              etiqueta={spoken(
+                `${elegida.leftTitle} ${formatCents(elegida.leftCents)}, ${billsRange(m.month)}. ${elegida.what}. ${elegida.paidLabel}`,
               )}
+              onPress={() => setAbierta({ kind: "left" })}
+              style={styles.hero}
             >
-              <Text style={[tx.boton, { color: tx.sub.color }]}>{elegida.leftTitle}</Text>
               <Cifra cents={elegida.leftCents} />
               <BarraPagado pct={elegida.pct} frase={elegida.paidLabel} />
               <LineaDatos tramos={[billsRange(m.month), elegida.what]} />
-            </View>
+            </CifraTocable>
           </Cristal>
           {showsFree(m) && (
             <Tocable
@@ -248,6 +255,13 @@ export function Listo({
           onQuitado={recargar}
           onClose={() => setAbierta(null)}
           onFicha={onFicha}
+        />
+      )}
+      {abierta?.kind === "left" && (
+        <HojaExplica
+          e={explainBills(elegida, todas.filter(deja), billsRange(m.month))}
+          onIr={(t) => (t.kind === "loan" ? () => onFicha(t.id) : null)}
+          onClose={() => setAbierta(null)}
         />
       )}
       {abierta?.kind === "free" && <HojaLibre m={m} onClose={() => setAbierta(null)} />}

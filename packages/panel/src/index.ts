@@ -118,6 +118,29 @@ export {
   SHARE_LABEL,
 } from "./entrysheet";
 export {
+  type BillPartData,
+  EXPLAIN_TEXTS,
+  type ExplainPart,
+  type ExplainTarget,
+  type Explanation,
+  explainBalance,
+  explainBills,
+  explainCap,
+  explainCard,
+  explainFree,
+  explainFund,
+  explainGain,
+  explainHave,
+  explainHref,
+  explainMonth,
+  explainNet,
+  explainNormal,
+  explainOwe,
+  explainOwned,
+  explainSpent,
+  type WorthData,
+} from "./explica";
+export {
   FLOW_TEXTS,
   type FlowData,
   type FlowNodeData,
@@ -201,7 +224,6 @@ export {
   homeShareText,
   myDebt,
   NO_PREVIOUS,
-  worthSides,
 } from "./patrimonio";
 export { type PeriodData, periodLabel, periodNote, periodRange, periodShort } from "./period";
 export {

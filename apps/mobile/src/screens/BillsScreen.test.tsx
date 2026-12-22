@@ -446,7 +446,7 @@ describe("Recibos en el móvil: las hojas", () => {
     expect(await screen.findByText("Saldo de hoy")).toBeTruthy();
     expect(hasText("2.500,00 €")).toHaveLength(1);
     expect(hasText("−103,90 €")).toHaveLength(1);
-    expect(hasPart("Mira solo la cuenta donde cobras, sin contar el gasto")).toHaveLength(1);
+    expect(hasPart("Tus otras cuentas y el gasto del día a día")).toHaveLength(1);
   });
 
   it("en otro mes no sale «libre»: es una cifra de hoy (022)", async () => {

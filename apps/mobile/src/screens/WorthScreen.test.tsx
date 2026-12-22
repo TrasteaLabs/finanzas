@@ -75,12 +75,11 @@ describe("ayudas de Patrimonio", () => {
     expect(minus(0)).toBe("0 €".replace(" ", String.fromCharCode(0x202f)));
   });
 
-  it("la línea de datos: referencia, Tengo y Debo, y la hora; sin neto anterior no hay referencia", () => {
+  it("la línea de datos: referencia y hora; sin neto anterior no hay referencia", () => {
     const line = worthLine(patrimonio() as never);
     expect(plain(line[0])).toBe("1.286 € más que el 31 oct");
-    expect(plain(line[1])).toBe("Tengo 270.000 € · Debo 142.518 €");
-    expect(line[2]).toBe("datos de las 07:02");
-    expect(worthLine(patrimonio({ previousNetCents: null }) as never)).toHaveLength(2);
+    expect(line[1]).toBe("datos de las 07:02");
+    expect(worthLine(patrimonio({ previousNetCents: null }) as never)).toHaveLength(1);
     expect(plain(worthLine(patrimonio({ previousNetCents: 12748210 }) as never)[0])).toBe(
       "igual que el 31 oct",
     );

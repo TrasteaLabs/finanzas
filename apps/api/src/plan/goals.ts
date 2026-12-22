@@ -18,7 +18,14 @@ import {
   suggestCap,
 } from "@finanzas/ledger-engine";
 import { formatCents } from "@finanzas/panel";
-import type { GoalInput, GoalPatch, GoalView, PlanResponse, SpendCapView } from "@finanzas/schema";
+import type {
+  FigurePart,
+  GoalInput,
+  GoalPatch,
+  GoalView,
+  PlanResponse,
+  SpendCapView,
+} from "@finanzas/schema";
 import { dailySpending } from "../books/dashboard";
 import { invalid, notFound } from "../books/errors";
 import { bookStartOf } from "../books/normal";
@@ -178,6 +185,21 @@ export function sharedLite(db: Db, today: string, manifest?: Manifest): SharedLi
   };
 }
 
+/** El gasto corriente de un periodo por categorías, de mayor a menor (022). */
+function partsIn(db: Db, from: string, to: string): FigurePart[] {
+  const sums = new Map<string, FigurePart>();
+  for (const r of dailySpending(db, from, to)) {
+    const p = sums.get(r.categoryId) ?? {
+      categoryId: r.categoryId,
+      name: r.categoryName,
+      cents: 0,
+    };
+    p.cents += r.cents;
+    sums.set(r.categoryId, p);
+  }
+  return [...sums.values()].filter((p) => p.cents !== 0).sort((a, b) => b.cents - a.cents);
+}
+
 /** Gasto corriente de un periodo (`from`–`to`): la suma de `dailySpending`. */
 export function spentIn(db: Db, from: string, to: string): number {
   return dailySpending(db, from, to).reduce((n, r) => n + r.cents, 0);
@@ -186,7 +208,8 @@ export function spentIn(db: Db, from: string, to: string): number {
 function capView(db: Db, today: string): SpendCapView {
   const settings = getAppSettings(db);
   const { period, previous } = periodWithPrevious(db, today);
-  const spentCents = spentIn(db, period.from, period.to);
+  const parts = partsIn(db, period.from, period.to);
+  const spentCents = parts.reduce((n, p) => n + p.cents, 0);
   const bookStart = bookStartOf(db);
   // La sugerencia pide 3 periodos completos dentro del libro.
   const totals =
@@ -211,6 +234,7 @@ function capView(db: Db, today: string): SpendCapView {
     daysLeft,
     perDayCents: active && daysLeft > 0 ? Math.floor(leftCents / daysLeft) : null,
     period,
+    parts,
   };
 }
 

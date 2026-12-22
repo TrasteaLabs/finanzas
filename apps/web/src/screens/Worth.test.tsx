@@ -112,7 +112,14 @@ describe("Worth: Patrimonio", () => {
     const card = await screen.findByRole("button", { name: /Hipoteca de prueba/ });
     expect(within(card).getByText(`−5.000${NB}€`)).toBeTruthy();
     expect(within(card).getByText(`de 10.000${NB}€ en total`)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`· Debo 5.000${NB}€`))).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "De dónde sale: Debo" }));
+    const hoja = screen.getByRole("dialog", { name: "Debo" });
+    // Fuera de la tarjeta de cristal, que la encerraría.
+    expect(hoja.closest(".cristal")).toBeNull();
+    expect(
+      within(hoja).getByRole("link", { name: /Hipoteca de prueba, tu parte: 50/ }),
+    ).toBeTruthy();
+    expect(within(hoja).getAllByText(`5.000,00${NB}€`)).toHaveLength(3);
   });
 
   it("la tarjeta de un préstamo se abre con el teclado y lleva a su ficha", async () => {

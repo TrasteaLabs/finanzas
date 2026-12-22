@@ -17,6 +17,7 @@ import {
   estadoCuentas,
   estadoPrivacidad,
   estadoRevision,
+  explainCap,
   GOAL_TEXTS,
   GRUPOS_AJUSTES,
   SELLO,
@@ -28,6 +29,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { useApi } from "../ApiContext";
 import { ApiRequestError, getAlertSettings, getPlan, putAlertSettings } from "../api";
 import { Icono, Pildora } from "../cristal";
+import { Explica } from "../explica";
 import { usePrivacy } from "../privacy";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -417,7 +419,7 @@ function TechoGrupo() {
           {capText(plan.data.cap).state && (
             <b className="techo-estado">{capText(plan.data.cap).state} · </b>
           )}
-          {capText(plan.data.cap).line}
+          {capText(plan.data.cap).line} <Explica e={explainCap(plan.data.cap)} />
         </p>
       )}
       {plan.data && <TechoAjuste cap={plan.data.cap} onChanged={plan.reload} />}

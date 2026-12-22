@@ -35,7 +35,7 @@ import {
   StagingSource,
   StartSettings,
 } from "./index";
-import { Period, PlanResponse } from "./plan";
+import { FigurePart, Period, PlanResponse } from "./plan";
 
 const Id = z.string().min(1);
 const Count = z.int().min(0);
@@ -1081,6 +1081,10 @@ export const PanelSpendingSeries = z.object({
 });
 export type PanelSpendingSeries = z.infer<typeof PanelSpendingSeries>;
 
+/** Un mes entero de los que entran en «lo normal», con su gasto (022). */
+export const NormalMonth = z.object({ month: Month, cents: Cents });
+export type NormalMonth = z.infer<typeof NormalMonth>;
+
 /**
  * El gasto del mes y del año para el panel de escritorio (encargo 014). Todo neto de devoluciones
  * y por periodo (el natural o el de nómina, como `incomeExpense`).
@@ -1116,6 +1120,19 @@ export const PanelSpending = z.object({
     cents: Cents,
     top: z.object({ categoryId: Id.nullable(), name: z.string().min(1), cents: Cents }).nullable(),
   }),
+  /**
+   * De qué está hecha cada ficha (022): sumadas dan su `cents`. Suscripciones va por comercios.
+   * Opcional, como `normalMonths`: un servidor de antes no los manda.
+   */
+  parts: z
+    .object({
+      loans: z.array(FigurePart),
+      subscriptions: z.array(FigurePart),
+      rest: z.array(FigurePart),
+    })
+    .optional(),
+  /** Los meses enteros que entran en `normalCents`, con el gasto de cada uno. */
+  normalMonths: z.array(NormalMonth).optional(),
   year: z.object({
     months: z.array(Month).length(12),
     /** El primer mes con movimientos del libro: los de antes salen vacíos, no a cero. */
@@ -1183,6 +1200,8 @@ export const MonthDetailResponse = z.object({
   months: z.array(Month),
   totalCents: Cents,
   normalCents: Cents.nullable(),
+  /** Los meses que entran en `normalCents` (022). Opcional: un servidor de antes no lo manda. */
+  normalMonths: z.array(NormalMonth).optional(),
   incomeCents: Cents,
   /** Solo gasto, de mayor a menor; «Sin clasificar» al final. */
   categories: z.array(MonthCategory),
