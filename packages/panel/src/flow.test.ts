@@ -43,6 +43,13 @@ describe("flowSummary", () => {
     );
   });
 
+  it("los préstamos, que van al final del diagrama, salen los primeros si son lo que más pesa", () => {
+    const f = flow({
+      uses: [node("GROUP", "Comida", 10_000, 5), node("LOANS", "Préstamos", 60_000, 30)],
+    });
+    expect(n(flowSummary(f))).toContain("Lo que más: Préstamos (30 %), Comida (5 %).");
+  });
+
   it("sin «Te quedan» no dice lo que queda", () => {
     const f = flow({ uses: [node("GROUP", "Vivienda", 200_000, 100)] });
     expect(n(flowSummary(f))).toBe(

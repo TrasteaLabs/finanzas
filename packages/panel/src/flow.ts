@@ -30,6 +30,8 @@ const head = (flow: FlowData) => `En ${monthName(flow.period.month)} (${periodSh
 const top = (flow: FlowData) =>
   flow.uses
     .filter((n) => n.kind !== "LEFT")
+    // Los préstamos van al final del diagrama, pero pueden ser lo que más pesa (022).
+    .sort((a, b) => b.cents - a.cents)
     .slice(0, TOP)
     .map((n) => `${n.label} (${n.pct} %)`);
 
