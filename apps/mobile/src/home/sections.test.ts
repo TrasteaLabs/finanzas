@@ -136,10 +136,15 @@ describe("estados de homeView() en la pantalla (H8)", () => {
 });
 
 describe("a dónde lleva cada enlace en el móvil", () => {
-  it("la cola es la pestaña Revisión; el banco, Ajustes; lo demás, la web", () => {
-    expect(targetOf("#/cola")).toEqual({ kind: "tab", tab: "review" });
+  it("«Por decidir» y Movimientos son una pestaña; el banco, Ajustes; lo demás, la web", () => {
+    expect(targetOf("#/movimientos?decidir=1")).toEqual({
+      kind: "tab",
+      tab: "entries",
+      decidir: true,
+    });
+    expect(targetOf("#/movimientos")).toEqual({ kind: "tab", tab: "entries" });
     expect(targetOf("#/banco")).toEqual({ kind: "tab", tab: "settings" });
-    expect(targetOf("#/movimientos")).toEqual({ kind: "web", path: "#/movimientos" });
+    expect(targetOf("#/importar")).toEqual({ kind: "web", path: "#/importar" });
   });
 });
 
@@ -156,8 +161,8 @@ describe("destino de cada aviso en el móvil (encargo 008, P4, H10)", () => {
     expect(dest(avisoHitoPrestamo)).toEqual({ kind: "loan", loanId: "reforma" });
   });
 
-  it("movimientos, que el móvil no tiene, se abre en la web; las cuentas, en Patrimonio (013)", () => {
-    expect(dest(avisoRitmo)).toEqual({ kind: "web", path: "#/movimientos" });
+  it("movimientos es su pestaña (023); las cuentas, en Patrimonio (013)", () => {
+    expect(dest(avisoRitmo)).toEqual({ kind: "tab", tab: "entries" });
     expect(dest(avisoParado)).toEqual({ kind: "tab", tab: "worth" });
   });
 });

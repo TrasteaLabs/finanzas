@@ -43,11 +43,12 @@ import type { PlanApi } from "./src/home/CuentaComun";
 import { createPanelClient, toHomeInput } from "./src/home/client";
 import { lastSeen } from "./src/home/lastSeen";
 import type { MesApi } from "./src/home/Periodo";
-import { DEFAULT_TAB, STATIC_SCREENS, type TabId, tabsWith } from "./src/navigation";
+import { DEFAULT_TAB, type TabId, tabsWith } from "./src/navigation";
 import { BotonOjo, PrivacyProvider, usePrivacy } from "./src/privacy";
 import { type BillsApi, BillsScreen } from "./src/screens/BillsScreen";
 import { HomeScreen, type HomeScreenProps } from "./src/screens/HomeScreen";
 import { LoanScreen } from "./src/screens/LoanScreen";
+import { ReviewScreen } from "./src/screens/ReviewScreen";
 import { type EstadosAjustes, SettingsScreen } from "./src/screens/SettingsScreen";
 import { WorthScreen } from "./src/screens/WorthScreen";
 import { cajaMovil, usarAlmacen } from "./src/sinServidor/caja";
@@ -286,9 +287,11 @@ function Contenido() {
     } else void abrirWeb(target.path).catch(() => undefined);
   }, []);
   const { overview, refresh } = useOverview();
-  // Lo pendiente de revisar ya tiene su número en la pestaña Revisión y su fila en la hoja de avisos
-  // de Inicio (013): sin banda arriba.
-  const bandas = overview.notices.filter((n) => n.id !== "REVIEW");
+  const bandas = overview.notices;
+  // Al abrir y al volver a la app, el número de Movimientos sale de la propia cola.
+  useEffect(() => {
+    if (overview.pendientes !== null) setPendientes(overview.pendientes);
+  }, [overview]);
   const { hidden } = usePrivacy();
   // Sin servidor (019): la banda con la hora de lo que se ve; al volver el servidor, cada pestaña
   // vuelve a pedir lo suyo (se monta de nuevo) y la banda se va sola.
@@ -357,7 +360,6 @@ function Contenido() {
             ) : (
               <FadeThrough clave={tab}>
                 {(mostrada) => {
-                  const Estatica = STATIC_SCREENS[mostrada as TabId];
                   return (
                     <>
                       {mostrada === "home" && (
@@ -394,11 +396,10 @@ function Contenido() {
                           techo={planApi}
                           plan={planApi}
                           abrirWeb={abrirEnWeb}
-                          pendientes={pendientes}
                           cargarEstados={cargarEstadosAjustes}
                         />
                       )}
-                      {Estatica && <Estatica />}
+                      {mostrada === "entries" && <ReviewScreen onPendientes={setPendientes} />}
                     </>
                   );
                 }}

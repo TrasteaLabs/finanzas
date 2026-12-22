@@ -334,7 +334,7 @@ describe("Home: la burbuja de avisos (013)", () => {
     expect(within(hoja).getByRole("heading", { name: "Para mirar con calma" })).toBeTruthy();
   });
 
-  it("con pendientes de revisión: la campana no los cuenta y la hoja lleva una fila a Revisión", async () => {
+  it("con cosas por decidir: la campana no las cuenta y la hoja lleva una fila a ellas", async () => {
     const { api } = fakeApi({
       "GET /api/panel": panel({ alerts: alertsOf([]), reviewPendingCount: 23 }),
       "GET /api/alerts": listOf([]),
@@ -343,9 +343,9 @@ describe("Home: la burbuja de avisos (013)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Avisos" }));
     const hoja = await screen.findByRole("dialog", { name: "Avisos" });
     const fila = within(hoja).getByRole("link", {
-      name: /Tengo 23 movimientos que no sé clasificar/,
+      name: /Tienes 23 cosas por decidir/,
     });
-    expect(fila.getAttribute("href")).toBe("#/cola");
+    expect(fila.getAttribute("href")).toBe("#/movimientos?decidir=1");
     // Ya no hay banda en Inicio.
     expect(document.querySelector(".banda")).toBeNull();
   });

@@ -1,7 +1,7 @@
 import type { UncategorizedGroup } from "@finanzas/schema/api";
 import { describe, expect, it } from "vitest";
 import { createReviewClient } from "./client";
-import { createReviewController, monthOptions, reviewTotal } from "./controller";
+import { createReviewController, monthOptions } from "./controller";
 import { categories, correction, emptyReview, entry, group, review, transfer } from "./fixtures";
 
 const json = (body: unknown, status = 200) =>
@@ -266,11 +266,6 @@ describe("estado de la cola", () => {
 });
 
 describe("ayudas", () => {
-  it("reviewTotal suma los meses", () => {
-    expect(reviewTotal(review)).toBe(3);
-    expect(reviewTotal(emptyReview)).toBe(0);
-  });
-
   it("monthOptions mantiene el mes elegido con (0) y ordena de más reciente a más antiguo", () => {
     const months = [
       { month: "2026-09", count: 1 },

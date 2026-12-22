@@ -487,6 +487,13 @@ export function undismissAlert(api: Api, id: number) {
 export const ALERTS_CHANGED = "finanzas:alerts-changed";
 export const notifyAlertsChanged = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 
+/**
+ * Aviso de que cambió un movimiento o algo de «Por decidir» (023): el número del menú, la zona y la
+ * lista vuelven a pedir lo suyo en el acto, sin esperar a cambiar de pantalla.
+ */
+export const ENTRIES_CHANGED = "finanzas:entries-changed";
+export const notifyEntriesChanged = () => window.dispatchEvent(new Event(ENTRIES_CHANGED));
+
 // --- Objetivos, cuenta común y techo (encargo 010, P3) -----------------------------------------
 
 /** «Adónde fue el dinero» del periodo de `month` (sin él, el de hoy): `GET /api/reports/flow`. */

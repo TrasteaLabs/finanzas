@@ -60,7 +60,7 @@ export interface HomeScreenProps {
   ir: (target: Exclude<HomeTarget, { kind: "retry" }>) => void;
   /** El último saldo visto, para que la cifra viaje desde él. */
   saldoVisto?: { load: () => Promise<number | undefined>; save: (cents: number) => void };
-  /** Cuántos movimientos pide decidir la cola (el número de la pestaña Revisión). */
+  /** Cuántas cosas hay por decidir (el número de la pestaña Movimientos). */
   onPendientes?: (n: number) => void;
   /** Tocar una ficha de cuenta lleva a la pestaña Patrimonio. */
   onPatrimonio?: () => void;
@@ -247,7 +247,7 @@ export function HomeScreen({
       reviewPending={panel?.reviewPendingCount ?? 0}
       onRevision={() => {
         av.close();
-        ir({ kind: "tab", tab: "review" });
+        ir({ kind: "tab", tab: "entries", decidir: true });
       }}
       permiso={permissionState(permiso)}
       onActivar={activar}

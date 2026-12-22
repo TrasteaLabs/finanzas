@@ -535,7 +535,7 @@ export type TransferProposal = z.infer<typeof TransferProposal>;
 export const ReviewQuery = z.object({ month: Month.optional() });
 export type ReviewQuery = z.infer<typeof ReviewQuery>;
 
-/** Movimientos de la cola con fecha efectiva en `month` (cada pata de transferencia en el suyo). */
+/** Decisiones de la cola en `month` (023): lo que se ve al elegirlo, no cuántos movimientos son. */
 export const ReviewMonth = z.object({ month: Month, count: z.int().min(1) });
 export type ReviewMonth = z.infer<typeof ReviewMonth>;
 
@@ -584,8 +584,9 @@ export type ReviewNotification = z.infer<typeof ReviewNotification>;
 
 /**
  * `GET /api/review`. Grupos de mayor a menor (nº de movimientos). `months` describe siempre toda la
- * cola, con o sin filtro, del mes más reciente al más antiguo; su suma es el total de movimientos
- * (una pareja cuenta en el mes del movimiento del banco; una notificación, en el de su fecha).
+ * cola, con o sin filtro, del mes más reciente al más antiguo, en decisiones: un comercio con
+ * movimientos en dos meses sale en los dos, así que su suma puede pasar de `total` (una pareja
+ * cuenta en el mes del movimiento del banco; una notificación, en el de su fecha).
  * `matches` y `notifications` llegan en la fase 3 con `default([])`, para que la web de la fase 2
  * siga validando.
  */
@@ -646,9 +647,14 @@ export const ReviewResponse = z.object({
   aiWaiting: z.int().min(0).default(0),
   /**
    * Cosas que decidir (encargo 014), lo que cuenta la insignia: cada grupo de comercio una vez,
-   * cada transferencia una vez, y cada pendiente, pareja, notificación y aviso. Del mes pedido.
+   * cada transferencia una vez, y cada pendiente, pareja, notificación, aviso y propuesta del
+   * asistente. Del mes pedido.
    */
   decisions: z.int().min(0).default(0),
+  /** Las decisiones de toda la cola, con o sin `month` (023): el número del menú. */
+  total: z.int().min(0).optional(),
+  /** Propuestas del asistente sin responder (023); el móvil las enseña para resolverlas en el PC. */
+  assistant: z.int().min(0).optional(),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponse>;
 

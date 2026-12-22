@@ -1,6 +1,7 @@
 import {
   type AlertTarget,
   type BillTab,
+  DECIDE_HREF,
   type HomeView,
   type IconName,
   LOANS_CATEGORY,
@@ -27,7 +28,9 @@ export type CardKind = (typeof CARD_ORDER)[number] | (typeof CARD_ORDER_SIN_GAST
 export type HomeTarget =
   | {
       kind: "tab";
-      tab: "review" | "settings" | "bills" | "worth";
+      tab: "entries" | "settings" | "bills" | "worth";
+      /** Movimientos con «Por decidir» abierto (023). */
+      decidir?: true;
       /** Patrimonio abierto en su zona «Debo» (la ficha Préstamos del gasto, 015). */
       zona?: "debo";
       /** Recibos abierto en una de sus pestañas (la ficha Suscripciones, 015). */
@@ -57,11 +60,12 @@ export type HomeSection =
   | { kind: "card"; card: CardKind };
 
 /**
- * Los enlaces de `homeView()` son rutas de la web. En el móvil, la cola es la pestaña Revisión y
- * el banco está en Ajustes; lo que el móvil no tiene (importar, movimientos) se abre en la web.
+ * Los enlaces de `homeView()` son rutas de la web. En el móvil, Movimientos (con «Por decidir») es
+ * una pestaña y el banco está en Ajustes; lo que el móvil no tiene (importar) se abre en la web.
  */
 export function targetOf(href: string): HomeTarget {
-  if (href === "#/cola") return { kind: "tab", tab: "review" };
+  if (href === DECIDE_HREF) return { kind: "tab", tab: "entries", decidir: true };
+  if (href === "#/movimientos") return { kind: "tab", tab: "entries" };
   if (href === "#/banco") return { kind: "tab", tab: "settings" };
   return { kind: "web", path: href };
 }
@@ -72,7 +76,7 @@ export function targetOf(href: string): HomeTarget {
  * la web del servidor. Los textos del botón son los de `alertTarget`.
  */
 export type AlertDestination =
-  | { kind: "tab"; tab: "bills" | "worth" }
+  | { kind: "tab"; tab: "bills" | "worth" | "entries" }
   | { kind: "loan"; loanId: string }
   | { kind: "web"; path: string };
 
@@ -85,7 +89,7 @@ export function alertDestination(target: AlertTarget): AlertDestination {
         ? { kind: "loan", loanId: target.loanId }
         : { kind: "tab", tab: "worth" };
     case "movimientos":
-      return { kind: "web", path: "#/movimientos" };
+      return { kind: "tab", tab: "entries" };
     case "cuentas":
       // 013: las cuentas viven en Patrimonio (zona «Cuentas»).
       return { kind: "tab", tab: "worth" };

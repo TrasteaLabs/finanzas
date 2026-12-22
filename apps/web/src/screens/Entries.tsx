@@ -7,12 +7,13 @@ import {
 } from "@finanzas/schema/api";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useApi } from "../ApiContext";
-import { downloadEntriesCsv } from "../api";
+import { downloadEntriesCsv, ENTRIES_CHANGED } from "../api";
 import { categoryLabel } from "../CategoryPicker";
 import { Cristal, Pildora } from "../cristal";
 import { EntrySheet } from "../entries/EntrySheet";
 import { Cabecera, Empty, Money, Status } from "../ui";
 import { useLoad } from "../useLoad";
+import { PorDecidir } from "./Review";
 
 const STATUS_LABEL: Record<EntrySummary["status"], string> = {
   DRAFT: "Sin confirmar",
@@ -47,9 +48,14 @@ function periodFromUrl(): { from: string; to: string; accountId: string } {
   return { from: day("desde"), to: day("hasta"), accountId: params.get("cuenta") ?? "" };
 }
 
-/** Escribe el periodo en la URL sin recargar ni disparar `hashchange`. */
-function writePeriodToUrl(from: string, to: string, accountId = "") {
+/** ¿La URL pide «Por decidir» abierto? (`#/movimientos?decidir=1`, 023). */
+const decidirFromUrl = () =>
+  new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("decidir") === "1";
+
+/** Escribe los filtros en la URL sin recargar ni disparar `hashchange`. */
+function writePeriodToUrl(from: string, to: string, accountId: string, decidir: boolean) {
   const params = new URLSearchParams();
+  if (decidir) params.set("decidir", "1");
   if (from) params.set("desde", from);
   if (to) params.set("hasta", to);
   if (accountId) params.set("cuenta", accountId);
@@ -136,7 +142,8 @@ function Etiqueta({ e, name, color }: { e: EntrySummary; name: string; color: st
 }
 
 /**
- * Movimientos (014): del más reciente al más antiguo, separados por días con su fecha y su total.
+ * Movimientos (014; sección del menú desde el 023): arriba «Por decidir», si hay algo; debajo, la
+ * lista, del más reciente al más antiguo, separada por días con su fecha y su total.
  * Cada fila: comercio, categoría como etiqueta, cuenta e importe con su signo. Al tocar una se abre
  * su hoja, donde todo se edita. Filtros en una línea (cuenta, categoría, mes, buscar); las fechas
  * sueltas, el estado y el CSV, en «Más filtros».
@@ -144,7 +151,11 @@ function Etiqueta({ e, name, color }: { e: EntrySummary; name: string; color: st
 export function Entries() {
   const api = useApi();
   const [f, setF] = useState(() => ({ ...NO_FILTERS, ...periodFromUrl() }));
-  useEffect(() => writePeriodToUrl(f.from, f.to, f.accountId), [f.from, f.to, f.accountId]);
+  const [decidir, setDecidir] = useState(decidirFromUrl);
+  useEffect(
+    () => writePeriodToUrl(f.from, f.to, f.accountId, decidir),
+    [f.from, f.to, f.accountId, decidir],
+  );
   const [open, setOpen] = useState<string | null>(null);
   const [extra, setExtra] = useState<{ entries: EntrySummary[]; cursor: string | null } | null>(
     null,
@@ -156,6 +167,12 @@ export function Entries() {
     setExtra(null);
     return api.get("/api/entries", EntriesResponse, { ...f, limit: "100" });
   }, JSON.stringify(f));
+  const { reload } = s;
+  // Lo que cambia en la hoja o en «Por decidir» se ve aquí en el acto (023).
+  useEffect(() => {
+    window.addEventListener(ENTRIES_CHANGED, reload);
+    return () => window.removeEventListener(ENTRIES_CHANGED, reload);
+  }, [reload]);
 
   const categories = cats.data?.categories ?? [];
   const catOf = (id: string | null) => (id ? categories.find((c) => c.id === id) : undefined);
@@ -177,7 +194,15 @@ export function Entries() {
 
   return (
     <section className="pantalla movimientos ancha">
-      <Cabecera titulo="Movimientos" />
+      <Cabecera titulo="Movimientos">
+        <Pildora mini href="#/importar">
+          Importar un extracto
+        </Pildora>
+        <Pildora mini href="#/categorias">
+          Categorías y reglas
+        </Pildora>
+      </Cabecera>
+      <PorDecidir open={decidir} onOpen={setDecidir} />
       <Cristal className="filtros-mov">
         <div className="filtros-linea">
           <label>
@@ -318,7 +343,8 @@ export function Entries() {
           categories={categories}
           accountName={accName}
           onClose={() => setOpen(null)}
-          onChanged={s.reload}
+          // La hoja avisa ella misma (`ENTRIES_CHANGED`): la lista, la zona y el menú la oyen.
+          onChanged={() => undefined}
         />
       )}
     </section>

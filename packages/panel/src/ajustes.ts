@@ -11,7 +11,6 @@ export type EntradaAjustesId =
   | "cuentas"
   | "bancos"
   | "importar"
-  | "movimientos"
   | "categorias"
   | "plan"
   | "avisos"
@@ -31,7 +30,7 @@ export interface GrupoAjustes {
   entradas: readonly EntradaAjustes[];
 }
 
-/** La portada de Ajustes, en orden. */
+/** La portada de Ajustes, en orden. Movimientos no está: es una sección del menú (023). */
 export const GRUPOS_AJUSTES: readonly GrupoAjustes[] = [
   {
     titulo: "Tu dinero",
@@ -53,17 +52,6 @@ export const GRUPOS_AJUSTES: readonly GrupoAjustes[] = [
         titulo: "Importar un extracto",
         icono: "upload_file",
         texto: "Subir un CSV o un Norma 43 del banco.",
-      },
-    ],
-  },
-  {
-    titulo: "Tus movimientos",
-    entradas: [
-      {
-        id: "movimientos",
-        titulo: "Movimientos",
-        icono: "receipt_long",
-        texto: "Todos, con filtros y CSV.",
       },
       {
         id: "categorias",
@@ -147,12 +135,6 @@ const ESTADO_BREVE: Record<string, string> = {
   REVOKED: "permiso retirado",
   ERROR: "con error",
 };
-
-/** Cuántos movimientos esperan a que los mires. */
-export function estadoRevision(n: number): string {
-  if (n === 0) return "Nada por revisar";
-  return `${n} por revisar`;
-}
 
 /** «8 de 10 encendidos, de 09:00 a 21:00». */
 export function estadoAvisos(ajustes: {

@@ -24,10 +24,10 @@ vi.mock("react-native-svg", () => {
   return { default: vacio, Svg: vacio, ...Object.fromEntries(piezas.map((p) => [p, vacio])) };
 });
 
-type Id = "home" | "review";
+type Id = "home" | "entries";
 const pestanas = (over: Partial<Record<Id, Partial<Pestana<Id>>>> = {}): Pestana<Id>[] => [
   { id: "home", label: "Inicio", icono: "dashboard", ...over.home },
-  { id: "review", label: "Revisión", icono: "fact_check", ...over.review },
+  { id: "entries", label: "Movimientos", icono: "receipt_long", ...over.entries },
 ];
 
 beforeEach(() => {
@@ -49,7 +49,7 @@ describe("barra de pestañas con insignias (encargo 008, P4, H14)", () => {
         pestanas={pestanas({
           home: { numero: 2, tono: "neutro", etiqueta: "Inicio, 2 avisos importantes" },
         })}
-        elegida="review"
+        elegida="entries"
         onChange={() => undefined}
       />,
     );
@@ -57,23 +57,23 @@ describe("barra de pestañas con insignias (encargo 008, P4, H14)", () => {
     expect(tab.textContent).toContain("2");
   });
 
-  it("Revisión sigue diciendo «N por revisar» y no usa la etiqueta de Inicio", () => {
+  it("Movimientos dice «N por decidir» y no usa la etiqueta de Inicio", () => {
     render(
       <BarraPestanas
-        pestanas={pestanas({ review: { numero: 3 } })}
+        pestanas={pestanas({ entries: { numero: 3 } })}
         elegida="home"
         onChange={() => undefined}
       />,
     );
-    expect(screen.getByRole("tab", { name: "Revisión, 3 por revisar" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Movimientos, 3 por decidir" })).toBeTruthy();
   });
 
-  it("la insignia neutra no usa el color de la de Revisión", () => {
+  it("la insignia neutra no usa el color de la de Movimientos", () => {
     render(
       <BarraPestanas
         pestanas={pestanas({
           home: { numero: 1, tono: "neutro", etiqueta: "Inicio, 1 aviso importante" },
-          review: { numero: 3 },
+          entries: { numero: 3 },
         })}
         elegida="home"
         onChange={() => undefined}
@@ -89,13 +89,13 @@ describe("barra de pestañas con insignias (encargo 008, P4, H14)", () => {
       return num?.parentElement ? getComputedStyle(num.parentElement).backgroundColor : "";
     };
     expect(color("Inicio, 1 aviso importante")).not.toBe("");
-    expect(color("Inicio, 1 aviso importante")).not.toBe(color("Revisión, 3 por revisar"));
+    expect(color("Inicio, 1 aviso importante")).not.toBe(color("Movimientos, 3 por decidir"));
   });
 
   it("tocar otra pestaña avisa", () => {
     const onChange = vi.fn();
     render(<BarraPestanas pestanas={pestanas()} elegida="home" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Revisión" }));
-    expect(onChange).toHaveBeenCalledWith("review");
+    fireEvent.click(screen.getByRole("tab", { name: "Movimientos" }));
+    expect(onChange).toHaveBeenCalledWith("entries");
   });
 });

@@ -179,7 +179,7 @@ describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () =
     ]) {
       expect(screen.queryByText(quitado), quitado).toBeNull();
     }
-    expect(screen.queryByText("Tengo 3 movimientos que no sé clasificar.")).toBeNull();
+    expect(screen.queryByText("Tienes 3 cosas por decidir.")).toBeNull();
     expect(screen.queryByText("Revisar")).toBeNull();
     expect(screen.queryByTestId("recibos-mes")).toBeNull();
     expect(screen.queryByTestId("patrimonio-neto")).toBeNull();
@@ -407,7 +407,7 @@ describe("Inicio: la burbuja de avisos (013)", () => {
     expect(screen.getAllByRole("button", { name: /^Entendido: / }).length).toBeGreaterThan(0);
   });
 
-  it("los pendientes de revisión no suman a la burbuja; la hoja lleva la fila que va a Revisión", async () => {
+  it("lo que hay por decidir no suma a la burbuja; la hoja lleva la fila que va a «Por decidir»", async () => {
     const { ir } = pintar(() =>
       Promise.resolve(conAvisos({ importantCount: 2 }, { reviewPendingCount: 3 })),
     );
@@ -415,13 +415,15 @@ describe("Inicio: la burbuja de avisos (013)", () => {
     expect(within(burbuja()).getByRole("button", { name: "Avisos, 2 importantes" })).toBeTruthy();
     expect(burbuja().textContent).toBe("2");
     // El aviso de la cola ya no es una banda en Inicio: solo está dentro de la hoja.
-    expect(screen.queryByText("Tengo 3 movimientos que no sé clasificar.")).toBeNull();
+    expect(screen.queryByText("Tienes 3 cosas por decidir.")).toBeNull();
     fireEvent.click(within(burbuja()).getByRole("button"));
     const fila = await screen.findByTestId("fila-revision");
-    expect(plain(fila.textContent)).toContain("Tengo 3 movimientos que no sé clasificar.");
+    expect(plain(fila.textContent)).toContain("Tienes 3 cosas por decidir.");
     fireEvent.click(within(fila).getByRole("button"));
-    await waitFor(() => expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "review" }));
-    // Al ir a Revisión, la hoja se cierra.
+    await waitFor(() =>
+      expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "entries", decidir: true }),
+    );
+    // Al ir, la hoja se cierra.
     await waitFor(() => expect(screen.queryByTestId("fila-revision")).toBeNull());
   });
 

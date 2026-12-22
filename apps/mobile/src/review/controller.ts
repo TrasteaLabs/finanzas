@@ -33,11 +33,6 @@ export const initialReviewState: ReviewState = {
   error: null,
 };
 
-/** Total de movimientos por revisar (la suma de `months` es el total de la cola). */
-export function reviewTotal(review: Pick<ReviewResponse, "months">): number {
-  return review.months.reduce((n, m) => n + m.count, 0);
-}
-
 /** Meses del selector; el elegido sigue aunque se haya quedado a 0. Del más reciente al más antiguo. */
 export function monthOptions(months: ReviewMonth[], selected: string): ReviewMonth[] {
   const list = [...months];

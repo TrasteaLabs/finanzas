@@ -100,7 +100,7 @@ test("la burbuja cuenta los importantes, la hoja los lista y «Entendido» quita
   expect(list.recent.find((a) => a.key === "retraso:gimnasio:2026-11-05")?.state).toBe("DISMISSED");
 });
 
-test("la hoja de avisos lleva «Tu semana» con su gráfica, la fila de Revisión, y Esc la cierra", async ({
+test("la hoja de avisos lleva «Tu semana» con su gráfica, la fila de «Por decidir», y Esc la cierra", async ({
   page,
 }) => {
   await entrar(page);
@@ -110,10 +110,10 @@ test("la hoja de avisos lleva «Tu semana» con su gráfica, la fila de Revisió
   await expect(hoja.getByRole("heading", { name: "Tu semana" })).toBeVisible();
   await expect(hoja.getByText("Lo que ha pasado")).toBeVisible();
   await expect(hoja.getByRole("img", { name: /media/ })).toBeVisible();
-  // Con movimientos sin clasificar, la fila de Revisión sustituye a la antigua banda.
-  await expect(hoja.getByRole("link", { name: /que no sé clasificar/ })).toHaveAttribute(
+  // Con movimientos sin clasificar, la fila de «Por decidir» sustituye a la antigua banda.
+  await expect(hoja.getByRole("link", { name: /por decidir/ })).toHaveAttribute(
     "href",
-    "#/cola",
+    "#/movimientos?decidir=1",
   );
   await page.keyboard.press("Escape");
   await expect(hoja).toHaveCount(0);

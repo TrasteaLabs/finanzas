@@ -37,12 +37,10 @@ describe("avisos de la banda", () => {
     expect(computeNotices(base)).toEqual([]);
   });
 
-  it("con Revisión y banco salen sus avisos, en orden", () => {
+  it("con el token rechazado y el banco salen sus avisos, en orden", () => {
     const bank = status([connection({ validUntil: isoIn(10), daysLeft: 10 })]);
-    const ids = computeNotices({ ...base, unauthorized: true, reviewCount: 3, bank }).map(
-      (n) => n.id,
-    );
-    expect(ids).toEqual(["UNAUTHORIZED", "REVIEW", "BANK_EXPIRING_bbva"]);
+    const ids = computeNotices({ ...base, unauthorized: true, bank }).map((n) => n.id);
+    expect(ids).toEqual(["UNAUTHORIZED", "BANK_EXPIRING_bbva"]);
   });
 
   it("ningún aviso es de la cola, aunque lleguen datos de antes", () => {
@@ -55,7 +53,6 @@ describe("avisos de la banda", () => {
       captureGranted: false,
       stats: { pending: 3, oldestPendingCapturedAt: NOW - 48 * 3600_000, failed: 2 },
       hiddenContentLast30Days: 10,
-      reviewCount: 1,
       bank: status([connection({ validUntil: isoIn(10), daysLeft: 10 })]),
     };
     const ids = computeNotices(legacy).map((n) => n.id);

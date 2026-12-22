@@ -103,7 +103,6 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
         onChanged={() => undefined}
         abrirWeb={() => undefined}
         periodo={{} as never}
-        pendientes={4}
         cargarEstados={async () => ({ cuentas: "3 cuentas", bancos: "BBVA hasta el 12 feb" })}
       />,
     );
@@ -111,13 +110,12 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
     const titulos = screen
       .getAllByRole("heading")
       .map((h) => h.textContent)
-      .filter((t) => ["Tu dinero", "Tus movimientos", "La app"].includes(t ?? ""));
-    expect(titulos).toEqual(["Tu dinero", "Tus movimientos", "La app"]);
+      .filter((t) => ["Tu dinero", "La app"].includes(t ?? ""));
+    expect(titulos).toEqual(["Tu dinero", "La app"]);
     const nombres = [
       "Cuentas",
       "Bancos",
       "Importar un extracto",
-      "Movimientos",
       "Categorías y reglas",
       "El mes y el techo",
       "Avisos",
@@ -132,7 +130,7 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
     expect(filas).toEqual(nombres);
     // Cada entrada dice su estado.
     expect(screen.getByText("BBVA hasta el 12 feb")).toBeTruthy();
-    expect(screen.getByText("4 por revisar")).toBeTruthy();
+
     expect(screen.getByText("Modo privado apagado")).toBeTruthy();
     expect(await screen.findByText("Notificaciones activadas")).toBeTruthy();
   });
@@ -143,7 +141,7 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
     for (const [nombre, ruta] of [
       ["Cuentas", "#/ajustes/cuentas"],
       ["Importar un extracto", "#/importar"],
-      ["Movimientos", "#/movimientos"],
+
       ["Categorías y reglas", "#/categorias"],
       ["Asistente", "#/ajustes/asistente"],
     ] as const) {

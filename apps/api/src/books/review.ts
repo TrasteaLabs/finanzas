@@ -161,8 +161,25 @@ const loanMonth = (l: ReviewLoanItem): string =>
   l.entry ? monthOf(l.entry) : (l.dueOn as string).slice(0, 7);
 
 /**
+ * Lo que el asistente ha propuesto por el MCP y espera respuesta (023): cada movimiento con su mes
+ * y cuántas reglas. Se lee aquí, sin `proposals.ts`, que ya depende de este fichero.
+ */
+function assistantPending(db: Db): { entryIds: string[]; rules: number } {
+  const entries = db
+    .prepare(
+      "SELECT entry_id FROM category_proposals WHERE source = 'MCP' AND status = 'PENDING' ORDER BY created_at, id",
+    )
+    .all() as unknown as Array<{ entry_id: string }>;
+  const rules = db
+    .prepare("SELECT COUNT(*) AS n FROM rule_proposals WHERE status = 'PENDING'")
+    .get() as { n: number };
+  return { entryIds: entries.map((r) => r.entry_id), rules: Number(rules.n) };
+}
+
+/**
  * `GET /api/review`. Con `month`, solo lo de ese mes por fecha efectiva (R9): los movimientos
- * sueltos, y las transferencias que tengan alguna pata en él. `months` cuenta siempre toda la cola.
+ * sueltos, y las transferencias que tengan alguna pata en él. `months` y `total` cuentan siempre
+ * toda la cola, en decisiones: cada comercio una vez, cada transferencia una vez (023).
  */
 export function reviewQueue(db: Db, month?: string): ReviewResponse {
   const rawUncategorized = selectEntryRows(db, UNCATEGORIZED_SQL);
@@ -184,18 +201,31 @@ export function reviewQueue(db: Db, month?: string): ReviewResponse {
   const fund = [...reclassifyItems(db), ...missedBuyItems(db)];
   const loans = loanReviewItems(db);
 
-  const perMonth = new Map<string, number>();
-  const count = (m: string) => perMonth.set(m, (perMonth.get(m) ?? 0) + 1);
-  for (const e of [...uncategorizedRows, ...pending, ...transfers.flatMap(legsOf)]) {
-    count(monthOf(e));
-  }
+  // Lo del asistente. Un movimiento que ya está en la cola por otro motivo no cuenta dos veces.
+  const assistant = assistantPending(db);
+  const queued = new Set([...uncategorizedRows, ...pending].map((e) => e.id));
+  const proposed = assistant.entryIds
+    .filter((id) => !queued.has(id))
+    .map((id) => getEntrySummary(db, id));
+
+  // Cada decisión, una vez por mes en el que sale: lo mismo que se ve al elegir ese mes.
+  const perMonth = new Map<string, Set<string>>();
+  const everything = new Set<string>();
+  const count = (month: string, decision: string) => {
+    everything.add(decision);
+    perMonth.set(month, (perMonth.get(month) ?? new Set()).add(decision));
+  };
+  for (const e of uncategorizedRows) count(monthOf(e), `g:${normalizeMerchant(e.description)}`);
+  for (const e of pending) count(monthOf(e), `p:${e.id}`);
+  for (const t of transfers) for (const leg of legsOf(t)) count(monthOf(leg), `t:${t.id}`);
   // La pareja, en el mes del movimiento del banco; la notificación, en el de su fecha.
-  for (const m of matches) count(monthOf(m.bank));
-  for (const n of notifications) count(n.postedAt.slice(0, 7));
-  for (const f of fund) count(fundMonth(f));
-  for (const l of loans) count(loanMonth(l));
+  for (const m of matches) count(monthOf(m.bank), `m:${m.id}`);
+  for (const n of notifications) count(n.postedAt.slice(0, 7), `n:${n.eventId}`);
+  for (const f of fund) count(fundMonth(f), `f:${f.id}`);
+  for (const l of loans) count(loanMonth(l), `l:${l.id}`);
+  for (const e of proposed) count(monthOf(e), `a:${e.id}`);
   const months = [...perMonth]
-    .map(([m, count]) => ({ month: m, count }))
+    .map(([m, decisions]) => ({ month: m, count: decisions.size }))
     .sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0));
 
   const inMonth = (e: EntrySummary) => month === undefined || monthOf(e) === month;
@@ -242,12 +272,16 @@ export function reviewQueue(db: Db, month?: string): ReviewResponse {
     loans: loans.filter((l) => month === undefined || loanMonth(l) === month),
   };
   const classifier = classifierFor(db);
+  // Una regla propuesta no es de ningún mes: solo cuenta en «Todos».
+  const total = everything.size + assistant.rules;
   return {
     ...shown,
+    assistant: assistant.entryIds.length + assistant.rules,
+    total,
     months,
     aiBudgetReached: classifier?.budgetReached() ?? false,
     aiWaiting: classifier?.waiting() ?? 0,
-    decisions: Object.values(shown).reduce((n, list) => n + list.length, 0),
+    decisions: month === undefined ? total : (perMonth.get(month)?.size ?? 0),
   };
 }
 
@@ -256,10 +290,11 @@ type QueueKind = "pending" | "uncategorized" | "none";
 /**
  * Lo que la cola pide decidir, para la insignia (encargo 014): cada grupo de comercio una vez (no
  * cada movimiento), cada transferencia una vez (no sus dos patas), y cada pendiente, pareja,
- * notificación y aviso del fondo o de un préstamo. Es `decisions` de toda la cola.
+ * notificación, aviso del fondo o de un préstamo y propuesta del asistente. Es el `total` de la
+ * cola, el mismo número en el menú, la campana y la pantalla (023).
  */
 export function reviewPendingCount(db: Db): number {
-  return reviewQueue(db).decisions;
+  return reviewQueue(db).total ?? 0;
 }
 
 function queueKind(db: Db, entryId: string): QueueKind {

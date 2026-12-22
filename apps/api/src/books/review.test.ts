@@ -50,8 +50,9 @@ const groupOf = async (merchant: string) =>
 describe("GET /api/review", () => {
   it("reviewPendingCount cuenta lo que la cola pide decidir: un grupo de comercio una vez (014)", async () => {
     const q = await queue();
-    expect(q.months.reduce((n, m) => n + m.count, 0)).toBe(5);
-    expect(reviewPendingCount(db)).toBe(q.decisions);
+    // El mes cuenta decisiones, como el total (023): BAR PEPE, tres movimientos, es una.
+    expect(q.months).toEqual([{ month: "2026-03", count: 3 }]);
+    expect([q.total, q.decisions]).toEqual([3, 3]);
     expect(reviewPendingCount(db)).toBe(3);
     const empty = openDb(":memory:");
     expect(reviewPendingCount(empty)).toBe(0);

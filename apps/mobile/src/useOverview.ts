@@ -1,21 +1,26 @@
+import { decideCount } from "@finanzas/panel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { registerBackgroundSync } from "./background";
 import { loadBankCache } from "./bank/storage";
 import { refreshNow, settingsStore } from "./device";
 import { createReviewClient } from "./review/client";
-import { reviewTotal } from "./review/controller";
+
 import { testConnection } from "./sync/connection";
 import { computeNotices, type Notice } from "./sync/notices";
 
-export type Overview = { notices: Notice[] };
+export type Overview = {
+  notices: Notice[];
+  /** Lo que hay por decidir (el número de Movimientos); `null` si no se sabe. */
+  pendientes: number | null;
+};
 
 /**
- * Los avisos de la banda que ven todas las pestañas: servidor, token, Revisión y banco. Se refrescan
- * al abrir la app, al volver al primer plano y cuando Ajustes guarda.
+ * Los avisos de la banda que ven todas las pestañas (servidor, token y banco) y lo que hay por
+ * decidir. Se refrescan al abrir la app, al volver al primer plano y cuando Ajustes guarda.
  */
 export function useOverview(): { overview: Overview; refresh(): Promise<void> } {
-  const [overview, setOverview] = useState<Overview>({ notices: [] });
+  const [overview, setOverview] = useState<Overview>({ notices: [], pendientes: null });
   // Solo cambian con una respuesta clara del servidor: sin red se queda lo último que se supo.
   const unauthorized = useRef(false);
   const reviewCount = useRef<number | null>(null);
@@ -45,7 +50,7 @@ export function useOverview(): { overview: Overview; refresh(): Promise<void> } 
           const review = await createReviewClient(connection)
             .loadReview()
             .catch(() => null);
-          reviewCount.current = review?.ok ? reviewTotal(review.data) : null;
+          reviewCount.current = review?.ok ? decideCount(review.data) : null;
         } else if (status?.reason === "UNAUTHORIZED") {
           unauthorized.current = true;
           reviewCount.current = null;
@@ -56,10 +61,10 @@ export function useOverview(): { overview: Overview; refresh(): Promise<void> } 
         notices: computeNotices({
           configured,
           unauthorized: unauthorized.current,
-          reviewCount: reviewCount.current,
           bank,
           now: Date.now(),
         }),
+        pendientes: reviewCount.current,
       });
     } catch {
       // Sin ajustes legibles se quedan los avisos de la vez anterior.

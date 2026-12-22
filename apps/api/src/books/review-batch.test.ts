@@ -169,7 +169,7 @@ describe("insignia", () => {
       ["05/03/2026", "TIENDA TRES", "-30,00"],
     ]);
     const q = await queue();
-    expect(q.months.reduce((n, m) => n + m.count, 0)).toBe(4);
+    expect(q.months.reduce((n, m) => n + m.count, 0)).toBe(2);
     expect(q.decisions).toBe(2);
     expect(reviewPendingCount(db)).toBe(2);
   });

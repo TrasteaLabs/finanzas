@@ -18,7 +18,7 @@ test("importar → revisar → ver", async ({ page }) => {
   // Token bueno.
   await page.getByLabel("Token de acceso").fill(TOKEN);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("link", { name: "Revisión" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Movimientos" })).toBeVisible();
 
   // Importar MyInvestor (Importar ya no está en el raíl: se llega por su ruta).
   await page.goto("/#/importar");
@@ -32,8 +32,14 @@ test("importar → revisar → ver", async ({ page }) => {
   await page.goto("/#/movimientos");
   await expect(page.getByTestId("fila-mov").first()).toBeVisible();
 
-  // Cola con N grupos.
-  await page.getByRole("link", { name: "Revisión" }).click();
+  // «Por decidir», arriba, con N grupos y el mismo número que el menú (023).
+  const decidir = page.getByRole("button", { name: /Por decidir/ });
+  const esperan = await page.getByTestId("review-count").textContent();
+  await expect(
+    page.getByRole("link", { name: `Movimientos, ${esperan} por decidir` }),
+  ).toBeVisible();
+  await decidir.click();
+  await expect(page).toHaveURL(/#\/movimientos\?decidir=1$/);
   const groups = page.getByTestId("group");
   await expect(groups.first()).toBeVisible();
   const before = await groups.count();
@@ -46,14 +52,17 @@ test("importar → revisar → ver", async ({ page }) => {
   if (!sample) throw new Error("El grupo no enseña ninguna fecha");
   const month = `${sample[3]}-${sample[2]}`;
 
-  // Filtro por mes: los contadores suman el total y, al elegir un mes, solo salen sus fechas.
+  // Filtro por mes: cada mes cuenta sus decisiones (un comercio de dos meses está en los dos) y, al
+  // elegir uno, solo salen sus fechas.
   const select = page.getByRole("combobox", { name: "Mes" });
   const counts = (await select.locator("option").allTextContents()).map((text) =>
     Number(/\((\d+)\)$/.exec(text)?.[1]),
   );
   const [all, ...perMonth] = counts as [number, ...number[]];
   expect(perMonth.length).toBeGreaterThan(0);
-  expect(all).toBe(perMonth.reduce((a, b) => a + b, 0));
+  expect(all).toBe(Number(esperan));
+  expect(all).toBeLessThanOrEqual(perMonth.reduce((a, b) => a + b, 0));
+  expect(all).toBeGreaterThanOrEqual(Math.max(...perMonth));
   const filtered = page.waitForResponse((r) => r.url().endsWith(`/api/review?month=${month}`));
   await select.selectOption(month);
   await filtered;
@@ -142,15 +151,15 @@ test("notificaciones → pareja dudosa → confirmar en la web", async ({ page, 
   await page.goto("/");
   await page.getByLabel("Token de acceso").fill(TOKEN);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("link", { name: "Revisión" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Movimientos" })).toBeVisible();
   await page.goto("/#/importar");
   await page
     .getByLabel("Fichero del extracto")
     .setInputFiles({ name: "sintetico.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await expect(page.getByTestId("report")).toContainText("nuevos");
 
-  // La cola enseña la pareja.
-  await page.getByRole("link", { name: "Revisión" }).click();
+  // «Por decidir» enseña la pareja (por la ruta de antes, que sigue valiendo).
+  await page.goto("/#/cola");
   const match = page.getByTestId("match");
   await expect(match).toHaveCount(1);
   await expect(match).toContainText("Librería Central");

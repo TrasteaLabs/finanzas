@@ -319,14 +319,14 @@ describe("hoja de avisos (encargo 008, P4, H10; 013)", () => {
     expect(onFicha).toHaveBeenCalledWith("reforma");
   });
 
-  it("un aviso de gasto lleva a los movimientos, en la web", async () => {
+  it("un aviso de gasto lleva a los movimientos", async () => {
     const ir = vi.fn();
     const a = api({ getAlerts: vi.fn(async () => ok(respuesta([avisoRitmo]))) });
     await pintarYAbrir(avisosPanel({ top: [avisoRitmo], openCount: 1, importantCount: 1 }), a, {
       ir,
     });
     fireEvent.click(screen.getByRole("button", { name: /^Importante, Ritmo de gasto: / }));
-    expect(ir).toHaveBeenCalledWith({ kind: "web", path: "#/movimientos" });
+    expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "entries" });
   });
 
   it("todos los tipos apagados: lo dice y no sale «Nada que mirar»", async () => {
@@ -397,27 +397,27 @@ describe("hoja de avisos (encargo 008, P4, H10; 013)", () => {
   });
 });
 
-describe("fila de Revisión en la hoja (013)", () => {
+describe("fila de «Por decidir» en la hoja (013, 023)", () => {
   it("sin pendientes, no hay fila", async () => {
     await pintarYAbrir(avisosPanel(), api(), { reviewPending: 0 });
     expect(screen.queryByTestId("fila-revision")).toBeNull();
     expect(screen.queryByText("Revisar")).toBeNull();
   });
 
-  it("un pendiente: «Tengo 1 movimiento…» (en singular) y «Revisar» llama a onRevision", async () => {
+  it("un pendiente, en singular, y «Revisar» llama a onRevision", async () => {
     const onRevision = vi.fn();
     await pintarYAbrir(avisosPanel(), api(), { reviewPending: 1, onRevision });
     const fila = screen.getByTestId("fila-revision");
-    expect(plain(fila.textContent)).toContain("Tengo 1 movimiento que no sé clasificar.");
+    expect(plain(fila.textContent)).toContain("Tienes 1 cosa por decidir.");
     expect(within(fila).getByText("Revisar")).toBeTruthy();
     fireEvent.click(within(fila).getByRole("button"));
     expect(onRevision).toHaveBeenCalledTimes(1);
   });
 
-  it("dos pendientes: «Tengo 2 movimientos…» (en plural)", async () => {
+  it("dos pendientes, en plural", async () => {
     await pintarYAbrir(avisosPanel(), api(), { reviewPending: 2 });
     expect(plain(screen.getByTestId("fila-revision").textContent)).toContain(
-      "Tengo 2 movimientos que no sé clasificar.",
+      "Tienes 2 cosas por decidir.",
     );
   });
 

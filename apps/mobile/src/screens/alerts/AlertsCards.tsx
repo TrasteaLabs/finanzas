@@ -1,6 +1,6 @@
 /**
  * Avisos y resumen en Inicio del móvil (encargo 008, P4; 013): la burbuja de la cabecera y su hoja
- * nativa con la fila de Revisión, todos los avisos, la banda del permiso de notificaciones y, debajo,
+ * nativa con la fila de «Por decidir», todos los avisos, la banda del permiso de notificaciones y, debajo,
  * «Tu semana».
  *
  * El servidor decide qué avisa y cuándo; el móvil solo enseña y confirma «Entendido». No guarda
@@ -455,7 +455,7 @@ const span = (w: WeekSummary["facts"]) =>
 /**
  * La burbuja de avisos de la cabecera de Inicio (013): la campana con el número de avisos
  * importantes (sin avisos, la campana sola). Tocarla abre la hoja con todos los avisos, la fila de
- * Revisión si hay pendientes y «Tu semana». Lleva la referencia del foco (tras tocar una notificación).
+ * «Por decidir» si hay algo y «Tu semana». Lleva la referencia del foco (tras tocar una notificación).
  */
 export function BurbujaAvisos({ av, reviewPending }: { av: Avisos; reviewPending: number }) {
   const t = useTema();
@@ -526,7 +526,7 @@ function Resueltos({ items, av }: { items: AlertView[]; av: Avisos }) {
   );
 }
 
-/** Lo que la hoja necesita de fuera: los pendientes de Revisión y el permiso de notificaciones. */
+/** Lo que la hoja necesita de fuera: lo que hay por decidir y el permiso de notificaciones. */
 export interface HojaAvisosProps {
   av: Avisos;
   reviewPending: number;
@@ -536,7 +536,7 @@ export interface HojaAvisosProps {
   onAjustes: () => void;
 }
 
-/** La hoja de la burbuja: la fila de Revisión, los avisos y, debajo, «Tu semana». */
+/** La hoja de la burbuja: la fila de «Por decidir», los avisos y, debajo, «Tu semana». */
 function HojaAvisos(p: HojaAvisosProps) {
   return (
     <Hoja

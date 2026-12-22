@@ -1,7 +1,31 @@
 /**
- * Lo que la Revisión de la web y la del móvil dicen igual (encargo 020): confirmar de una vez los
- * traspasos exactos. Puro.
+ * Lo que «Por decidir» (la cola de revisión, arriba de Movimientos desde el 023) dice igual en la
+ * web y en el móvil: su recuento, adónde lleva y confirmar de una vez los traspasos exactos. Puro.
  */
+
+/** Movimientos con «Por decidir» abierto: adonde llevan el aviso, los enlaces y la ruta vieja. */
+export const DECIDE_HREF = "#/movimientos?decidir=1";
+
+/** Cómo se llama la zona. */
+export const DECIDE_TITLE = "Por decidir";
+
+/** «Tienes 3 cosas por decidir.»: la fila de la hoja de avisos y la banda de Movimientos. */
+export function decideText(n: number): string {
+  return `Tienes ${n} ${n === 1 ? "cosa" : "cosas"} por decidir.`;
+}
+
+/** Lo que lee el lector en el menú: «Movimientos, 3 por decidir». */
+export function entriesLabel(name: string, n: number): string {
+  return n > 0 ? `${name}, ${n} por decidir` : name;
+}
+
+/**
+ * El número de «Por decidir», el mismo en el menú, la campana y la pantalla (023): las decisiones
+ * de toda la cola. Una respuesta guardada de antes del 023 no trae `total`; sin mes, vale la suya.
+ */
+export function decideCount(review: { total?: number | undefined; decisions: number }): number {
+  return review.total ?? review.decisions;
+}
 
 /** Lo que hace falta de una propuesta de traspaso (sin depender de Zod). */
 export interface ExactTransferInput {

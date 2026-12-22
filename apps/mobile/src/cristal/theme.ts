@@ -114,7 +114,7 @@ export const texto = (t: Tema) => ({
   tituloHoja: estiloRol("titleLarge", t.c.ink),
   /** La frase del mes: se lee como texto. */
   frase: estiloRol("titleLarge", t.c.ink, 400),
-  /** El número de la insignia de Revisión. */
+  /** El número de la insignia de Movimientos. */
   insignia: estiloRol("labelSmall", t.c.ink),
 });
 export type EstilosTexto = ReturnType<typeof texto>;

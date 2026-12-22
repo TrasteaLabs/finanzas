@@ -95,7 +95,7 @@ function Tarjeta({
 
 /**
  * «Posibles recibos» (H1-H3): una tarjeta por propuesta con Añadir, «No es un recibo» (con
- * «Deshacer») y «Es el mismo que…». No pasan por la cola de Revisión.
+ * «Deshacer») y «Es el mismo que…». No pasan por «Por decidir».
  */
 export function Proposals({
   others,

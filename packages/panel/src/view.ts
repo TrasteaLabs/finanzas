@@ -24,6 +24,7 @@ import { ICONS, type IconName } from "./icons";
 import { compareClose, compareNet } from "./patrimonio";
 import { type PeriodData, periodLabel, periodNote } from "./period";
 import { spoken } from "./privacy";
+import { DECIDE_HREF, decideText } from "./revision";
 import type { SpendingData } from "./spending";
 
 export type AccountSource = "BANK" | "FILE" | "NOTIFICATIONS" | "MANUAL";
@@ -140,12 +141,12 @@ export interface AlertsBubbleView {
   count: number;
   /** Lo que lee el lector: «Avisos, 2 importantes» o «Avisos». */
   label: string;
-  /** La fila de Revisión dentro de la hoja; `null` sin pendientes. */
+  /** La fila de «Por decidir» dentro de la hoja; `null` sin nada que decidir. */
   review: { text: string; href: string } | null;
 }
 
 /**
- * La burbuja de avisos (013): cuenta los importantes abiertos. Los pendientes de revisión no suman
+ * La burbuja de avisos (013): cuenta los importantes abiertos. Lo que hay por decidir no suma
  * a la campana (ya tienen su número en el menú), pero salen como una fila más en la hoja.
  */
 export function alertsBubble(importantCount: number, reviewPending: number): AlertsBubbleView {
@@ -157,8 +158,8 @@ export function alertsBubble(importantCount: number, reviewPending: number): Ale
     review:
       reviewPending > 0
         ? {
-            text: `Tengo ${reviewPending} ${reviewPending === 1 ? "movimiento" : "movimientos"} que no sé clasificar.`,
-            href: "#/cola",
+            text: decideText(reviewPending),
+            href: DECIDE_HREF,
           }
         : null,
   };
@@ -319,7 +320,6 @@ export interface ReadyView {
   balanceSpoken: string;
   history: { date: string; cents: number; label: string }[];
   historyLabel: string;
-  reviewBanner: { text: string; action: Action } | null;
   spend: {
     subtitle: string;
     rows: GroupRow[];
@@ -781,7 +781,6 @@ function ready(panel: PanelData): ReadyView {
   const ioMax = Math.max(1, incomeCents, expenseCents);
 
   const names = new Map(panel.accounts.map((a) => [a.accountId, a.name]));
-  const pending = panel.reviewPendingCount;
   return {
     kind: "ready",
     monthTitle: monthTitle(panel.month),
@@ -806,13 +805,6 @@ function ready(panel: PanelData): ReadyView {
           : `Cierre del ${shortDate(h.date)}${h.atCost ? ", con las inversiones por lo aportado" : ""}${h.incomplete ? ", sin alguna cuenta que empieza después" : ""}`,
     })),
     historyLabel: "Saldo total al cierre de cada mes",
-    reviewBanner:
-      pending > 0
-        ? {
-            text: `Tengo ${pending} ${pending === 1 ? "movimiento" : "movimientos"} que no sé clasificar.`,
-            action: { label: "Revisar", href: "#/cola" },
-          }
-        : null,
     spend: {
       subtitle:
         expenseCents < 0

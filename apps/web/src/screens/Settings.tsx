@@ -16,7 +16,6 @@ import {
   estadoBancos,
   estadoCuentas,
   estadoPrivacidad,
-  estadoRevision,
   explainCap,
   GOAL_TEXTS,
   GRUPOS_AJUSTES,
@@ -25,7 +24,7 @@ import {
   versionTexto,
 } from "@finanzas/panel";
 import { AlertSettings, DEFAULT_ALERT_SETTINGS } from "@finanzas/schema";
-import { AccountsResponse, BankStatusResponse, ReviewResponse } from "@finanzas/schema/api";
+import { AccountsResponse, BankStatusResponse } from "@finanzas/schema/api";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useApi } from "../ApiContext";
 import { ApiRequestError, getAlertSettings, getPlan, putAlertSettings } from "../api";
@@ -452,7 +451,6 @@ export const HREF_AJUSTES: Record<EntradaAjustesId, string> = {
   cuentas: "#/ajustes/cuentas",
   bancos: "#/banco",
   importar: "#/importar",
-  movimientos: "#/movimientos",
   categorias: "#/categorias",
   plan: "#/ajustes/plan",
   avisos: "#/ajustes/avisos",
@@ -480,7 +478,7 @@ function useEstados(): Partial<Record<EntradaAjustesId, string>> {
   const { hidden } = usePrivacy();
   const cuentas = useLoad(() => api.get("/api/accounts", AccountsResponse), "aj-cuentas");
   const bancos = useLoad(() => api.get("/api/bank/status", BankStatusResponse), "aj-bancos");
-  const revision = useLoad(() => api.get("/api/review", ReviewResponse), "aj-revision");
+
   const avisos = useLoad(() => getAlertSettings(api), "aj-avisos");
   const estados: Partial<Record<EntradaAjustesId, string>> = {
     privacidad: estadoPrivacidad(hidden),
@@ -491,9 +489,7 @@ function useEstados(): Partial<Record<EntradaAjustesId, string>> {
       ? estadoBancos(bancos.data.connections)
       : "Sin configurar en el servidor";
   }
-  if (revision.data) {
-    estados.movimientos = estadoRevision(revision.data.months.reduce((n, m) => n + m.count, 0));
-  }
+
   if (avisos.data) estados.avisos = estadoAvisos(avisos.data);
   return estados;
 }

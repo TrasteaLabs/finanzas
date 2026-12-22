@@ -2884,6 +2884,74 @@ a.patrimonio-inicio {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- «Por decidir», arriba de Movimientos (023) ---------- */
+.decidir,
+.decidir-lista {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.decidir-lista[hidden] {
+  display: none;
+}
+.decidir-cab {
+  display: grid;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.decidir-cab h3 {
+  margin: 0;
+}
+.decidir-abrir {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.decidir-abrir:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.decidir-abrir .insignia {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--base);
+  font-size: var(--t-labelMedium);
+  line-height: var(--l-labelMedium);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.decidir-v {
+  margin-left: auto;
+  font-size: var(--t-labelLarge);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.decidir-mes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  padding: 0 8px 8px;
+}
+
 /* ---------- Movimientos, detalle del mes y hojas editables (014, bloque 6) ---------- */
 /* Filtros en una línea; lo demás, plegado en "Más filtros". */
 .filtros-mov {

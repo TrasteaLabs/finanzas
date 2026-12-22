@@ -8,7 +8,6 @@ export {
   estadoBancos,
   estadoCuentas,
   estadoPrivacidad,
-  estadoRevision,
   GRUPOS_AJUSTES,
   type GrupoAjustes,
 } from "./ajustes";
@@ -236,7 +235,16 @@ export {
   setAmountsHidden,
   spoken,
 } from "./privacy";
-export { type ExactTransferInput, exactTransferCount, REVIEW_TEXTS } from "./revision";
+export {
+  DECIDE_HREF,
+  DECIDE_TITLE,
+  decideCount,
+  decideText,
+  type ExactTransferInput,
+  entriesLabel,
+  exactTransferCount,
+  REVIEW_TEXTS,
+} from "./revision";
 export { SERIES, type SeriesPalette, seriesColor } from "./series";
 export {
   axisTicks,

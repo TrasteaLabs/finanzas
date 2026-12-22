@@ -377,30 +377,19 @@ describe("Ajustes: la portada (021)", () => {
       runs: [],
       lastSync: null,
     },
-    "GET /api/review": {
-      months: [
-        { month: "2026-11", count: 3 },
-        { month: "2026-10", count: 2 },
-      ],
-    },
   };
 
-  it("tres grupos con sus entradas, cada una con lo que hay dentro, su estado y su enlace", async () => {
+  it("dos grupos con sus entradas, cada una con lo que hay dentro, su estado y su enlace", async () => {
     const { api } = fakeApi(PORTADA);
     renderWithApi(<Settings />, api);
     expect(await screen.findByTestId("estado-cuentas")).toBeTruthy();
     const zonas = [...document.querySelectorAll(".ajustes-zona")];
-    expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual([
-      "Tu dinero",
-      "Tus movimientos",
-      "La app",
-    ]);
+    expect(zonas.map((z) => z.querySelector("h3")?.textContent)).toEqual(["Tu dinero", "La app"]);
     const enlaces = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(enlaces).toEqual([
       "#/ajustes/cuentas",
       "#/banco",
       "#/importar",
-      "#/movimientos",
       "#/categorias",
       "#/ajustes/plan",
       "#/ajustes/avisos",
@@ -411,9 +400,7 @@ describe("Ajustes: la portada (021)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("estado-bancos").textContent).toBe("BBVA hasta el 12 feb"),
     );
-    await waitFor(() =>
-      expect(screen.getByTestId("estado-movimientos").textContent).toBe("5 por revisar"),
-    );
+
     await waitFor(() =>
       expect(screen.getByTestId("estado-avisos").textContent).toMatch(/encendidos, de/),
     );

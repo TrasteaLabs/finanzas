@@ -1,7 +1,6 @@
 import {
   type EntradaAjustesId,
   estadoPrivacidad,
-  estadoRevision,
   GRUPOS_AJUSTES,
   SELLO,
   versionTexto,
@@ -42,10 +41,8 @@ type Props = {
   periodo?: MesApi;
   techo?: TechoApi;
   plan?: PlanApi;
-  /** Abre una pantalla de la web del PC (Cuentas, Importar, Categorías, Movimientos, el asistente). */
+  /** Abre una pantalla de la web del PC (Cuentas, Importar, Categorías, el asistente). */
   abrirWeb?: (path: string) => void;
-  /** Lo que espera en Revisión: el estado de «Movimientos». */
-  pendientes?: number;
   /** Los estados que hay que pedir al servidor (cuentas y bancos). */
   cargarEstados?: () => Promise<EstadosAjustes>;
 };
@@ -54,7 +51,7 @@ type Props = {
 export const EN_LA_WEB: Partial<Record<EntradaAjustesId, string>> = {
   cuentas: "#/ajustes/cuentas",
   importar: "#/importar",
-  movimientos: "#/movimientos",
+
   categorias: "#/categorias",
   asistente: "#/ajustes/asistente",
 };
@@ -91,7 +88,6 @@ export function SettingsScreen({
   techo,
   plan,
   abrirWeb,
-  pendientes,
   cargarEstados,
 }: Props) {
   const privacidad = usePrivacy();
@@ -172,7 +168,7 @@ export function SettingsScreen({
       : `Notificaciones ${permissionState(permiso) === "granted" ? "activadas" : "apagadas"}`;
   const estados: EstadosAjustes = {
     ...remotos,
-    ...(pendientes === undefined ? {} : { movimientos: estadoRevision(pendientes) }),
+
     ...(notificaciones === undefined ? {} : { avisos: notificaciones }),
     privacidad: estadoPrivacidad(privacidad.hidden),
     servidor: savedToken ? "Conectado con token guardado" : "Sin token guardado",
