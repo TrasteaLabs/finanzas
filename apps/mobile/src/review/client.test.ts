@@ -63,6 +63,7 @@ describe("cliente de revisión", () => {
     const f = fakeFetch(({ url }) => {
       if (url.includes("/transfers/")) return json(transfer);
       if (url.endsWith("/ignore") && url.includes("/notifications/")) return json({ ok: true });
+      if (url.includes("/api/undo/")) return json({ ok: true });
       if (url.endsWith("/ignore")) return json({ entry: null });
       return json({ entry: entry("e1", "x", -1) });
     });
@@ -75,6 +76,7 @@ describe("cliente de revisión", () => {
       await c.confirmMatch("m1"),
       await c.rejectMatch("m1"),
       await c.ignoreNotification("n1"),
+      await c.undo("u1"),
     ];
     expect(results.every((r) => r.ok)).toBe(true);
     expect(f.calls.map((c) => new URL(c.url).pathname)).toEqual([
@@ -85,6 +87,7 @@ describe("cliente de revisión", () => {
       "/api/review/matches/m1/confirm",
       "/api/review/matches/m1/reject",
       "/api/review/notifications/n1/ignore",
+      "/api/undo/u1",
     ]);
     expect(f.calls.every((c) => c.init.method === "POST" && c.init.body === undefined)).toBe(true);
   });

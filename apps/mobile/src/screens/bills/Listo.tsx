@@ -51,6 +51,7 @@ export function Listo({
   api,
   onMes,
   recargar,
+  onQuitado,
   onFicha,
   ver = "ALL",
   topOf = (id: string) => id,
@@ -59,6 +60,8 @@ export function Listo({
   api: BillsApi;
   onMes: (delta: number) => void;
   recargar: () => void;
+  /** Se ha dicho «No es un recibo»: con qué se deshace (023). */
+  onQuitado: (nombre: string, undo: string | undefined) => void;
   onFicha: (id: string) => void;
   /** La pestaña de arranque: Todo, Suscripciones, Casa o Préstamos (015, `billtabs` de la web). */
   ver?: BillTab;
@@ -252,7 +255,7 @@ export function Listo({
         <HojaRecibo
           row={abierta.row}
           api={api}
-          onQuitado={recargar}
+          onQuitado={(undo) => onQuitado(abierta.row.name, undo)}
           onClose={() => setAbierta(null)}
           onFicha={onFicha}
         />

@@ -148,6 +148,49 @@ describe("estado de la cola", () => {
     expect(s.busy).toBe(false);
   });
 
+  it("lo corregido se puede deshacer una vez: vuelve a la cola y el aviso deja de ofrecerlo (023)", async () => {
+    let deshecho = false;
+    const { controller, calls } = setup({
+      respond: (p) => {
+        if (p.endsWith("/correct")) return json({ ...correction, undo: "u1" });
+        if (p === "/api/undo/u1") {
+          deshecho = true;
+          return json({ ok: true });
+        }
+        return p === "/api/review" && deshecho ? json(review) : undefined;
+      },
+    });
+    await controller.load();
+    await controller.undo();
+    expect(calls.some((c) => c.startsWith("/api/undo"))).toBe(false);
+    await controller.correct(theGroup, "super");
+    expect(controller.getState().undo).toBe("u1");
+    await controller.undo();
+    expect(controller.getState()).toMatchObject({
+      message: "Deshecho: vuelve a «Por decidir».",
+      undo: null,
+    });
+    expect(controller.getState().review?.uncategorized).toHaveLength(1);
+    await controller.undo();
+    expect(calls.filter((c) => c === "/api/undo/u1")).toHaveLength(1);
+  });
+
+  it("si ya no se puede deshacer, lo dice con la frase del servidor (023)", async () => {
+    const { controller } = setup({
+      respond: (p) => {
+        if (p.endsWith("/correct")) return json({ ...correction, undo: "u1" });
+        return p === "/api/undo/u1" ? json({ error: "Ya no se puede." }, 409) : undefined;
+      },
+    });
+    await controller.load();
+    await controller.correct(theGroup, "super");
+    await controller.undo();
+    expect(controller.getState()).toMatchObject({ error: "Ya no se puede.", undo: null });
+    await controller.correct(theGroup, "super");
+    controller.closeMessage();
+    expect(controller.getState()).toMatchObject({ message: null, undo: null });
+  });
+
   it("corregir sin regla lo dice", async () => {
     const { controller } = setup({
       respond: (p) => (p.endsWith("/correct") ? json({ ...correction, rule: null }) : undefined),

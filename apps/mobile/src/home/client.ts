@@ -38,6 +38,7 @@ import {
   RecategorizeRuleResponse,
   ReimbursementCandidatesResponse,
   ReimbursementResponse,
+  RemoveBillResponse,
   RuleImpact,
   TransferCandidatesResponse,
   TransferResponse,
@@ -71,9 +72,11 @@ export function createPanelClient(config: ClientConfig) {
     createBill: (body: CreateBillRequest) => call("POST", "/api/bills", BillDetail, { body }),
     /** Quita un recibo; con `dismiss`, «No es un recibo» (no vuelve a proponerse). */
     deleteBill: (id: string, dismiss = false) =>
-      call("DELETE", `/api/bills/${encodeURIComponent(id)}`, OkResponse, {
+      call("DELETE", `/api/bills/${encodeURIComponent(id)}`, RemoveBillResponse, {
         query: { dismiss: dismiss ? "1" : undefined },
       }),
+    /** Deshace lo último que se hizo de un toque (023), con el `undo` de su respuesta. */
+    undo: (id: string) => call("POST", `/api/undo/${encodeURIComponent(id)}`, OkResponse),
     /** Descarta una propuesta. */
     dismissProposal: (key: string, bandCents: number) =>
       call("POST", "/api/bills/proposals/dismiss", OkResponse, { body: { key, bandCents } }),

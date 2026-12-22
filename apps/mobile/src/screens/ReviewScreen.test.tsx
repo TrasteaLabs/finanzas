@@ -42,6 +42,7 @@ const listo = (review: object): ReviewState =>
     month: "",
     busy: false,
     message: null,
+    undo: null,
     error: null,
   }) as unknown as ReviewState;
 
@@ -114,6 +115,18 @@ describe("ReviewScreen (lista virtualizada)", () => {
     expect(screen.getAllByText("Es la devolución de un gasto")).toHaveLength(1);
     fireEvent.click(screen.getByText("Es la devolución de un gasto"));
     expect(screen.getByTestId("hoja").textContent).toBe("Es la devolución de un gasto");
+  });
+
+  it("023: lo que se puede deshacer sale en un aviso con «Deshacer»; lo demás, sin él", () => {
+    estado.actual = { ...listo(emptyReview), message: "Hecho.", undo: "u1" };
+    const { unmount } = render(<ReviewScreen />);
+    expect(screen.getByText("Hecho.")).toBeTruthy();
+    expect(screen.getByText("Deshacer")).toBeTruthy();
+    unmount();
+    estado.actual = { ...listo(emptyReview), message: "Hecho." };
+    render(<ReviewScreen />);
+    expect(screen.getByText("Hecho.")).toBeTruthy();
+    expect(screen.queryByText("Deshacer")).toBeNull();
   });
 
   it("con la cola vacía sale «Lo tienes todo al día»", () => {

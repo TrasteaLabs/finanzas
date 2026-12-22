@@ -1,4 +1,4 @@
-import { DECIDE_TITLE, decideCount } from "@finanzas/panel";
+import { DECIDE_TITLE, decideCount, REVIEW_TEXTS } from "@finanzas/panel";
 import type { ResolveLoanItem } from "@finanzas/schema";
 import {
   AcceptProposalResponse,
@@ -19,7 +19,13 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod";
 import { useApi } from "../ApiContext";
-import { ENTRIES_CHANGED, notifyEntriesChanged, resolveLoanItem, undoLoanItem } from "../api";
+import {
+  ENTRIES_CHANGED,
+  notifyEntriesChanged,
+  resolveLoanItem,
+  undoAction,
+  undoLoanItem,
+} from "../api";
 import { Aviso, Cristal, Esqueleto } from "../cristal";
 import { currentMonth, formatMonth } from "../format";
 import { Empty, Status } from "../ui";
@@ -32,6 +38,7 @@ import { HiddenContentNotice, NotificationsSection } from "./review/Notification
 import { PendingSection } from "./review/PendingSection";
 import { ProposalNote } from "./review/ProposalNote";
 import { TransfersSection } from "./review/TransfersSection";
+import type { Act, Hecho } from "./review/tipos";
 import { UncategorizedSection } from "./review/UncategorizedSection";
 
 export { ClaudeProposals, HiddenContentNotice, ProposalNote };
@@ -119,8 +126,9 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  // Lo último que se resolvió de un préstamo: el aviso ofrece «Deshacer».
-  const [undo, setUndo] = useState<{ id: string } | null>(null);
+  // Lo último que se hizo de un toque: el aviso ofrece «Deshacer» (préstamos y, desde el 023, las
+  // categorías y los grupos).
+  const [undo, setUndo] = useState<{ run: () => Promise<unknown> } | null>(null);
   const closeMessage = useCallback(() => {
     setMessage(null);
     setUndo(null);
@@ -138,25 +146,42 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
     return () => window.removeEventListener(ENTRIES_CHANGED, on);
   }, [reload]);
 
-  async function act(run: () => Promise<unknown>) {
+  const act: Act = async (run) => {
     setBusy(true);
     setError(null);
     try {
       setUndo(null);
       const r = await run();
-      setMessage(typeof r === "string" ? r : null);
+      const undoId = typeof r === "object" ? r.undo : undefined;
+      if (undoId !== undefined) setUndo({ run: () => undoAction(api, undoId) });
+      setMessage((typeof r === "object" ? r.texto : r) ?? null);
       notifyEntriesChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
-  }
+  };
+
+  /** Lo que se dice al poner una categoría, y con qué se deshace. */
+  const corregido = (
+    r: CorrectionResponse,
+    categoryId: string | null,
+    comercio: string | undefined,
+  ): Hecho => {
+    const name = cats.data?.categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
+    return {
+      texto: r.rule
+        ? `Apuntado en ${name}: «${comercio}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
+        : `Apuntado en ${name}. No hay comercio con el que crear una regla.`,
+      undo: r.undo,
+    };
+  };
 
   const correct = (group: UncategorizedGroup, categoryId: string) =>
     act(async () => {
       const first = group.entries[0];
-      if (!first) return;
+      if (!first) return undefined;
       const r = await api.send(
         "POST",
         `/api/review/${encodeURIComponent(first.id)}/correct`,
@@ -166,10 +191,7 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
           applyToGroup: true,
         },
       );
-      const name = cats.data?.categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
-      return r.rule
-        ? `Apuntado en ${name}: «${group.merchant || first.description}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
-        : `Apuntado en ${name}. No hay comercio con el que crear una regla.`;
+      return corregido(r, categoryId, group.merchant || first.description);
     });
 
   const accept = (group: UncategorizedGroup, proposal: CategoryProposal) =>
@@ -179,20 +201,16 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
         `/api/review/proposals/${encodeURIComponent(proposal.id)}/accept`,
         AcceptProposalResponse,
       );
-      const name =
-        cats.data?.categories.find((c) => c.id === proposal.categoryId)?.name ?? "la categoría";
-      return r.rule
-        ? `Apuntado en ${name}: «${group.merchant || group.entries[0]?.description}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
-        : `Apuntado en ${name}. No hay comercio con el que crear una regla.`;
+      return corregido(r, proposal.categoryId, group.merchant || group.entries[0]?.description);
     });
 
   /** Resuelve un aviso de préstamo y deja a mano «Deshacer». */
   const resolveLoan = (item: ReviewLoanItem, r: z.input<typeof ResolveLoanItem>, text: string) =>
     act(async () => {
       await resolveLoanItem(api, item.id, r);
-      setUndo({ id: item.id });
+      setUndo({ run: () => undoLoanItem(api, item.id) });
       return text;
-    }).then(() => undefined);
+    });
 
   const post = (
     path: string,
@@ -219,11 +237,11 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
           {...(undo
             ? {
                 accion: {
-                  label: "Deshacer",
+                  label: REVIEW_TEXTS.undo,
                   onClick: () =>
                     void act(async () => {
-                      await undoLoanItem(api, undo.id);
-                      return "Deshecho: vuelve a «Por decidir».";
+                      await undo.run();
+                      return REVIEW_TEXTS.undone;
                     }),
                 },
               }

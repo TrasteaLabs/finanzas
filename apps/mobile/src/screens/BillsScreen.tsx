@@ -3,6 +3,7 @@ import type { BillsMonth } from "@finanzas/schema";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
+  Aviso,
   Banda,
   BarraSuperior,
   Cristal,
@@ -29,6 +30,7 @@ export type BillsApi = Pick<
   | "getBillProposals"
   | "createBill"
   | "deleteBill"
+  | "undo"
   | "dismissProposal"
   | "undismissProposal"
 > &
@@ -78,6 +80,16 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
     lista.current?.scrollTo({ y: 0 });
   });
   const { fuera, alDesplazar } = useTituloFuera();
+  /** Lo que se acaba de quitar con «No es un recibo» y con qué vuelve; o por qué no ha vuelto. */
+  const [quitado, setQuitado] = useState<{ nombre: string; undo: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cerrarQuitado = useCallback(() => setQuitado(null), []);
+  const deshacer = async (undo: string) => {
+    setQuitado(null);
+    const r = await api.undo(undo);
+    if (r.ok) void recargar();
+    else setError(r.error.message);
+  };
   const [madres, setMadres] = useState<ReadonlyMap<string, string>>(new Map());
   const [colores, setColores] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
@@ -114,6 +126,7 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
         <Text style={tx.pantalla} accessibilityRole="header">
           {BILL_TEXTS.title}
         </Text>
+        {error && <Banda tipo="aviso" icono="error" texto={error} />}
         {estado.status === "loading" && <Cargando />}
         {estado.status === "error" && estado.offline && (
           <Cristal>
@@ -143,6 +156,11 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
               api={api}
               onMes={(delta) => setMes((previo) => shiftMonth(previo ?? estado.data.month, delta))}
               recargar={recargar}
+              onQuitado={(nombre, undo) => {
+                setError(null);
+                setQuitado(undo === undefined ? null : { nombre, undo });
+                void recargar();
+              }}
               onFicha={onFicha}
               ver={vuelta === 0 ? ver : "ALL"}
               topOf={topOf}
@@ -151,6 +169,13 @@ export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): Re
         )}
       </ScrollView>
       <BarraSuperior titulo={BILL_TEXTS.title} visible={fuera} />
+      {quitado && (
+        <Aviso
+          texto={BILL_TEXTS.removed(quitado.nombre)}
+          onClose={cerrarQuitado}
+          accion={{ label: BILL_TEXTS.undo, onPress: () => void deshacer(quitado.undo) }}
+        />
+      )}
     </View>
   );
 }

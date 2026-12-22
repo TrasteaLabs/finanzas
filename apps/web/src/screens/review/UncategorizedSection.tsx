@@ -158,7 +158,10 @@ function useAcceptBatch(act: Act) {
           return first ? [{ entryId: first.id, categoryId }] : [];
         }),
       });
-      return `Apuntados en ${label}: ${plural(r.merchants, "comercio", "comercios")} y ${plural(r.entries, "movimiento", "movimientos")}. ${plural(r.rulesCreated + r.rulesUpdated, "regla", "reglas")} para los siguientes.`;
+      return {
+        texto: `Apuntados en ${label}: ${plural(r.merchants, "comercio", "comercios")} y ${plural(r.entries, "movimiento", "movimientos")}. ${plural(r.rulesCreated + r.rulesUpdated, "regla", "reglas")} para los siguientes.`,
+        undo: r.undo,
+      };
     });
 }
 
@@ -375,14 +378,14 @@ function SentRow({
         disabled={busy || sinServidor}
         onPick={(categoryId) =>
           act(async () => {
-            await api.send(
+            const r = await api.send(
               "POST",
               `/api/review/${encodeURIComponent(entry.id)}/correct`,
               CorrectionResponse,
               { categoryId, createRule: false },
             );
             const name = categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
-            return `Apuntado en ${name}, solo este (sin regla).`;
+            return { texto: `Apuntado en ${name}, solo este (sin regla).`, undo: r.undo };
           })
         }
       />

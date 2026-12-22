@@ -34,6 +34,8 @@ export function createReviewClient(config: ReviewClientConfig) {
         categoryId,
         applyToGroup: true,
       }),
+    /** Deshace lo último que se hizo de un toque (023), con el `undo` de su respuesta. */
+    undo: (undoId: string) => post(`/api/undo/${id(undoId)}`, OkResponse),
     confirmEntry: (entryId: string) =>
       post(`/api/review/${id(entryId)}/confirm`, ReviewEntryResponse),
     ignoreEntry: (entryId: string) => post(`/api/review/${id(entryId)}/ignore`, IgnoreResponse),

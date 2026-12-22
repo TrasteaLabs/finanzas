@@ -101,7 +101,8 @@ describe("limpieza de «Por decidir»", () => {
     const { api, calls } = fakeApi({
       "GET /api/review": queue,
       "GET /api/categories": cats,
-      "POST /api/review/accept-batch": batch,
+      "POST /api/review/accept-batch": { ...batch, undo: "u1" },
+      "POST /api/undo/u1": { ok: true },
     });
     renderWithApi(<Abierta />, api);
     const [restaurantes] = await screen.findAllByTestId("cleanup-block");
@@ -110,6 +111,8 @@ describe("limpieza de «Por decidir»", () => {
       within(restaurantes as HTMLElement).getByRole("button", { name: "Aceptar todo el grupo" }),
     );
     await screen.findByText(/Apuntados en Comida › Restaurantes: 2 comercios y 3 movimientos/);
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /api/undo/u1")).toBe(true));
     expect(calls.find((c) => c.key === "POST /api/review/accept-batch")?.body).toEqual({
       items: [
         { entryId: "b1", categoryId: "restaurantes" },

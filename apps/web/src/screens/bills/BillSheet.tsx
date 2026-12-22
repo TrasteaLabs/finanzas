@@ -106,12 +106,14 @@ function Contenido({
   others,
   categories,
   onChanged,
+  onRemoved,
   onClose,
 }: {
   d: BillDetail;
   others: readonly BillRow[];
   categories: Category[];
   onChanged: () => void;
+  onRemoved: ((name: string, undo: string | undefined) => void) | undefined;
   onClose: () => void;
 }) {
   const api = useApi();
@@ -188,7 +190,15 @@ function Contenido({
         >
           {stopped ? "Reactivar" : "Parar recibo"}
         </Pildora>
-        <Pildora escribe onClick={() => run(() => deleteBill(api, d.id, true))}>
+        <Pildora
+          escribe
+          onClick={() =>
+            run(async () => {
+              const { undo } = await deleteBill(api, d.id, true);
+              onRemoved?.(d.name, undo);
+            })
+          }
+        >
           No es un recibo
         </Pildora>
         {candidates.length > 0 && !joining && (
@@ -235,12 +245,15 @@ export function BillSheet({
   others,
   categories = [],
   onChanged,
+  onRemoved,
   onClose,
 }: {
   row: BillRow;
   others: readonly BillRow[];
   categories?: Category[];
   onChanged: () => void;
+  /** Se ha dicho «No es un recibo»: con qué se deshace, para ofrecerlo al cerrar la hoja (023). */
+  onRemoved?: (name: string, undo: string | undefined) => void;
   onClose: () => void;
 }) {
   const api = useApi();
@@ -278,6 +291,7 @@ export function BillSheet({
                 others={others}
                 categories={categories}
                 onChanged={changed}
+                onRemoved={onRemoved}
                 onClose={onClose}
               />
             )

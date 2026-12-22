@@ -214,6 +214,24 @@ describe("Recibos: la pantalla (H4, H5, H7, H8)", () => {
     expect(await screen.findByText("Streamflix")).toBeTruthy();
   });
 
+  it("«No es un recibo» lo dice con «Deshacer», y deshacerlo vuelve a pedir el mes (023)", async () => {
+    const user = userEvent.setup();
+    const { calls } = show({
+      "GET /api/bills/tel": detail(),
+      "DELETE /api/bills/tel?dismiss=1": { ok: true, undo: "u9" },
+      "POST /api/undo/u9": { ok: true },
+    });
+    await user.click(await screen.findByRole("button", { name: /Movitel telecom.*Pendiente/ }));
+    await user.click(await screen.findByRole("button", { name: "No es un recibo" }));
+    expect(await screen.findByText("«Movitel telecom» ya no es un recibo.")).toBeTruthy();
+    const pedidos = () => calls.filter((c) => c.key === "GET /api/bills").length;
+    await waitFor(() => expect(pedidos()).toBe(2));
+    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(pedidos()).toBe(3));
+    expect(calls.some((c) => c.key === "POST /api/undo/u9")).toBe(true);
+    expect(screen.queryByText("«Movitel telecom» ya no es un recibo.")).toBeNull();
+  });
+
   it("un cargo pagado a otra fecha dice cuándo tocaba", async () => {
     show({ "GET /api/bills": month({ bills: [paid({ paidOn: "2026-11-03" })] }) });
     expect(await screen.findByText(/tocaba el 1 nov/)).toBeTruthy();

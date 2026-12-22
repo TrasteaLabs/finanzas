@@ -45,6 +45,8 @@ export function exactTransferCount(proposed: readonly ExactTransferInput[]): num
 }
 
 export const REVIEW_TEXTS = {
+  undo: "Deshacer",
+  undone: "Deshecho: vuelve a «Por decidir».",
   confirmExact: (n: number) => (n === 1 ? "Confirmar la exacta" : `Confirmar las ${n} exactas`),
   confirmedExact: (n: number) =>
     n === 1

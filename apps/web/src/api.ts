@@ -54,6 +54,7 @@ import {
   FlowResponse,
   OkResponse,
   PaydayCandidatesResponse,
+  RemoveBillResponse,
   ReviewEntryResponse,
 } from "@finanzas/schema/api";
 import { z } from "zod";
@@ -391,7 +392,12 @@ export function mergeBills(api: Api, id: string, otherId: string) {
 
 /** Quita un recibo; con `dismiss`, «No es un recibo» (no vuelve a proponerse). */
 export function deleteBill(api: Api, id: string, dismiss = false) {
-  return api.send("DELETE", `${billPath(id)}${dismiss ? "?dismiss=1" : ""}`, OkResponse);
+  return api.send("DELETE", `${billPath(id)}${dismiss ? "?dismiss=1" : ""}`, RemoveBillResponse);
+}
+
+/** Deshace lo último que se hizo de un toque (`POST /api/undo/:id`, encargo 023). */
+export function undoAction(api: Api, id: string) {
+  return api.send("POST", `/api/undo/${encodeURIComponent(id)}`, OkResponse);
 }
 
 /** Descarta una propuesta (`POST /api/bills/proposals/dismiss`). */

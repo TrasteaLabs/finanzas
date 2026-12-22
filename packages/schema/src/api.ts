@@ -58,6 +58,16 @@ export type HealthResponse = z.infer<typeof HealthResponse>;
 export const OkResponse = z.object({ ok: z.literal(true) });
 export type OkResponse = z.infer<typeof OkResponse>;
 
+/**
+ * Con qué se deshace lo que se acaba de hacer (`POST /api/undo/:id`, encargo 023). Vale mientras
+ * dura el aviso: el servidor solo recuerda lo último.
+ */
+const UndoId = z.string().min(1);
+
+/** `DELETE /api/bills/:id`: el recibo quitado, y cómo volver a ponerlo como estaba. */
+export const RemoveBillResponse = OkResponse.extend({ undo: UndoId.optional() });
+export type RemoveBillResponse = z.infer<typeof RemoveBillResponse>;
+
 // ---------------------------------------------------------------------------
 // Cuentas: GET /api/accounts
 // ---------------------------------------------------------------------------
@@ -405,6 +415,8 @@ export const CorrectionResponse = z.object({
   ruleCreated: z.boolean(),
   /** Otros movimientos sin categoría a los que se aplicó la regla. */
   appliedCount: Count,
+  /** Con qué se deshace, si se hizo desde «Por decidir» (023). */
+  undo: UndoId.optional(),
 });
 export type CorrectionResponse = z.infer<typeof CorrectionResponse>;
 
@@ -694,6 +706,8 @@ export const AcceptBatchResponse = z.object({
   entries: z.int().min(0),
   rulesCreated: z.int().min(0),
   rulesUpdated: z.int().min(0),
+  /** Con qué se deshace el grupo entero (023). */
+  undo: UndoId.optional(),
 });
 export type AcceptBatchResponse = z.infer<typeof AcceptBatchResponse>;
 

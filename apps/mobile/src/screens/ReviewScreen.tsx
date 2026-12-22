@@ -20,6 +20,7 @@ import * as Haptics from "expo-haptics";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { FlatList, Platform, ScrollView, StyleSheet, type TextInput, View } from "react-native";
 import {
+  Aviso,
   BARRA_ALTO,
   Banda,
   BarraSuperior,
@@ -351,7 +352,7 @@ export function ReviewScreen({
         disabled={state.busy}
         onSelect={(month) => void controller.setMonth(month)}
       />
-      {state.message && (
+      {state.message && state.undo === null && (
         <Text style={[tx.fuerte, { color: t.c.jade }]} accessibilityLiveRegion="polite">
           {state.message}
         </Text>
@@ -430,6 +431,14 @@ export function ReviewScreen({
         removeClippedSubviews={Platform.OS === "android"}
       />
       <BarraSuperior titulo={DECIDE_TITLE} visible={fuera} />
+      {/* Lo que se puede deshacer flota sobre la lista: arriba no se vería al elegir abajo (023). */}
+      {state.message && state.undo !== null && (
+        <Aviso
+          texto={state.message}
+          onClose={controller.closeMessage}
+          accion={{ label: REVIEW_TEXTS.undo, onPress: () => void controller.undo() }}
+        />
+      )}
 
       {picking && (
         <CategorySheet

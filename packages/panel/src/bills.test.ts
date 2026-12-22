@@ -199,6 +199,7 @@ describe("sin conexión (011, H10)", () => {
       "El servidor de casa no contesta. Te enseño los recibos de las 09:41.",
     );
     expect(BILL_TEXTS.offline).toBe("El servidor de casa no contesta.");
+    expect(BILL_TEXTS.removed("Luz")).toBe("«Luz» ya no es un recibo.");
   });
 });
 

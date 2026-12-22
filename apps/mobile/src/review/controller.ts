@@ -20,6 +20,8 @@ export type ReviewState = {
   month: string;
   busy: boolean;
   message: string | null;
+  /** Con qué se deshace lo que dice `message`, si se puede (023). */
+  undo: string | null;
   error: string | null;
 };
 
@@ -30,6 +32,7 @@ export const initialReviewState: ReviewState = {
   month: "",
   busy: false,
   message: null,
+  undo: null,
   error: null,
 };
 
@@ -112,9 +115,13 @@ export function createReviewController(api: ReviewApi) {
   }
 
   /** Ejecuta las llamadas; si todo va bien, dice `text` y recarga. */
-  async function act(run: () => Promise<Array<Result<unknown>>>, text: () => string) {
+  async function act(
+    run: () => Promise<Array<Result<unknown>>>,
+    text: () => string,
+    undo: () => string | undefined = () => undefined,
+  ) {
     if (state.busy || state.phase !== "READY") return;
-    set({ busy: true, error: null, message: null });
+    set({ busy: true, error: null, message: null, undo: null });
     try {
       const failed = (await run()).find((r) => !r.ok);
       if (failed && !failed.ok) {
@@ -128,7 +135,7 @@ export function createReviewController(api: ReviewApi) {
         return;
       }
       const message = text();
-      if (await loadReview()) set({ message });
+      if (await loadReview()) set({ message, undo: undo() ?? null });
     } finally {
       set({ busy: false });
     }
@@ -153,10 +160,12 @@ export function createReviewController(api: ReviewApi) {
       const first = group.entries[0];
       if (!first) return;
       let text = "";
+      let undo: string | undefined;
       await act(
         async () => {
           const result = await api.correct(first.id, categoryId);
           if (result.ok) {
+            undo = result.data.undo;
             const { rule, ruleCreated, appliedCount } = result.data;
             const name = categoryName(categoryId);
             text = rule
@@ -166,8 +175,21 @@ export function createReviewController(api: ReviewApi) {
           return [result];
         },
         () => text,
+        () => undo,
       );
     },
+
+    /** «Deshacer» del aviso (023): lo último vuelve a la cola, con su regla como estaba. */
+    async undo() {
+      const id = state.undo;
+      if (id === null) return;
+      await act(
+        async () => [await api.undo(id)],
+        () => REVIEW_TEXTS.undone,
+      );
+    },
+    /** El aviso se ha ido solo. */
+    closeMessage: () => set({ message: null, undo: null }),
 
     /** «Dejar sin categoría»: confirma uno a uno los movimientos del grupo. */
     leaveUncategorized: (group: UncategorizedGroup) =>

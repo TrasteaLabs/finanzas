@@ -121,6 +121,7 @@ import {
   ReclassifyResponse,
   ReimbursementCandidatesResponse,
   ReimbursementResponse,
+  RemoveBillResponse,
   ReprocessResponse,
   ResultsQuery,
   ResultsResponse,
@@ -223,6 +224,7 @@ import {
 import { spending } from "../books/spending";
 import { reviewRate } from "../books/stats";
 import { confirmTransfer, rejectTransfer } from "../books/transfers";
+import { createUndoStore, withUndo } from "../books/undo";
 import { type Db, inTransaction } from "../db/db";
 import { transferRules, updateTransferRule } from "../fund/movements";
 import { fundResponse, pauseRule, putRule } from "../fund/plan";
@@ -298,6 +300,16 @@ const reply = <S extends z.ZodType>(c: Context, schema: S, value: z.input<S>, st
 export function registerRoutes(app: Hono, deps: RouteDeps): void {
   const { db, now } = deps;
   const tx = <T>(fn: () => T): T => inTransaction(db, fn);
+  // «Deshacer» (encargo 023): lo último que se hizo de un toque, y cómo se vuelve atrás.
+  const undos = createUndoStore();
+  const undoable = <T extends object>(action: () => T): T & { undo: string } => {
+    const { result, undo } = tx(() => withUndo(db, action));
+    return { ...result, undo: undos.keep(undo) };
+  };
+  app.post("/api/undo/:id", (c) => {
+    tx(() => undos.run(c.req.param("id")));
+    return reply(c, OkResponse, { ok: true });
+  });
 
   // --- Cuentas ---------------------------------------------------------------------------
   const todayOf = () => localDate(new Date(now()));
@@ -513,7 +525,7 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     return reply(
       c,
       AcceptBatchResponse,
-      tx(() => acceptBatch(db, request, { now: now(), newRuleId: deps.newId })),
+      undoable(() => acceptBatch(db, request, { now: now(), newRuleId: deps.newId })),
     );
   });
   app.post("/api/review/transfers/confirm-exact", (c) =>
@@ -552,7 +564,7 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     reply(
       c,
       AcceptProposalResponse,
-      tx(() => acceptProposal(db, c.req.param("id"), { now: now(), newRuleId: deps.newId })),
+      undoable(() => acceptProposal(db, c.req.param("id"), { now: now(), newRuleId: deps.newId })),
     ),
   );
   app.post("/api/review/fund/:id/accept", (c) => {
@@ -587,7 +599,7 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   );
   app.post("/api/review/:entryId/correct", async (c) => {
     const { categoryId, applyToGroup, createRule } = await jsonBody(c, CorrectRequest);
-    const result = tx(() =>
+    const result = undoable(() =>
       correctEntry(db, c.req.param("entryId"), categoryId, {
         applyToGroup: applyToGroup && createRule,
         createRule,
@@ -992,8 +1004,8 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   });
   app.delete("/api/bills/:id", (c) => {
     const dismiss = c.req.query("dismiss") === "1";
-    tx(() => billActions.removeBill(db, c.req.param("id"), dismiss, billsContext()));
-    return reply(c, OkResponse, { ok: true });
+    const undo = tx(() => billActions.removeBill(db, c.req.param("id"), dismiss, billsContext()));
+    return reply(c, RemoveBillResponse, { ok: true, undo: undos.keep(undo) });
   });
 
   // --- Perfil del asistente (encargo 009, P2): lo escribe el usuario; el token del MCP solo lo lee ---

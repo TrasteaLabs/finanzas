@@ -13,6 +13,9 @@ export type BillStatusName = "PAID" | "PENDING" | "LATE" | "STOPPED" | "NOT_THIS
 
 export const BILL_TEXTS = {
   title: "Recibos",
+  /** Tras «No es un recibo», con «Deshacer» al lado (023). */
+  removed: (name: string) => `«${name}» ya no es un recibo.`,
+  undo: "Deshacer",
   left: "Queda por pagar",
   paid: "Pagado",
   free: "Libre hasta la nómina",

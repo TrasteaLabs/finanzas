@@ -98,6 +98,37 @@ describe("Cola de revisión", () => {
     expect(screen.getByText(/Regla creada; 1 movimientos más/)).toBeTruthy();
   });
 
+  it("tras elegir categoría, «Deshacer» la quita y el grupo vuelve a la cola (023)", async () => {
+    let state: unknown = full;
+    const { api, calls } = fakeApi({
+      "GET /api/review": () => state,
+      "GET /api/categories": cats,
+      "POST /api/review/e1/correct": () => {
+        state = empty;
+        return {
+          entry: entry("e1", "x", 0),
+          rule: { id: "r1" },
+          ruleCreated: true,
+          appliedCount: 1,
+          undo: "u1",
+        };
+      },
+      "POST /api/undo/u1": () => {
+        state = full;
+        return { ok: true };
+      },
+    });
+    renderWithApi(<Abierta />, api);
+    const input = await screen.findByLabelText("Categoría para MERCADONA");
+    fireEvent.change(input, { target: { value: "súper" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await screen.findByText("Deshecho: vuelve a «Por decidir».");
+    expect(await screen.findByText("MERCADONA")).toBeTruthy();
+    expect(calls.filter((c) => c.key === "POST /api/undo/u1")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
   it("avisa si ninguna categoría coincide", async () => {
     const { api } = fakeApi({ "GET /api/review": full, "GET /api/categories": cats });
     renderWithApi(<Abierta />, api);

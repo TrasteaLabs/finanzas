@@ -55,6 +55,7 @@ describe("aceptar un grupo entero (POST /api/review/accept-batch)", () => {
       entries: 3,
       rulesCreated: 2,
       rulesUpdated: 0,
+      undo: expect.any(String),
     });
     expect((await queue()).uncategorized.map((g) => g.merchant)).toEqual(["TIENDA TRES"]);
     const rules = RulesResponse.parse((await api.get("/api/rules")).body).rules;
