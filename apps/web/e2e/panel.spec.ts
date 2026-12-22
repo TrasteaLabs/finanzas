@@ -135,7 +135,7 @@ test("Inicio: saldo total, una ficha por cuenta y «Gasto de noviembre» (H5, H7
   // El raíl tiene cinco entradas; «Movimientos» lleva lo que hay por decidir y «Dashboard» no sale.
   const rail = page.getByRole("navigation", { name: "Secciones" });
   await expect(rail.getByRole("link")).toHaveCount(5);
-  await expect(rail.getByRole("link", { name: /Movimientos, \d+ por decidir/ })).toBeVisible();
+  await expect(rail.getByRole("link", { name: /^Movimientos ?, \d+ por decidir/ })).toBeVisible();
   await expect(rail.getByRole("link", { name: /Dashboard/ })).toHaveCount(0);
 });
 
@@ -246,7 +246,9 @@ test("«Tienes N cosas por decidir» está en la hoja de avisos y las abre en Mo
   await fila.click();
   await expect(page).toHaveURL(/#\/movimientos\?decidir=1$/);
   await expect(page.getByTestId("review-count")).toHaveText(n as string);
-  await expect(page.getByRole("link", { name: `Movimientos, ${n} por decidir` })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: new RegExp(`^Movimientos ?, ${n} por decidir`) }),
+  ).toBeVisible();
   await expect(page.getByTestId("group").first()).toBeVisible();
 });
 

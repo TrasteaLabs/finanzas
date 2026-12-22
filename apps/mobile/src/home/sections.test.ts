@@ -14,6 +14,7 @@ import {
   CARD_ORDER,
   CARD_ORDER_SIN_GASTO,
   homeSections,
+  movimientosCon,
   spendingDestination,
   targetOf,
 } from "./sections";
@@ -143,6 +144,7 @@ describe("a dónde lleva cada enlace en el móvil", () => {
       decidir: true,
     });
     expect(targetOf("#/movimientos")).toEqual({ kind: "tab", tab: "entries" });
+    expect(targetOf("#/movimientos?cuenta=bbva")).toEqual(movimientosCon({ accountId: "bbva" }));
     expect(targetOf("#/banco")).toEqual({ kind: "tab", tab: "settings" });
     expect(targetOf("#/importar")).toEqual({ kind: "web", path: "#/importar" });
   });

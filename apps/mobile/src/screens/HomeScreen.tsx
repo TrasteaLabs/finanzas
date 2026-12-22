@@ -40,6 +40,7 @@ import {
   type HomeAction,
   type HomeTarget,
   homeSections,
+  movimientosCon,
   spendingDestination,
 } from "../home/sections";
 import {
@@ -223,7 +224,7 @@ export function HomeScreen({
     if (t.kind === "month") return con(() => setDetalle(t.month));
     if (t.kind === "category") return con(() => setDetalle(t.month, t.id));
     if (t.kind === "worth") return con(() => ir({ kind: "tab", tab: "worth" }));
-    // Los movimientos de una cuenta se ven en la web del PC: aquí esa parte solo se lee.
+    if (t.kind === "account") return con(() => ir(movimientosCon({ accountId: t.id })));
     return null;
   };
   const view = homeView(input, now());

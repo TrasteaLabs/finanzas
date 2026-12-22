@@ -1,4 +1,4 @@
-import type { HomeInput } from "@finanzas/panel";
+import type { EntryFilters, HomeInput } from "@finanzas/panel";
 import {
   AlertsResponse,
   AlertView,
@@ -28,6 +28,7 @@ import {
   type CorrectEntryRequest,
   CorrectionResponse,
   type CreateReimbursementRequest,
+  EntriesResponse,
   EntryDetail,
   EntrySummary,
   MerchantImpact,
@@ -118,6 +119,11 @@ export function createPanelClient(config: ClientConfig) {
     getMonth: (month?: string) =>
       call("GET", "/api/reports/month", MonthDetailResponse, { query: { month } }),
     getCategories: () => call("GET", "/api/categories", CategoriesResponse),
+    /** La lista de movimientos (023), con los filtros de la pantalla y por páginas. */
+    getEntries: (filters: EntryFilters, page: { limit: number; cursor?: string }) =>
+      call("GET", "/api/entries", EntriesResponse, {
+        query: { ...filters, limit: String(page.limit), cursor: page.cursor },
+      }),
     /** La hoja de un movimiento (015, las mismas rutas que `EntrySheet` de la web). */
     getEntry: (id: string) => call("GET", `/api/entries/${encodeURIComponent(id)}`, EntryDetail),
     /** Qué tocaría «todos los de este comercio». */

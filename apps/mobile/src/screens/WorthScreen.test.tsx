@@ -398,7 +398,7 @@ describe("Patrimonio: la zona «Cuentas» (013)", () => {
     expect(screen.queryAllByText("PIAS de prueba")).toEqual([]);
     fireEvent.click(screen.getByText("Tarjeta"));
     expect(onCuenta).toHaveBeenCalledWith("tarjeta");
-    expect(hasText("Sus movimientos se abren en la web del PC.").length).toBe(1);
+    expect(screen.queryByText(/movimientos se abren en la web/)).toBeNull();
   });
 
   it("si las cuentas no llegan, queda la suma en una sola fila", async () => {

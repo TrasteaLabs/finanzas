@@ -182,6 +182,7 @@ import {
   transferCandidates,
   unmarkTransfer,
 } from "../books/entry-edit";
+import { entryTotals, isFiltered } from "../books/entry-totals";
 import { conflict, invalid, notFound } from "../books/errors";
 import { flow } from "../books/flow";
 import { periodFor } from "../books/period";
@@ -353,9 +354,15 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   });
 
   // --- Movimientos -----------------------------------------------------------------------
-  app.get("/api/entries", (c) =>
-    reply(c, EntriesResponse, listEntries(db, validate(EntriesQuery, c.req.query()))),
-  );
+  app.get("/api/entries", (c) => {
+    const query = validate(EntriesQuery, c.req.query());
+    return reply(c, EntriesResponse, {
+      ...listEntries(db, query),
+      ...(query.cursor === undefined && isFiltered(query)
+        ? { totals: entryTotals(db, query) }
+        : {}),
+    });
+  });
   // Antes de `/api/entries/:id`: «entries.csv» no es un id.
   app.get("/api/entries.csv", (c) => {
     const query = validate(EntriesCsvQuery, c.req.query());

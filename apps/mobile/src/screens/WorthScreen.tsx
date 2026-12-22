@@ -55,7 +55,7 @@ export interface WorthScreenProps {
   onFicha: (id: string) => void;
   /** Las cuentas una a una (`GET /api/accounts`); sin él, «Cuentas» es una sola fila con la suma. */
   cargarCuentas?: () => Promise<Result<AccountsResponse>>;
-  /** Abre los movimientos de una cuenta (en la web del PC: el móvil no tiene Movimientos). */
+  /** Abre los movimientos de una cuenta (023). */
   onCuenta?: (id: string) => void;
   /** Abrir ya en la zona «Debo» (la ficha Préstamos del gasto de Inicio, 015). */
   zona?: "debo";
@@ -302,7 +302,6 @@ function ZonaCuentas({
   onFicha: (id: string) => void;
   onCuenta: ((id: string) => void) | undefined;
 }) {
-  const tx = texto(useTema());
   const item = w.assets.find((a) => a.kind === "ACCOUNTS");
   // Por id, como /api/net-worth: los PIAS sin valor o el fondo sin precio no traen `marketValueCents`.
   const filas = cuentas?.filter((a) => !INVESTMENT_ACCOUNT_IDS.includes(a.id)) ?? null;
@@ -322,9 +321,6 @@ function ZonaCuentas({
               {...(onCuenta ? { onPress: () => onCuenta(a.id) } : {})}
             />
           ))}
-      {filas !== null && onCuenta && (
-        <Text style={tx.pie}>Sus movimientos se abren en la web del PC.</Text>
-      )}
     </Cristal>
   );
 }
@@ -438,13 +434,15 @@ export function WorthScreen({
   const { fuera, alDesplazar } = useTituloFuera();
   /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
   const [explica, setExplica] = useState<Explanation | null>(null);
-  const alIrDeParte = (t: ExplainTarget): (() => void) | null =>
-    t.kind === "loan"
-      ? () => {
-          setExplica(null);
-          onFicha(t.id);
-        }
-      : null;
+  const alIrDeParte = (t: ExplainTarget): (() => void) | null => {
+    const con = (hacer: () => void) => () => {
+      setExplica(null);
+      hacer();
+    };
+    if (t.kind === "loan") return con(() => onFicha(t.id));
+    if (t.kind === "account" && onCuenta) return con(() => onCuenta(t.id));
+    return null;
+  };
   const w = estado.status === "ok" ? estado.w : null;
   // 015: con `zona="debo"`, se baja hasta «Debo» cada vez que se coloca (las cuentas pueden llegar
   // después y empujarla hacia abajo), hasta que la persona arrastra la lista ella misma.

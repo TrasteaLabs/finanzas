@@ -1,5 +1,6 @@
 import {
   type BillTab,
+  type EntryFilters,
   estadoBancos,
   estadoCuentas,
   fadeThrough,
@@ -43,12 +44,14 @@ import type { PlanApi } from "./src/home/CuentaComun";
 import { createPanelClient, toHomeInput } from "./src/home/client";
 import { lastSeen } from "./src/home/lastSeen";
 import type { MesApi } from "./src/home/Periodo";
+import { movimientosCon } from "./src/home/sections";
 import { DEFAULT_TAB, type TabId, tabsWith } from "./src/navigation";
 import { BotonOjo, PrivacyProvider, usePrivacy } from "./src/privacy";
 import { type BillsApi, BillsScreen } from "./src/screens/BillsScreen";
+import { EntriesScreen, type MovimientosApi } from "./src/screens/EntriesScreen";
 import { HomeScreen, type HomeScreenProps } from "./src/screens/HomeScreen";
 import { LoanScreen } from "./src/screens/LoanScreen";
-import { ReviewScreen } from "./src/screens/ReviewScreen";
+
 import { type EstadosAjustes, SettingsScreen } from "./src/screens/SettingsScreen";
 import { WorthScreen } from "./src/screens/WorthScreen";
 import { cajaMovil, usarAlmacen } from "./src/sinServidor/caja";
@@ -167,31 +170,42 @@ const avisosPermiso: NonNullable<HomeScreenProps["avisos"]>["permiso"] = {
 };
 const AVISOS: NonNullable<HomeScreenProps["avisos"]> = { api: avisosApi, permiso: avisosPermiso };
 
-/** El detalle del mes y la hoja de un movimiento (015), con la dirección y el token de Ajustes. */
-const detalleApi: NonNullable<HomeScreenProps["detalleApi"]> = {
-  getMonth: async (month) => (await cliente()).getMonth(month),
-  hoja: {
-    getEntry: async (id) => (await cliente()).getEntry(id),
-    getCategories: async () => (await cliente()).getCategories(),
-    getMerchantImpact: async (id) => (await cliente()).getMerchantImpact(id),
-    patchEntry: async (id, body) => (await cliente()).patchEntry(id, body),
-    getRuleImpact: async (id) => (await cliente()).getRuleImpact(id),
-    recategorizeRule: async (id, categoryId) => (await cliente()).recategorizeRule(id, categoryId),
-    deleteRule: async (id) => (await cliente()).deleteRule(id),
-    getRefundCandidates: async (id) => (await cliente()).getRefundCandidates(id),
-    createRefund: async (body) => (await cliente()).createRefund(body),
-    deleteRefund: async (id) => (await cliente()).deleteRefund(id),
-    getTransferCandidates: async (id) => (await cliente()).getTransferCandidates(id),
-    markTransfer: async (id, otherEntryId) => (await cliente()).markTransfer(id, otherEntryId),
-    unmarkTransfer: async (id) => (await cliente()).unmarkTransfer(id),
-    confirmTransfer: async (id) => (await cliente()).confirmTransfer(id),
-    rejectTransfer: async (id) => (await cliente()).rejectTransfer(id),
-    setExcluded: async (id, excluded) => (await cliente()).setExcluded(id, excluded),
-    createBill: async (body) => (await cliente()).createBill(body),
-  },
+/** La hoja de un movimiento (015), con la dirección y el token de Ajustes. */
+const hojaApi: MovimientosApi["hoja"] = {
+  getEntry: async (id) => (await cliente()).getEntry(id),
+  getCategories: async () => (await cliente()).getCategories(),
+  getMerchantImpact: async (id) => (await cliente()).getMerchantImpact(id),
+  patchEntry: async (id, body) => (await cliente()).patchEntry(id, body),
+  getRuleImpact: async (id) => (await cliente()).getRuleImpact(id),
+  recategorizeRule: async (id, categoryId) => (await cliente()).recategorizeRule(id, categoryId),
+  deleteRule: async (id) => (await cliente()).deleteRule(id),
+  getRefundCandidates: async (id) => (await cliente()).getRefundCandidates(id),
+  createRefund: async (body) => (await cliente()).createRefund(body),
+  deleteRefund: async (id) => (await cliente()).deleteRefund(id),
+  getTransferCandidates: async (id) => (await cliente()).getTransferCandidates(id),
+  markTransfer: async (id, otherEntryId) => (await cliente()).markTransfer(id, otherEntryId),
+  unmarkTransfer: async (id) => (await cliente()).unmarkTransfer(id),
+  confirmTransfer: async (id) => (await cliente()).confirmTransfer(id),
+  rejectTransfer: async (id) => (await cliente()).rejectTransfer(id),
+  setExcluded: async (id, excluded) => (await cliente()).setExcluded(id, excluded),
+  createBill: async (body) => (await cliente()).createBill(body),
 };
 
-/** Lo que el móvil no tiene (importar, movimientos) se abre en la web del servidor. */
+/** El detalle del mes (015). */
+const detalleApi: NonNullable<HomeScreenProps["detalleApi"]> = {
+  getMonth: async (month) => (await cliente()).getMonth(month),
+  hoja: hojaApi,
+};
+
+/** Movimientos (023): la lista con sus filtros, las cuentas y las categorías. */
+const movimientosApi: MovimientosApi = {
+  getEntries: async (filters, page) => (await cliente()).getEntries(filters, page),
+  getAccounts: cargarCuentas,
+  getCategories: async () => (await cliente()).getCategories(),
+  hoja: hojaApi,
+};
+
+/** Lo que el móvil no tiene (importar) se abre en la web del servidor. */
 async function abrirWeb(path: string) {
   const base = normalizeBaseUrl((await settingsStore.load()).serverUrl);
   if (base) await WebBrowser.openBrowserAsync(`${base}/${path}`);
@@ -200,11 +214,6 @@ async function abrirWeb(path: string) {
 /** Lo que vive en la web del PC, desde Ajustes (013). */
 function abrirEnWeb(path: string) {
   void abrirWeb(path).catch(() => undefined);
-}
-
-/** Los movimientos de una cuenta viven en la web del PC (013). */
-function abrirCuenta(id: string) {
-  void abrirWeb(`#/movimientos?cuenta=${encodeURIComponent(id)}`).catch(() => undefined);
 }
 
 /** Al arrancar y al pulsar el ojo, los widgets (Kotlin) se enteran del modo privado. */
@@ -279,13 +288,20 @@ function Contenido() {
   /** Con qué se abren Patrimonio y Recibos desde una ficha del gasto de Inicio (015). */
   const [zona, setZona] = useState<"debo" | undefined>(undefined);
   const [ver, setVer] = useState<BillTab | undefined>(undefined);
+  /** Con qué se abre Movimientos (023): sus filtros y si «Por decidir» va abierto. */
+  const [movs, setMovs] = useState<{ filtros?: EntryFilters; decidir?: boolean }>({});
   const ir = useCallback<HomeScreenProps["ir"]>((target) => {
     if (target.kind === "tab") {
       setZona(target.zona);
       setVer(target.ver);
+      setMovs({
+        ...(target.filtros ? { filtros: target.filtros } : {}),
+        ...(target.decidir ? { decidir: true } : {}),
+      });
       setTab(target.tab);
     } else void abrirWeb(target.path).catch(() => undefined);
   }, []);
+  const abrirCuenta = useCallback((id: string) => ir(movimientosCon({ accountId: id })), [ir]);
   const { overview, refresh } = useOverview();
   const bandas = overview.notices;
   // Al abrir y al volver a la app, el número de Movimientos sale de la propia cola.
@@ -399,7 +415,16 @@ function Contenido() {
                           cargarEstados={cargarEstadosAjustes}
                         />
                       )}
-                      {mostrada === "entries" && <ReviewScreen onPendientes={setPendientes} />}
+                      {mostrada === "entries" && (
+                        <EntriesScreen
+                          api={movimientosApi}
+                          {...movs}
+                          pendientes={pendientes}
+                          onPendientes={setPendientes}
+                          onChanged={() => void refresh()}
+                          onEstado={setMovs}
+                        />
+                      )}
                     </>
                   );
                 }}
@@ -424,6 +449,7 @@ function Contenido() {
             setFicha(null);
             setZona(undefined);
             setVer(undefined);
+            setMovs({});
             setTab(siguiente);
           }}
         />

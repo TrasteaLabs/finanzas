@@ -36,7 +36,7 @@ test("importar → revisar → ver", async ({ page }) => {
   const decidir = page.getByRole("button", { name: /Por decidir/ });
   const esperan = await page.getByTestId("review-count").textContent();
   await expect(
-    page.getByRole("link", { name: `Movimientos, ${esperan} por decidir` }),
+    page.getByRole("link", { name: new RegExp(`^Movimientos ?, ${esperan} por decidir`) }),
   ).toBeVisible();
   await decidir.click();
   await expect(page).toHaveURL(/#\/movimientos\?decidir=1$/);

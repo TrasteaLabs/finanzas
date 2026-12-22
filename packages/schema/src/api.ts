@@ -172,6 +172,8 @@ export const EntriesQuery = z.object({
   status: EntryStatus.optional(),
   /** Encargo 020: `1` para ver solo los que están fuera del análisis. */
   excluded: z.literal("1").optional(),
+  /** Encargo 023: solo lo que cuenta como gasto o como ingreso (sin traspasos ni lo excluido). */
+  flow: z.enum(["EXPENSE", "INCOME"]).optional(),
   /** Cursor opaco de la página anterior (`nextCursor`). */
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().pipe(z.int().min(1).max(500)).optional(),
@@ -234,13 +236,28 @@ export const EntrySummary = z.object({
    * avisos), sí en los saldos. Solo viene si lo está.
    */
   excludedFromAnalysis: z.literal(true).optional(),
+  /** Encargo 023: está en un traspaso propuesto sin decidir; no cuenta. Solo viene si lo está. */
+  transferProposed: z.literal(true).optional(),
 });
 export type EntrySummary = z.infer<typeof EntrySummary>;
+
+/**
+ * El total de una lista filtrada (encargo 023): cuántos movimientos son y lo que suman de gasto y
+ * de ingreso, con las mismas reglas que el gasto del mes.
+ */
+export const EntryTotals = z.object({
+  count: z.int().nonnegative(),
+  expenseCents: Cents,
+  incomeCents: Cents,
+});
+export type EntryTotals = z.infer<typeof EntryTotals>;
 
 export const EntriesResponse = z.object({
   entries: z.array(EntrySummary),
   /** `null` si no hay más páginas. */
   nextCursor: z.string().min(1).nullable(),
+  /** Encargo 023: solo en la primera página de una lista con filtros. */
+  totals: EntryTotals.optional(),
 });
 export type EntriesResponse = z.infer<typeof EntriesResponse>;
 

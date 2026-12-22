@@ -1,10 +1,13 @@
 import {
   type AlertTarget,
   type BillTab,
-  DECIDE_HREF,
+  type EntryFilters,
   type HomeView,
+  hasEntryFilters,
   type IconName,
   LOANS_CATEGORY,
+  NO_ENTRY_FILTERS,
+  readEntriesHref,
   type SpendingPlace,
 } from "@finanzas/panel";
 
@@ -31,6 +34,8 @@ export type HomeTarget =
       tab: "entries" | "settings" | "bills" | "worth";
       /** Movimientos con «Por decidir» abierto (023). */
       decidir?: true;
+      /** Movimientos ya filtrado: los de una cifra, una cuenta o un aviso (023). */
+      filtros?: EntryFilters;
       /** Patrimonio abierto en su zona «Debo» (la ficha Préstamos del gasto, 015). */
       zona?: "debo";
       /** Recibos abierto en una de sus pestañas (la ficha Suscripciones, 015). */
@@ -64,16 +69,26 @@ export type HomeSection =
  * una pestaña y el banco está en Ajustes; lo que el móvil no tiene (importar) se abre en la web.
  */
 export function targetOf(href: string): HomeTarget {
-  if (href === DECIDE_HREF) return { kind: "tab", tab: "entries", decidir: true };
-  if (href === "#/movimientos") return { kind: "tab", tab: "entries" };
+  if (href.split("?")[0] === "#/movimientos") {
+    const { filters, decide } = readEntriesHref(href);
+    return {
+      kind: "tab",
+      tab: "entries",
+      ...(decide ? { decidir: true as const } : {}),
+      ...(hasEntryFilters(filters) ? { filtros: filters } : {}),
+    };
+  }
   if (href === "#/banco") return { kind: "tab", tab: "settings" };
   return { kind: "web", path: href };
 }
 
+/** Movimientos con estos filtros. */
+export const movimientosCon = (filtros: Partial<EntryFilters>) =>
+  ({ kind: "tab", tab: "entries", filtros: { ...NO_ENTRY_FILTERS, ...filtros } }) as const;
+
 /**
- * A dónde lleva tocar un aviso en el móvil (encargo 008, P4): Recibos y Patrimonio son pestañas
- * (el hito de un préstamo abre su ficha); Movimientos y Cuentas, que el móvil no tiene, se abren en
- * la web del servidor. Los textos del botón son los de `alertTarget`.
+ * A dónde lleva tocar un aviso en el móvil (encargo 008, P4): Recibos, Movimientos y Patrimonio son
+ * pestañas (el hito de un préstamo abre su ficha). Los textos del botón son los de `alertTarget`.
  */
 export type AlertDestination =
   | { kind: "tab"; tab: "bills" | "worth" | "entries" }
