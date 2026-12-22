@@ -271,7 +271,7 @@ describe("Cola de revisión", () => {
       const { api } = fakeApi({
         "GET /api/review": (q: unknown) =>
           (q as { month?: string }).month
-            ? { ...empty, months: [{ month: "2026-10", count: 3 }] }
+            ? { ...empty, months: [{ month: "2026-10", count: 3 }], total: 3 }
             : server()(q),
         "GET /api/categories": cats,
       });
@@ -335,7 +335,7 @@ describe("Cola de revisión", () => {
       fireEvent.change(await screen.findByLabelText("Mes"), { target: { value: "2026-10" } });
       await screen.findByText("Cargando los datos");
       expect(screen.queryByText(/No queda nada por decidir/)).toBeNull();
-      release(server()({ month: "2026-10" }));
+      release({ ...server()({ month: "2026-10" }), total: 2 });
       await waitFor(() => expect(screen.getAllByTestId("group")).toHaveLength(1));
     });
   });
@@ -539,7 +539,8 @@ describe("cola de revisión: encargo 001 (IA)", () => {
       "GET /api/categories": tree,
       "GET /api/stats/review-rate": () => rate,
       "POST /api/review/proposals/cp_7/accept": () => {
-        state = { ...empty, months: [] };
+        // Queda algo de otro mes: sin nada, la zona entera se va.
+        state = { ...empty, months: [], total: 1 };
         rate = [{ month: "2026-10", total: 40, inReview: 6, rateBp: 1500 }];
         return {
           entry: entry("e1", "x", 0),

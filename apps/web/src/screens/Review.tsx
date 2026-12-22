@@ -16,7 +16,7 @@ import {
   type TransferResponse,
   type UncategorizedGroup,
 } from "@finanzas/schema/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import type { z } from "zod";
 import { useApi } from "../ApiContext";
 import {
@@ -115,9 +115,10 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
     `review:${month}`,
   );
   // Último resultado recibido: el selector sigue ahí si una carga falla, para poder volver a «Todos».
+  // Antes de pintar: si no, la lista del mes nuevo sale un instante con el selector de antes.
   const [loaded, setLoaded] = useState<Contado | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: los datos que llegan son siempre los del mes pedido, y `month` no debe disparar el efecto.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (review.data)
       setLoaded({ month, months: review.data.months, total: decideCount(review.data) });
   }, [review.data]);

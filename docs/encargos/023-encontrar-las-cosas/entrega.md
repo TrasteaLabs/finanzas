@@ -17,7 +17,7 @@ Capturas (datos inventados): `web-movimientos.png`, `movil-movimientos.png`, `mo
 
 ## Comprobado
 - `pnpm check`, sobre lo último: lint y tipos bien · Tests 3723 passed, 1 skipped · ramas 2023/2023.
-- `pnpm e2e`: 37 de 37. Se pasó antes del último retoque, que es de la app del móvil y de un mensaje de error del servidor.
+- `pnpm e2e`, también sobre lo último: 37 de 37.
 - **Navegador**, a 1280 px en claro y oscuro y a 390 px en oscuro: del recibo, la categoría y la cuenta a sus movimientos y vuelta, «Por decidir» con el teclado, «Deshacer» y la nómina. La cifra de una cuenta normal, de un plan de ahorro con valor y de una que espera su extracto coincide con la de Inicio. Impeccable `detect`: nada.
 - **Emulador**: las cinco pestañas, «Atrás», buscador y filtros, la hoja de un movimiento con el teclado abierto, «Deshacer», refresco al volver y al tirar, sin servidor, claro y oscuro.
 - **Revisión**, dos vueltas. La primera encontró 1 fallo bloqueante, 5 menores y una falta del plan; la segunda, ninguno bloqueante. Arreglado:
@@ -27,6 +27,7 @@ Capturas (datos inventados): `web-movimientos.png`, `movil-movimientos.png`, `mo
   - Ajustes del móvil volvía a abrir Bancos solo.
   - Quedaban textos con el nombre «Revisión», y faltaban en el móvil los enlaces a importar y a categorías y reglas (ahora en «Más»).
   - Al refrescar «Por decidir», podía perderse lo que se decidía en ese momento (segunda vuelta).
+- **Después de fusionar**, el `check` dio dos rojos sueltos. El de velocidad del panel era carga del PC: tarda 27 ms de media y el límite es 200. El otro era un parpadeo real en «Por decidir» de la web, donde al cambiar de mes el selector iba un instante por detrás de la lista. Está arreglado, y tres tests que lo tapaban ya simulan lo que manda el servidor.
 
 ## Pendiente
 - Del usuario: desplegar y pasar la app al móvil. Está en `ESTADO.md`.
