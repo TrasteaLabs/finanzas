@@ -1,4 +1,5 @@
 import {
+  ENTRIES_TEXTS,
   ENTRY_TEXTS,
   type ExplainTarget,
   type Explanation,
@@ -92,6 +93,7 @@ export function MesScreen({
   cuenta = (id) => id,
   onBack,
   onChanged,
+  onMovimientos,
 }: {
   api: DetalleMesApi;
   /** `YYYY-MM`. */
@@ -103,6 +105,8 @@ export function MesScreen({
   onBack: () => void;
   /** Algo cambió en la hoja: quien abrió el mes (Inicio) vuelve a pedir sus cifras al volver. */
   onChanged?: () => void;
+  /** Abre Movimientos con un enlace filtrado: los que suman una cifra de aquí (023). */
+  onMovimientos?: (href: string) => void;
 }) {
   const tx = texto(useTema());
   useEffect(() => {
@@ -190,7 +194,7 @@ export function MesScreen({
                 style={styles.normal}
               />
             )}
-            <Text style={tx.pie}>{v.income}</Text>
+            <Enlace texto={v.income} href={v.incomeHref} onIr={onMovimientos} />
           </View>
           {explica && (
             <HojaExplica e={explica} onIr={alIrDeParte} onClose={() => setExplica(null)} />
@@ -213,6 +217,7 @@ export function MesScreen({
                   onToggle={() => setAbierta(abierta === r.key ? null : r.key)}
                   cuenta={cuenta}
                   {...(abrirMov ? { onMov: abrirMov } : {})}
+                  onMovimientos={onMovimientos}
                 />
               ))
             )}
@@ -249,6 +254,31 @@ export function MesScreen({
   );
 }
 
+/** Una cifra pequeña que lleva a los movimientos que la forman; sin ellos, solo se lee (023). */
+function Enlace({
+  texto: frase,
+  href,
+  onIr,
+}: {
+  texto: string;
+  href: string | null;
+  onIr: ((href: string) => void) | undefined;
+}) {
+  const t = useTema();
+  const tx = texto(t);
+  if (href === null || !onIr) return <Text style={tx.pie}>{frase}</Text>;
+  return (
+    <Tocable
+      onPress={() => onIr(href)}
+      accessibilityRole="link"
+      accessibilityLabel={`${frase}. ${ENTRIES_TEXTS.see}`}
+      style={styles.enlace}
+    >
+      <Text style={[tx.sub, styles.subrayado]}>{frase}</Text>
+    </Tocable>
+  );
+}
+
 function Cargando() {
   return (
     <View style={styles.cargando} accessibilityLabel="Leyendo el mes">
@@ -270,6 +300,7 @@ function Categoria({
   onToggle,
   cuenta,
   onMov,
+  onMovimientos,
 }: {
   row: MonthCategoryRow;
   color: string | null;
@@ -277,6 +308,7 @@ function Categoria({
   onToggle: () => void;
   cuenta: (id: string) => string;
   onMov?: (entryId: string) => void;
+  onMovimientos: ((href: string) => void) | undefined;
 }) {
   const t = useTema();
   const tx = texto(t);
@@ -318,10 +350,24 @@ function Categoria({
       </Tocable>
       {abierta && (
         <View style={styles.abierta} testID={`mes-abierta-${row.key}`}>
+          {onMovimientos && (
+            <Pildora
+              mini
+              label={ENTRIES_TEXTS.see}
+              accessibilityLabel={`${ENTRIES_TEXTS.see}: ${row.name}`}
+              style={styles.izquierda}
+              onPress={() => onMovimientos(row.href)}
+            />
+          )}
           {row.details.length > 1 && (
             <Bloque titulo="Por detalle">
               {row.details.map((d) => (
-                <Linea key={d.key} a={d.name} b={d.value} />
+                <Linea
+                  key={d.key}
+                  a={d.name}
+                  b={d.value}
+                  {...(onMovimientos ? { onPress: () => onMovimientos(d.href) } : {})}
+                />
               ))}
             </Bloque>
           )}
@@ -362,13 +408,24 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-function Linea({ a, b }: { a: string; b: string }) {
+function Linea({ a, b, onPress }: { a: string; b: string; onPress?: () => void }) {
   const tx = texto(useTema());
-  return (
-    <View style={styles.linea}>
-      <Text style={[tx.sub, styles.flex]}>{a}</Text>
+  const cuerpo = (
+    <>
+      <Text style={[tx.sub, styles.flex, onPress && styles.subrayado]}>{a}</Text>
       <Text style={[tx.sub, styles.cifra]}>{b}</Text>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.linea}>{cuerpo}</View>;
+  return (
+    <Tocable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={`${a}: ${b}. ${ENTRIES_TEXTS.see}`}
+      style={[styles.linea, styles.enlace]}
+    >
+      {cuerpo}
+    </Tocable>
   );
 }
 
@@ -441,7 +498,9 @@ const styles = StyleSheet.create({
   marca: { position: "absolute", top: 0, bottom: 0, width: 2, marginLeft: -1 },
   abierta: { gap: 12, paddingBottom: 12 },
   bloque: { gap: 4 },
-  linea: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  linea: { flexDirection: "row", gap: 12, alignItems: "center" },
+  enlace: { minHeight: 48, justifyContent: "center", borderRadius: RADIO.fila },
+  subrayado: { textDecorationLine: "underline" },
   mov: {
     flexDirection: "row",
     gap: 12,

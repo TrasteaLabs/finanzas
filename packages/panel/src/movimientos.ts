@@ -35,6 +35,8 @@ export const NO_ENTRY_FILTERS: EntryFilters = {
 };
 
 export const ENTRIES_TEXTS = {
+  /** El enlace desde una cifra a los movimientos que la forman. */
+  see: "Ver en Movimientos",
   search: "Buscar",
   clear: "Quitar filtros",
   more: "Cargar más",

@@ -5,6 +5,7 @@
  * Cristal en claro y oscuro); «Sin categoría» va en gris y «Otras» agrupa lo que no cabe.
  */
 import { formatCents, formatEuros, monthName, shortMonth } from "./format";
+import { entriesHref, monthFilter } from "./movimientos";
 import { type PeriodData, periodRange } from "./period";
 
 /** Una parte de una cifra tal como llega del servidor: una categoría o un comercio. */
@@ -69,6 +70,8 @@ export type SpendingPlace = SpendingTarget | "LOAN_BILLS";
 
 /** La categoría de los préstamos en el detalle del mes. */
 export const LOANS_CATEGORY = "prestamos";
+/** La de las suscripciones. */
+export const SUBSCRIPTIONS_CATEGORY = "suscripciones";
 
 export interface SpendingCardView {
   target: SpendingTarget;
@@ -77,6 +80,11 @@ export interface SpendingCardView {
   /** «1.234,56 €» (o la máscara del modo privado). */
   amount: string;
   line: string;
+  /**
+   * Los movimientos que suman la ficha, si son los de una sola categoría y ya hay alguno (023): va
+   * por delante de `goesTo`.
+   */
+  entries: string | null;
 }
 
 /** Categorías con color propio en la gráfica; las demás van juntas en «Otras». */
@@ -169,10 +177,14 @@ function loansCard(loans: NonNullable<SpendingData["loans"]>): SpendingCardView 
     title: "Préstamos",
     amount: formatCents(loans.cents),
     line,
+    entries: null,
   };
 }
 
-function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
+function subscriptionsCard(
+  s: SpendingData["subscriptions"],
+  days: { from: string; to: string },
+): SpendingCardView {
   // El importe es lo cargado; lo que cuestan al mes (las anuales, prorrateadas) va de apoyo (022).
   const line =
     s.count === 0
@@ -184,6 +196,9 @@ function subscriptionsCard(s: SpendingData["subscriptions"]): SpendingCardView {
     title: "Suscripciones",
     amount: formatCents(s.cents ?? s.monthlyCents),
     line,
+    entries: s.cents
+      ? entriesHref({ ...days, categoryId: SUBSCRIPTIONS_CATEGORY, flow: "EXPENSE" })
+      : null,
   };
 }
 
@@ -194,6 +209,7 @@ function restCard(rest: SpendingData["rest"]): SpendingCardView {
     title: "Resto del gasto",
     amount: formatCents(rest.cents),
     line: rest.top ? `Lo que más pesa: ${rest.top.name}` : "Nada más este mes",
+    entries: null,
   };
 }
 
@@ -290,7 +306,7 @@ export function spendingView(data: SpendingData, period?: PeriodData): SpendingV
     normal: data.normalCents === null ? null : normalText(data.normalCents),
     cards: [
       ...(data.loans ? [loansCard(data.loans)] : []),
-      subscriptionsCard(data.subscriptions),
+      subscriptionsCard(data.subscriptions, period ?? monthFilter(data.month)),
       restCard(data.rest),
     ],
     year: yearChart(data.year),

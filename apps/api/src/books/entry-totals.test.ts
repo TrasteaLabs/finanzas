@@ -3,7 +3,14 @@
  * que no cuenta igual (traspasos, propuestos, devoluciones enteras y a medias, fuera del análisis,
  * una devolución con categoría de gasto). Datos inventados; hoy es el 15 de noviembre de 2026.
  */
-import { countedCents, type EntryFilters, entriesHref, readEntriesHref } from "@finanzas/panel";
+import {
+  countedCents,
+  type EntryFilters,
+  entriesHref,
+  monthDetailView,
+  readEntriesHref,
+  spendingView,
+} from "@finanzas/panel";
 import { EntriesQuery } from "@finanzas/schema/api";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { movement, NOW, openBillsDb, TODAY, transfer } from "../bills/test-support";
@@ -87,6 +94,23 @@ describe("el total de la lista es la cifra de origen", () => {
     ]);
     // Y la cifra de Inicio es la misma.
     expect(buildPanel(db, NOW).spending?.totalCents).toBe(gasto.totals.expenseCents);
+  });
+
+  it("los enlaces de la pantalla (el mes y la ficha Suscripciones) dan justo su cifra", () => {
+    movement(db, "2026-11-11", -1299, "VIDEO INVENTADO", { category: "suscripciones" });
+    const total = (href: string | null | undefined) =>
+      llegar(readEntriesHref(href ?? "").filters).totals;
+    const d = monthDetail(db, TODAY);
+    const v = monthDetailView(d);
+    expect(v.rows.map((r) => total(r.href).expenseCents)).toEqual(
+      d.categories.map((c) => c.totalCents),
+    );
+    expect(total(v.incomeHref).incomeCents).toBe(d.incomeCents);
+    const { spending, period } = buildPanel(db, NOW);
+    if (!spending) throw new Error("sin gasto");
+    const ficha = spendingView(spending, period).cards.find((c) => c.target === "SUBSCRIPTIONS");
+    expect(spending.subscriptions.cents).toBe(1299);
+    expect(total(ficha?.entries).expenseCents).toBe(1299);
   });
 
   it("sin tipo, el gasto y el ingreso por separado; los días suman lo mismo que arriba", () => {

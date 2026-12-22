@@ -93,6 +93,24 @@ describe("Mes: «¿en qué se me ha ido?» (014)", () => {
     expect(calls.find((c) => c.key === "GET /api/reports/month")?.body ?? {}).toEqual({});
   });
 
+  it("023: cada cifra lleva a sus movimientos, y la categoría abierta queda en la dirección", async () => {
+    window.location.hash = "#/mes?mes=2026-11";
+    const { api } = fakeApi({ ...ROUTES, "GET /api/reports/month": detail() });
+    renderWithApi(<Mes />, api);
+    const href = async (name: string | RegExp) =>
+      (await screen.findByRole("link", { name })).getAttribute("href");
+    const dias = "#/movimientos?desde=2026-11-01&hasta=2026-11-30";
+    expect(await href(/^Entraron/)).toBe(`${dias}&tipo=ingresos`);
+    fireEvent.click(screen.getAllByTestId("mes-categoria")[0] as HTMLElement);
+    expect(await href("Ver en Movimientos: Comida")).toBe(`${dias}&categoria=comida&tipo=gastos`);
+    expect(await href("Restaurantes")).toBe(`${dias}&categoria=restaurantes&tipo=gastos`);
+    expect(window.location.hash).toBe("#/mes?mes=2026-11&categoria=comida");
+    fireEvent.click(screen.getAllByTestId("mes-categoria")[1] as HTMLElement);
+    expect(await href("Ver en Movimientos: Sin categoría")).toBe(
+      `${dias}&categoria=none&tipo=gastos`,
+    );
+  });
+
   it("el mes de la URL va al servidor; ‹ › y el selector cambian la URL", async () => {
     window.location.hash = "#/mes?mes=2026-10";
     const { api, calls } = fakeApi({

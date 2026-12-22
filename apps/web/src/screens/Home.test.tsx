@@ -511,7 +511,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     );
     expect(screen.getByTestId("ficha-LOANS").textContent).toContain("1 de 2 ya han pasado");
     expect(screen.getByTestId("ficha-SUBSCRIPTIONS").getAttribute("href")).toBe(
-      "#/recibos?ver=suscripciones",
+      "#/movimientos?desde=2026-11-01&hasta=2026-11-30&categoria=suscripciones&tipo=gastos",
     );
     expect(screen.getByTestId("ficha-MONTH").getAttribute("href")).toBe("#/mes");
     expect(screen.getByTestId("ficha-MONTH").textContent).toContain("Lo que más pesa: Comida");

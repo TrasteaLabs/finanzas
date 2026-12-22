@@ -42,6 +42,7 @@ import {
   homeSections,
   movimientosCon,
   spendingDestination,
+  targetOf,
 } from "../home/sections";
 import {
   type AlertsApi,
@@ -63,8 +64,7 @@ export interface HomeScreenProps {
   saldoVisto?: { load: () => Promise<number | undefined>; save: (cents: number) => void };
   /** Cuántas cosas hay por decidir (el número de la pestaña Movimientos). */
   onPendientes?: (n: number) => void;
-  /** Tocar una ficha de cuenta lleva a la pestaña Patrimonio. */
-  onPatrimonio?: () => void;
+
   /** Abre la ficha de un préstamo (desde el detalle de una cuota o un aviso). */
   onFicha?: (loanId: string) => void;
   /** Avisos (encargo 008, P4): el cliente y el permiso de notificaciones. */
@@ -119,7 +119,6 @@ export function HomeScreen({
   ir,
   saldoVisto,
   onPendientes,
-  onPatrimonio,
   onFicha,
   avisos = SIN_AVISOS,
   detalleApi = SIN_DETALLE,
@@ -232,7 +231,13 @@ export function HomeScreen({
   const gasto = datosGasto ? spendingView(datosGasto, panel?.period) : null;
   const mesEnCurso = panel?.spending?.month ?? panel?.month ?? null;
   const secciones = homeSections(view, gasto !== null);
-  const alFichaGasto = (place: SpendingPlace) => {
+  /** Un enlace a Movimientos («Ver en Movimientos», una ficha, una cuenta), en su pestaña (023). */
+  const irAMovimientos = (href: string) => {
+    const d = targetOf(href);
+    if (d.kind !== "retry") ir(d);
+  };
+  const alFichaGasto = (place: SpendingPlace, entries: string | null) => {
+    if (entries !== null) return irAMovimientos(entries);
     const d = spendingDestination(place);
     if (d.kind === "mes") setDetalle(mesEnCurso, d.categoria ?? null);
     else ir(d);
@@ -267,6 +272,7 @@ export function HomeScreen({
             cuenta={(id) => panel.accounts.find((a) => a.accountId === id)?.name ?? id}
             onBack={cerrarDetalle}
             onChanged={alCambiar}
+            onMovimientos={irAMovimientos}
           />
         </EjeX>
         {hojas}
@@ -345,7 +351,11 @@ export function HomeScreen({
               if (s.card === "ano")
                 return gasto ? <GastoAno key="ano" view={gasto} onMes={setDetalle} /> : null;
               return s.card === "cuentas" ? (
-                <Cuentas key="cuentas" view={view} {...(onPatrimonio ? { onPatrimonio } : {})} />
+                <Cuentas
+                  key="cuentas"
+                  view={view}
+                  onCuenta={(accountId) => ir(movimientosCon({ accountId }))}
+                />
               ) : (
                 <MesCard key="mes" view={view} onPress={() => setDetalle(mesEnCurso)} />
               );
@@ -432,9 +442,10 @@ function Saldo({
 
 /**
  * Las cuentas (013): una ficha de cristal por cuenta (nombre, de dónde sale el dato y saldo), en
- * una fila que se desliza si no caben. Tocar una ficha lleva a Patrimonio.
+ * una fila que se desliza si no caben. Tocar una ficha lleva a los movimientos de esa cuenta (023),
+ * como en la web.
  */
-function Cuentas({ view, onPatrimonio }: { view: ReadyView; onPatrimonio?: () => void }) {
+function Cuentas({ view, onCuenta }: { view: ReadyView; onCuenta: (id: string) => void }) {
   const tx = texto(useTema());
   return (
     <View style={styles.zona}>
@@ -454,7 +465,7 @@ function Cuentas({ view, onPatrimonio }: { view: ReadyView; onPatrimonio?: () =>
           {view.accounts.map((a) => (
             <Tocable
               key={a.accountId}
-              {...(onPatrimonio ? { onPress: onPatrimonio } : {})}
+              onPress={() => onCuenta(a.accountId)}
               accessibilityLabel={spoken(a.label)}
               style={styles.ficha}
             >

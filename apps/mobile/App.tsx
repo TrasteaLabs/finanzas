@@ -250,7 +250,7 @@ function Contenido() {
       (await cliente()).simulateLoan(ficha ?? "", request),
     [ficha],
   );
-  const abrirPatrimonio = useCallback(() => setTab("worth"), []);
+
   const cerrarFicha = useCallback(() => setFicha(null), []);
   const irAPatrimonio = useCallback(() => {
     setFicha(null);
@@ -384,7 +384,6 @@ function Contenido() {
                           ir={ir}
                           saldoVisto={lastSeen}
                           onPendientes={setPendientes}
-                          onPatrimonio={abrirPatrimonio}
                           onFicha={setFicha}
                           avisos={AVISOS}
                           detalleApi={detalleApi}

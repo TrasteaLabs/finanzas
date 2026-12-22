@@ -78,7 +78,7 @@ export function GastoMes({
           <li key={c.target} className="ex-caja ficha-chip">
             <a
               className="gm-ficha t"
-              href={SPENDING_HREF[c.goesTo]}
+              href={c.entries ?? SPENDING_HREF[c.goesTo]}
               data-testid={`ficha-${c.target}`}
             >
               <span className="gm-ficha-n">{c.title}</span>

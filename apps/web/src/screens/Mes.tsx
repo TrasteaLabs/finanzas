@@ -1,11 +1,12 @@
 import {
+  ENTRIES_TEXTS,
   explainMonth,
   explainNormal,
   type MonthCategoryRow,
   monthDetailView,
 } from "@finanzas/panel";
 import { AccountsResponse, CategoriesResponse, MonthDetailResponse } from "@finanzas/schema/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi } from "../ApiContext";
 import { Cristal, Pildora } from "../cristal";
 import { EntrySheet } from "../entries/EntrySheet";
@@ -70,13 +71,18 @@ function Categoria({
       </button>
       {open && (
         <div className="mc-detalle">
+          <p className="mc-todos">
+            <Pildora mini href={row.href} aria-label={`${ENTRIES_TEXTS.see}: ${row.name}`}>
+              {ENTRIES_TEXTS.see}
+            </Pildora>
+          </p>
           {row.details.length > 1 && (
             <div className="mc-bloque">
               <h4>Por detalle</h4>
               <ul>
                 {row.details.map((d) => (
                   <li key={d.key}>
-                    <span>{d.name}</span>
+                    <a href={d.href}>{d.name}</a>
                     <span className="v">{d.value}</span>
                   </li>
                 ))}
@@ -139,6 +145,15 @@ export function Mes() {
   const cats = useLoad(() => api.get("/api/categories", CategoriesResponse), "cats-mes");
   const accounts = useLoad(() => api.get("/api/accounts", AccountsResponse), "cuentas-mes");
   const [open, setOpen] = useState<string | null>(categoryFromUrl);
+  // La categoría abierta va en la dirección: «Atrás» desde sus movimientos vuelve a ella (023).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (month) params.set("mes", month);
+    if (open !== null) params.set("categoria", open);
+    const query = params.toString();
+    const url = `${window.location.pathname}${window.location.search}#/mes${query ? `?${query}` : ""}`;
+    window.history.replaceState(null, "", url);
+  }, [month, open]);
   const [entry, setEntry] = useState<string | null>(null);
   const view = s.data ? monthDetailView(s.data) : null;
   const accName = (id: string) => accounts.data?.accounts.find((a) => a.id === id)?.name ?? id;
@@ -199,7 +214,13 @@ export function Mes() {
                     <Explica e={explainNormal(d)} />
                   </span>
                 )}
-                <span className="pie">{v.income}</span>
+                {v.incomeHref === null ? (
+                  <span className="pie">{v.income}</span>
+                ) : (
+                  <a className="pie mes-entro" href={v.incomeHref}>
+                    {v.income}
+                  </a>
+                )}
               </div>
               <Cristal as="section" aria-labelledby="mes-cats-t" className="mes-cats">
                 <h3 id="mes-cats-t">En qué se ha ido</h3>

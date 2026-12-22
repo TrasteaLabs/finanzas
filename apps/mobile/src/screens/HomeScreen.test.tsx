@@ -16,6 +16,7 @@ import {
   panelConFondo,
   panelConPrestamos,
 } from "../home/fixtures";
+import { movimientosCon } from "../home/sections";
 import { HomeScreen } from "./HomeScreen";
 
 // Lo nativo que no existe en el navegador: sin desenfoque ni háptica en los tests.
@@ -106,19 +107,9 @@ const conAvisos = (
 
 function pintar(cargar: () => Promise<HomeInput>) {
   const ir = vi.fn();
-  const onPatrimonio = vi.fn();
   const onFicha = vi.fn();
-  render(
-    <HomeScreen
-      cargar={cargar}
-      ir={ir}
-      now={NOW}
-      onPatrimonio={onPatrimonio}
-      onFicha={onFicha}
-      avisos={AVISOS}
-    />,
-  );
-  return { ir, onPatrimonio, onFicha };
+  render(<HomeScreen cargar={cargar} ir={ir} now={NOW} onFicha={onFicha} avisos={AVISOS} />);
+  return { ir, onFicha };
 }
 
 /** Toca «Cómo va <mes>» y espera al detalle. */
@@ -327,13 +318,16 @@ describe("Inicio: las cuentas (fichas)", () => {
     for (let i = 1; i <= 9; i++) expect(screen.getByText(`Cuenta ${i}`)).toBeTruthy();
   });
 
-  it("tocar una ficha lleva a Patrimonio", async () => {
-    const { onPatrimonio } = pintar(() => Promise.resolve(ok()));
+  it("023: tocar una ficha lleva a los movimientos de esa cuenta", async () => {
+    const { ir } = pintar(() => Promise.resolve(ok()));
     await screen.findByText("Cómo va noviembre");
     fireEvent.click(screen.getByLabelText(/^Cuenta inventada: /));
-    expect(onPatrimonio).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByLabelText(/^Caja de prueba: /));
-    expect(onPatrimonio).toHaveBeenCalledTimes(2);
+    const [primera, segunda] = panel().accounts;
+    expect(ir.mock.calls.map(([d]) => d)).toEqual([
+      movimientosCon({ accountId: primera?.accountId ?? "" }),
+      movimientosCon({ accountId: segunda?.accountId ?? "" }),
+    ]);
   });
 });
 
@@ -509,11 +503,18 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     expect(screen.getByLabelText(/^Préstamos: 900,00 €/)).toBeTruthy();
   });
 
-  it("Préstamos abre el mes (022) y Suscripciones, esa pestaña de Recibos", async () => {
+  it("Préstamos abre el mes (022) y Suscripciones, los movimientos que la suman (023)", async () => {
     const { ir } = pintar(async () => conGasto());
     await screen.findByTestId("gasto-mes");
     fireEvent.click(screen.getByLabelText(/^Suscripciones:/));
-    expect(ir).toHaveBeenLastCalledWith({ kind: "tab", tab: "bills", ver: "SUBSCRIPTIONS" });
+    expect(ir).toHaveBeenLastCalledWith(
+      movimientosCon({
+        from: "2026-11-01",
+        to: "2026-11-30",
+        categoryId: "suscripciones",
+        flow: "EXPENSE",
+      }),
+    );
     fireEvent.click(screen.getByLabelText(/^Préstamos:/));
     await screen.findByTestId("detalle-mes");
     expect(ir).toHaveBeenCalledTimes(1);

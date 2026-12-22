@@ -76,6 +76,28 @@ describe("el detalle del mes (015)", () => {
     expect(screen.queryByTestId("mes-abierta-comida")).toBeNull();
   });
 
+  it("023: «Entraron», cada categoría y cada detalle llevan a sus movimientos", async () => {
+    const onMovimientos = vi.fn();
+    render(
+      <MesScreen
+        api={api()}
+        mes="2026-11"
+        onBack={() => undefined}
+        onMovimientos={onMovimientos}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: /^Entraron/ }));
+    fireEvent.click(screen.getByLabelText(/^Comida:/));
+    fireEvent.click(screen.getByRole("button", { name: "Ver en Movimientos: Comida" }));
+    fireEvent.click(screen.getByRole("link", { name: /^Supermercado/ }));
+    const dias = "#/movimientos?desde=2026-11-01&hasta=2026-11-30";
+    expect(onMovimientos.mock.calls.map(([href]) => href)).toEqual([
+      `${dias}&tipo=ingresos`,
+      `${dias}&categoria=comida&tipo=gastos`,
+      `${dias}&categoria=supermercado&tipo=gastos`,
+    ]);
+  });
+
   it("cambiar de mes: anterior hasta el primero (que apaga «‹») y el último apaga «›»", async () => {
     const a = api();
     render(<MesScreen api={a} mes="2026-11" onBack={() => undefined} />);

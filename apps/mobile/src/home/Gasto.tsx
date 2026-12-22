@@ -22,7 +22,8 @@ export function GastoMes({
   onExplica,
 }: {
   view: SpendingView;
-  onFicha: (place: SpendingPlace) => void;
+  /** `entries`: los movimientos que suman la ficha, que van por delante de su página (023). */
+  onFicha: (place: SpendingPlace, entries: string | null) => void;
   /** De dónde sale cada cifra (022). */
   explica: {
     total: Explanation;
@@ -60,7 +61,7 @@ export function GastoMes({
             style={[styles.fila, i > 0 && { borderTopColor: t.c.line, borderTopWidth: 1 }]}
           >
             <Tocable
-              onPress={() => onFicha(c.goesTo)}
+              onPress={() => onFicha(c.goesTo, c.entries)}
               accessibilityLabel={`${c.title}: ${c.amount}. ${c.line}`}
               style={styles.ficha}
             >
