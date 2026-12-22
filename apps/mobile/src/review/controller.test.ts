@@ -77,6 +77,23 @@ describe("estado de la cola", () => {
     expect([...fases]).toEqual(["READY"]);
   });
 
+  it("lo que se decide mientras se vuelve a pedir no se pierde ni lo pisa lo que llega tarde (023)", async () => {
+    const { controller, calls } = setup();
+    await controller.load();
+    const tarde = controller.reload();
+    expect(controller.getState().busy).toBe(false);
+    await controller.correct(theGroup, "super");
+    await tarde;
+    expect(actionCalls(calls)).toHaveLength(1);
+    expect(controller.getState().review?.uncategorized).toHaveLength(0);
+    // Durante la primera carga no se pide otra a la vez.
+    const otro = setup();
+    const primera = otro.controller.load();
+    await otro.controller.reload();
+    await primera;
+    expect(otro.calls.filter((c) => c === "/api/review")).toHaveLength(1);
+  });
+
   it("avisa a los suscritos y deja de avisar al darse de baja", async () => {
     const { controller } = setup();
     let n = 0;

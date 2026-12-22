@@ -52,6 +52,13 @@ const PHASE_OF: Partial<Record<Failure["kind"], ReviewPhase>> = {
   NOT_CONFIGURED: "NOT_CONFIGURED",
 };
 
+/** Como la web: solo lo propuesto se puede decidir; lo ya resuelto no se enseña. */
+const soloLoPropuesto = (review: ReviewResponse): ReviewResponse => ({
+  ...review,
+  transfers: review.transfers.filter((t) => t.status === "PROPOSED"),
+  matches: review.matches.filter((m) => m.status === "PROPOSED"),
+});
+
 /**
  * Estado de la cola de revisión y sus acciones. No sabe de React Native: la pantalla se suscribe y
  * pinta. Tras cada acción se vuelve a pedir la cola (con el mes elegido); manda el servidor.
@@ -71,28 +78,17 @@ export function createReviewController(api: ReviewApi) {
     set({ ...(phase ? { phase } : {}), error: error.message, message: null });
   };
 
-  /** `callado`: si falla, sigue lo que se veía y solo se dice por qué. */
-  async function loadReview(callado = false): Promise<boolean> {
+  /** Sube con cada carga y cada acción: lo que se pidió antes ya no vale y se descarta. */
+  let turno = 0;
+
+  async function loadReview(): Promise<boolean> {
     const result = await api.loadReview(state.month || undefined);
     if (!result.ok) {
-      if (callado) {
-        set({ error: result.error.message });
-        return false;
-      }
       fail(result.error);
       if (!PHASE_OF[result.error.kind]) set({ phase: "ERROR" });
       return false;
     }
-    // Como la web: solo lo propuesto se puede decidir; lo ya resuelto no se enseña.
-    const { transfers, matches } = result.data;
-    set({
-      phase: "READY",
-      review: {
-        ...result.data,
-        transfers: transfers.filter((t) => t.status === "PROPOSED"),
-        matches: matches.filter((m) => m.status === "PROPOSED"),
-      },
-    });
+    set({ phase: "READY", review: soloLoPropuesto(result.data) });
     return true;
   }
 
@@ -105,6 +101,7 @@ export function createReviewController(api: ReviewApi) {
 
   /** Carga la cola (y las categorías la primera vez). */
   async function load() {
+    turno++;
     set({ phase: "LOADING", error: null, busy: true });
     try {
       if (await loadReview()) await loadCategories();
@@ -115,17 +112,17 @@ export function createReviewController(api: ReviewApi) {
 
   /**
    * Vuelve a pedir la cola sin quitar lo que se ve (023: al volver a la app y al tirar de la lista).
-   * Si falla, dice por qué y sigue lo de antes.
+   * Si falla, dice por qué y sigue lo de antes. No apaga nada: si mientras tanto se decide algo, vale
+   * eso (que también vuelve a pedir la cola) y lo que llegue de aquí se descarta.
    */
   async function reload() {
-    if (state.phase !== "READY") return load();
     if (state.busy) return;
-    set({ busy: true });
-    try {
-      if (await loadReview(true)) set({ error: null });
-    } finally {
-      set({ busy: false });
-    }
+    if (state.phase !== "READY") return load();
+    const mio = ++turno;
+    const result = await api.loadReview(state.month || undefined);
+    if (mio !== turno) return;
+    if (result.ok) set({ review: soloLoPropuesto(result.data), error: null });
+    else set({ error: result.error.message });
   }
 
   async function setMonth(month: string) {
@@ -141,6 +138,7 @@ export function createReviewController(api: ReviewApi) {
     undo: () => string | undefined = () => undefined,
   ) {
     if (state.busy || state.phase !== "READY") return;
+    turno++;
     set({ busy: true, error: null, message: null, undo: null });
     try {
       const failed = (await run()).find((r) => !r.ok);

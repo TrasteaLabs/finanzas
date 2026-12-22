@@ -305,7 +305,7 @@ function queueKind(db: Db, entryId: string): QueueKind {
 }
 
 const alreadyReviewed = () =>
-  conflict("Este movimiento no está en la cola de revisión: ya está revisado o categorizado.");
+  conflict("Este movimiento no está en «Por decidir»: ya está revisado o categorizado.");
 
 /**
  * Cierra las propuestas pendientes de los movimientos que ya salieron de la cola (H7): `ACCEPTED`
