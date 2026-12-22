@@ -63,7 +63,7 @@ export const summaryTools: readonly ToolSpec[] = [
     name: "get_results",
     title: "Resultados de un periodo",
     description:
-      "Ingresos, gastos, ahorro y tasa de ahorro de un mes o de un rango de hasta 24 meses (from/to = YYYY-MM), por grupo de categoría, comparados con el mes anterior (previous), el mismo periodo de hace un año (last_year) o la media de los 3 anteriores (avg3). Si el periodo incluye el mes en curso, llega hasta hoy y la comparación se corta el mismo día.",
+      "Ingresos, gastos, ahorro y tasa de ahorro de un mes o de un rango de hasta 24 meses (from/to = YYYY-MM; el mes es el de la app: natural o de nómina, según su ajuste, y la respuesta dice de qué día a qué día va), por grupo de categoría, comparados con el mes anterior (previous), el mismo periodo de hace un año (last_year) o la media de los 3 anteriores (avg3). Si el periodo incluye el mes en curso, llega hasta hoy y la comparación se corta tras los mismos días.",
     input: ResultsQuery,
     readOnly: true,
     run: (api, args) => api.get("/api/reports/results", ResultsResponse, ResultsQuery.parse(args)),

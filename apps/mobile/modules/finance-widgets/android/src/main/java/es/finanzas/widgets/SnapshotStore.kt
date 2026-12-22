@@ -14,9 +14,12 @@ class SnapshotStore(private val prefs: SharedPreferences) {
     val d = snapshot.data
     val json =
       JSONObject()
-        .put("month", d.month)
+        .put("month", d.period.month)
+        .put("from", d.period.from)
+        .put("to", d.period.to)
+        .put("late", d.period.late)
         .put("spent", d.spentCents)
-        .put("average", d.averageCents)
+        .put("normal", d.normalCents ?: JSONObject.NULL)
         .put("inTransit", d.inTransitCents)
         .put("inTransitCount", d.inTransitCount)
         .put("at", snapshot.fetchedAt)
@@ -26,9 +29,10 @@ class SnapshotStore(private val prefs: SharedPreferences) {
   fun spend(): Snapshot<SpendData>? = read(SPEND) { json ->
     Snapshot(
       SpendData(
-        month = json.getString("month"),
+        period =
+          PeriodData(json.getString("month"), json.getString("from"), json.getString("to"), json.getBoolean("late")),
         spentCents = json.getLong("spent"),
-        averageCents = json.getLong("average"),
+        normalCents = if (json.isNull("normal")) null else json.getLong("normal"),
         inTransitCents = json.getLong("inTransit"),
         inTransitCount = json.getInt("inTransitCount"),
       ),
@@ -39,13 +43,14 @@ class SnapshotStore(private val prefs: SharedPreferences) {
   fun saveAccounts(snapshot: Snapshot<AccountsData>) {
     val rows = org.json.JSONArray()
     snapshot.data.accounts.forEach { rows.put(JSONObject().put("name", it.name).put("balance", it.balanceCents)) }
-    prefs.edit().putString(ACCOUNTS, JSONObject().put("accounts", rows).put("at", snapshot.fetchedAt).toString()).apply()
+    prefs.edit().putString(ACCOUNTS, JSONObject().put("total", snapshot.data.totalCents).put("accounts", rows).put("at", snapshot.fetchedAt).toString()).apply()
   }
 
   fun accounts(): Snapshot<AccountsData>? = read(ACCOUNTS) { json ->
     val rows = json.getJSONArray("accounts")
     Snapshot(
       AccountsData(
+        json.getLong("total"),
         (0 until rows.length()).map { i ->
           val row = rows.getJSONObject(i)
           AccountRow(row.getString("name"), row.getLong("balance"))

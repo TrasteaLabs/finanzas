@@ -5,6 +5,7 @@ import {
   type SpendingView,
   segmentGrow,
   spoken,
+  YEAR_CHART_TITLE,
   type YearChartView,
 } from "@finanzas/panel";
 import { useState } from "react";
@@ -44,6 +45,7 @@ export function GastoMes({ view, aviso }: { view: SpendingView; aviso: string | 
         <span className="gm-v">{view.amount}</span>
         {view.normal && <span className="gm-normal">{view.normal}</span>}
       </div>
+      {view.range && <p className="gm-rango">{view.range}</p>}
       <ul className="gm-fichas">
         {view.cards.map((c) => (
           <li key={c.target}>
@@ -80,7 +82,7 @@ const pct = (part: number, whole: number) =>
   `${whole <= 0 ? 0 : Math.max(0, (part / whole) * 100)}%`;
 
 /**
- * «Gasto del año» (014): barras apiladas por categoría de los últimos 12 meses, con el mes en curso
+ * «Gasto de los últimos 12 meses» (014): barras apiladas por categoría de los últimos 12 meses, con el mes en curso
  * marcado y la media punteada. Al pasar el ratón o con el foco, el desglose del mes; al hacer clic,
  * su detalle. Una tabla oculta repite las cifras para el lector de pantalla.
  */
@@ -97,9 +99,9 @@ export function GastoAno({ chart }: { chart: YearChartView }) {
       titulo={
         <>
           <h2 className="zona-t" id="anual-t">
-            Gasto del año
+            {YEAR_CHART_TITLE}
           </h2>
-          {chart.averageText && <small>{chart.averageText} al mes</small>}
+          {chart.averageNote && <small>{chart.averageNote}</small>}
         </>
       }
     >

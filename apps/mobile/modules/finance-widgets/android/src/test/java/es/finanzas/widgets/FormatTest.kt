@@ -8,6 +8,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private fun month(month: String, last: Int) = PeriodData(month, "$month-01", "$month-$last", false)
+
+private val NOVEMBER = month("2026-11", 30)
+
 class MoneyTest {
   @Test
   fun `formatea como formatCents`() {
@@ -32,15 +36,15 @@ class MoneyTest {
   fun `el modo guardado tapa los textos de los widgets y al quitarlo vuelven`() {
     val ok = Status(Outcome.OK, 0L)
     val tz = TimeZone.getTimeZone("Europe/Madrid")
-    val spend = Snapshot(SpendData("2026-11", 123456, 150000, 8500, 2), 0)
-    val accounts = Snapshot(AccountsData(listOf(AccountRow("Cuenta", 100000))), 0)
+    val spend = Snapshot(SpendData(NOVEMBER, 123456, 150000, 8500, 2), 0)
+    val accounts = Snapshot(AccountsData(100000, listOf(AccountRow("Cuenta", 100000))), 0)
     Money.hidden = true
     try {
       val s = Views.spend(spend, ok, 0L, tz)
       assertEquals("•••• €", s.main)
-      assertEquals("Media: •••• €", s.average)
+      assertEquals("Lo normal: •••• €", s.normal)
       assertEquals("+ •••• € en camino", s.inTransit)
-      assertEquals("82 % de la media", s.percent)
+      assertEquals("82 % de lo normal", s.percent)
       val a = Views.accounts(accounts, ok, 0L, tz)
       assertEquals("•••• €", a.total)
       assertEquals(listOf("Cuenta" to "•••• €"), a.rows)
@@ -106,13 +110,13 @@ class SummariesTest {
   private fun draft(amount: Long, origin: String? = "NOTIFICATION", type: String = "WITHDRAWAL") =
     DraftEntry(origin, type, amount)
 
-  private val dashboard = DashboardData("2026-11", 123456, 150000)
+  private val panel = PanelData(NOVEMBER, 123456, 150000, 0, emptyList())
 
   @Test
   fun `en camino suma solo gastos del movil`() {
     val spend =
       Summaries.spend(
-        dashboard,
+        panel,
         listOf(
           draft(-5000),
           draft(-3500),
@@ -127,43 +131,44 @@ class SummariesTest {
 
   @Test
   fun `texto de gasto con media y en camino`() {
-    val view = Views.spend(Snapshot(Summaries.spend(dashboard, listOf(draft(-5000), draft(-3500), draft(-1))), 0), ok, now, tz)
+    val view = Views.spend(Snapshot(Summaries.spend(panel, listOf(draft(-5000), draft(-3500), draft(-1))), 0), ok, now, tz)
     assertEquals("Gasto de noviembre", view.title)
+    assertEquals("del 1 al 30 nov", view.range)
     assertEquals("1.234,56 €", view.main)
-    assertEquals("Media: 1.500,00 €", view.average)
-    assertEquals("82 % de la media", view.percent)
+    assertEquals("Lo normal: 1.500,00 €", view.normal)
+    assertEquals("82 % de lo normal", view.percent)
     assertEquals("+ 85,01 € en camino", view.inTransit)
   }
 
   @Test
   fun `un solo pago en camino y sin pagos no hay linea`() {
-    assertEquals("+ 50,00 € en camino", Views.spend(Snapshot(Summaries.spend(dashboard, listOf(draft(-5000))), 0), ok, now, tz).inTransit)
-    assertNull(Views.spend(Snapshot(Summaries.spend(dashboard, emptyList()), 0), ok, now, tz).inTransit)
+    assertEquals("+ 50,00 € en camino", Views.spend(Snapshot(Summaries.spend(panel, listOf(draft(-5000))), 0), ok, now, tz).inTransit)
+    assertNull(Views.spend(Snapshot(Summaries.spend(panel, emptyList()), 0), ok, now, tz).inTransit)
   }
 
   @Test
   fun `sin media no hay porcentaje ni linea de media`() {
-    val view = Views.spend(Snapshot(Summaries.spend(dashboard.copy(averageCents = 0), emptyList()), 0), ok, now, tz)
-    assertNull(view.average)
+    val view = Views.spend(Snapshot(Summaries.spend(panel.copy(normalCents = null), emptyList()), 0), ok, now, tz)
+    assertNull(view.normal)
     assertNull(view.percent)
   }
 
   @Test
   fun `gasto cero, por encima de la media y negativo`() {
-    fun percent(spent: Long, avg: Long) = Views.spend(Snapshot(SpendData("2026-11", spent, avg, 0, 0), 0), ok, now, tz).percent
-    assertEquals("0 % de la media", percent(0, 150000))
-    assertEquals("130 % de la media", percent(195000, 150000))
-    assertEquals("-10 % de la media", percent(-15000, 150000))
-    assertEquals("0,00 €", Views.spend(Snapshot(SpendData("2026-11", 0, 0, 0, 0), 0), ok, now, tz).main)
+    fun percent(spent: Long, avg: Long) = Views.spend(Snapshot(SpendData(NOVEMBER, spent, avg, 0, 0), 0), ok, now, tz).percent
+    assertEquals("0 % de lo normal", percent(0, 150000))
+    assertEquals("130 % de lo normal", percent(195000, 150000))
+    assertEquals("-10 % de lo normal", percent(-15000, 150000))
+    assertEquals("0,00 €", Views.spend(Snapshot(SpendData(NOVEMBER, 0, 0, 0, 0), 0), ok, now, tz).main)
   }
 
   @Test
   fun `el porcentaje redondea la mitad hacia arriba`() {
     // 1/3 = 33,33 %; 2/3 = 66,67 %; 1/200 = 0,5 %
-    fun percent(spent: Long, avg: Long) = Views.spend(Snapshot(SpendData("2026-11", spent, avg, 0, 0), 0), ok, now, tz).percent
-    assertEquals("33 % de la media", percent(100, 300))
-    assertEquals("67 % de la media", percent(200, 300))
-    assertEquals("1 % de la media", percent(1, 200))
+    fun percent(spent: Long, avg: Long) = Views.spend(Snapshot(SpendData(NOVEMBER, spent, avg, 0, 0), 0), ok, now, tz).percent
+    assertEquals("33 % de lo normal", percent(100, 300))
+    assertEquals("67 % de lo normal", percent(200, 300))
+    assertEquals("1 % de lo normal", percent(1, 200))
   }
 
   @Test
@@ -176,35 +181,24 @@ class SummariesTest {
 
   @Test
   fun `el mes de la instantanea da nombre al titulo`() {
-    assertEquals("Gasto de octubre", Views.spend(Snapshot(SpendData("2026-10", 1, 1, 0, 0), 0), ok, now, tz).title)
-    assertEquals("Gasto de diciembre", Views.spend(Snapshot(SpendData("2026-12", 1, 1, 0, 0), 0), ok, now, tz).title)
-  }
-
-  private fun account(name: String, cents: Long, type: String = "ASSET", imported: Boolean = true) =
-    AccountData(name, type, imported, cents)
-
-  @Test
-  fun `cuentas - solo activos y fuera las no importadas a cero`() {
-    val data =
-      Summaries.accounts(
-        listOf(
-          account("Cuenta", 100000),
-          account("Hipoteca", -9000000, type = "LIABILITY"),
-          account("Efectivo", 0, imported = false),
-          account("Nueva", 500, imported = false),
-          account("Ahorro", 0),
-        ),
-      )
-    assertEquals(listOf("Cuenta", "Nueva", "Ahorro"), data.accounts.map { it.name })
+    assertEquals("Gasto de octubre", Views.spend(Snapshot(SpendData(month("2026-10", 31), 1, 1, 0, 0), 0), ok, now, tz).title)
+    assertEquals("Gasto de diciembre", Views.spend(Snapshot(SpendData(month("2026-12", 31), 1, 1, 0, 0), 0), ok, now, tz).title)
   }
 
   @Test
-  fun `cuentas - total y el orden elegido, no por saldo`() {
-    val view =
-      Views.accounts(
-        Snapshot(Summaries.accounts(listOf(account("A", 1000), account("B", 5000), account("C", 1000))), 0),
-        ok, now, tz,
-      )
+  fun `el rango del periodo se dice como en la app`() {
+    assertEquals("del 1 al 30 nov", Views.range(NOVEMBER))
+    assertEquals("del 30 oct al 29 nov", Views.range(PeriodData("2026-11", "2026-10-30", "2026-11-29", false)))
+    assertEquals("desde el 5 oct", Views.range(PeriodData("2026-10", "2026-10-05", "2026-11-12", true)))
+  }
+
+  private fun accounts(total: Long, vararg rows: Pair<String, Long>) =
+    Snapshot(AccountsData(total, rows.map { AccountRow(it.first, it.second) }), 0)
+
+  @Test
+  fun `cuentas - el saldo total es el del panel y van en el orden elegido`() {
+    val view = Views.accounts(accounts(7000, "A" to 1000, "B" to 5000, "C" to 1000), ok, now, tz)
+    assertEquals("Saldo total", view.title)
     assertEquals("70,00 €", view.total)
     assertEquals(listOf("A" to "10,00 €", "B" to "50,00 €", "C" to "10,00 €"), view.rows)
     assertNull(view.more)
@@ -212,8 +206,8 @@ class SummariesTest {
 
   @Test
   fun `cuentas - mas de las que caben dice cuantas faltan pero el total las incluye`() {
-    val accounts = (1..7).map { account("C$it", 100L * it) }
-    val view = Views.accounts(Snapshot(Summaries.accounts(accounts), 0), ok, now, tz)
+    val rows = (1..7).map { "C$it" to 100L * it }.toTypedArray()
+    val view = Views.accounts(accounts(2800, *rows), ok, now, tz)
     assertEquals(5, view.rows.size)
     assertEquals("C1", view.rows.first().first)
     assertEquals("y 2 más", view.more)
@@ -222,8 +216,8 @@ class SummariesTest {
 
   @Test
   fun `cuentas - saldo negativo y ninguna cuenta`() {
-    assertEquals("-1,00 €", Views.accounts(Snapshot(Summaries.accounts(listOf(account("A", -100))), 0), ok, now, tz).total)
-    val empty = Views.accounts(Snapshot(AccountsData(emptyList()), 0), ok, now, tz)
+    assertEquals("-1,00 €", Views.accounts(accounts(-100, "A" to -100), ok, now, tz).total)
+    val empty = Views.accounts(Snapshot(AccountsData(0, emptyList()), 0), ok, now, tz)
     assertEquals("0,00 €", empty.total)
     assertTrue(empty.rows.isEmpty())
     assertFalse(empty.footerIsWarning)

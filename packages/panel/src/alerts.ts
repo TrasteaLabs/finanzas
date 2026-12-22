@@ -7,6 +7,7 @@
  * aviso lleva su etiqueta completa para el lector de pantalla.
  */
 import { formatCents, formatEuros, MINUS, monthName, shortDate } from "./format";
+import { CURRENT_SPEND_NOTE } from "./goals";
 import { spoken } from "./privacy";
 
 export type AlertTypeName =
@@ -173,7 +174,7 @@ function titleAndDetail(f: AlertFactsText): { title: string; detail: string } {
     case "PACE":
       return {
         title: `Vas un ${f.pct} % por encima de tu gasto habitual`,
-        detail: `Llevas ${formatCents(f.currentCents)} este mes; a estas alturas solías llevar ${formatCents(f.baselineCents)}.${
+        detail: `Llevas ${formatCents(f.currentCents)} este mes, ${CURRENT_SPEND_NOTE}; a estas alturas solías llevar ${formatCents(f.baselineCents)}.${
           f.topCategory ? ` Sobre todo en ${f.topCategory.name}.` : ""
         }`,
       };
@@ -213,11 +214,11 @@ function titleAndDetail(f: AlertFactsText): { title: string; detail: string } {
       return f.step === 100
         ? {
             title: `Te has pasado del techo de gasto: ${formatCents(f.spentCents)} de ${formatCents(f.capCents)}`,
-            detail: `Llevas el ${f.pct} % de tu techo del periodo.`,
+            detail: `Llevas el ${f.pct} % de tu techo del periodo, ${CURRENT_SPEND_NOTE}.`,
           }
         : {
             title: `Llevas el ${f.pct} % de tu techo de gasto`,
-            detail: `${formatCents(f.spentCents)} de ${formatCents(f.capCents)} en este periodo.`,
+            detail: `${formatCents(f.spentCents)} de ${formatCents(f.capCents)} en este periodo, ${CURRENT_SPEND_NOTE}.`,
           };
     case "GOALS_OVERUSED":
       return {
@@ -355,7 +356,7 @@ export function weekLines(w: WeekFactsText): string[] {
   const span = `del ${shortDate(w.weekStart)} al ${shortDate(w.weekEnd)}`;
   const lines: string[] = [];
 
-  let spent = `Gastaste ${formatCents(w.spentCents)} ${span}`;
+  let spent = `Gastaste ${formatCents(w.spentCents)} ${span}, ${CURRENT_SPEND_NOTE}`;
   if (w.avg4Cents !== null && w.avg4Cents > 0) {
     const diff = Math.round(((w.spentCents - w.avg4Cents) * 100) / w.avg4Cents);
     spent +=

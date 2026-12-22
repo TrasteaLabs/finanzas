@@ -2434,6 +2434,12 @@ i.serie.sn,
   line-height: var(--l-bodyLarge);
   color: var(--ink-2);
 }
+.gm-rango {
+  margin: 0;
+  font-size: var(--t-bodyMedium);
+  line-height: var(--l-bodyMedium);
+  color: var(--ink-2);
+}
 ul.gm-fichas {
   list-style: none;
   margin: 0;

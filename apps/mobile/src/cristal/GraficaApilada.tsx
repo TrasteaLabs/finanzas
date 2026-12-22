@@ -42,7 +42,7 @@ export function etiquetaBarra(m: ChartMonthView): string {
 }
 
 /**
- * «Gasto del año» en el móvil (015): barras apiladas por categoría de los 12 meses, el mes en curso
+ * «Gasto de los últimos 12 meses» en el móvil (015): barras apiladas por categoría de los 12 meses, el mes en curso
  * marcado y la media punteada, con los colores de la web (`SERIES`). Tocar una columna (la columna
  * entera, de arriba abajo: 12 barras no caben a 48 dp) la elige y enseña debajo su desglose con
  * «Ver mes». Sin pasar el dedo por encima: no hay ratón.

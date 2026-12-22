@@ -112,7 +112,7 @@ export interface MonthSummaryView {
     /** Ancho de la barra de lo gastado y marca de lo normal, de 0 a 1; `mark` es `null` sin media. */
     part: number;
     mark: number | null;
-    /** «lo normal en un mes: 1.500 €»; `null` sin media. */
+    /** «lo normal en un mes entero: 1.500 €»; `null` sin media. */
     normal: string | null;
   };
   /** «Entra 1.000 € · sale 768 € más de lo que entra»: lo que entra y la diferencia. */
@@ -282,7 +282,7 @@ export interface LoansView {
 export interface GroupDetailView {
   title: string;
   total: string;
-  /** «Lo normal en un mes: 386 € (media de 3 meses). Llevas el 37 %, del 1 al 7 nov.» */
+  /** «Lo normal en un mes entero: 386 €. Llevas el 37 %, del 1 al 7 nov.» */
   summary: string;
   rows: GroupRow[];
   /** «Todo va a Suscripciones, sin detalle.»; `null` si tiene detalle. */
@@ -658,7 +658,7 @@ export function groupDetail(group: PanelGroupData, today: string): GroupDetailVi
     summary = "Es un grupo nuevo: aún no tengo media con la que compararlo.";
   } else {
     const percent = Math.round((Math.max(0, group.totalCents) * 100) / group.averagePrevious3Cents);
-    summary = `Lo normal en un mes: ${formatEuros(group.averagePrevious3Cents)} (media de 3 meses). Llevas el ${formatPercent(percent)}, ${range}.`;
+    summary = `Lo normal en un mes entero: ${formatEuros(group.averagePrevious3Cents)}. Llevas el ${formatPercent(percent)}, ${range}.`;
   }
   const details = group.details.filter((d) => d.totalCents !== 0 || d.averagePrevious3Cents);
   return {
@@ -718,7 +718,8 @@ function monthSummary(panel: PanelData, month: string, averageCents: number): Mo
   const { incomeCents, expenseCents } = panel.incomeExpense;
   const spentCents = Math.max(0, expenseCents);
   const max = Math.max(1, spentCents, averageCents);
-  const normal = averageCents > 0 ? `lo normal en un mes: ${formatEuros(averageCents)}` : null;
+  const normal =
+    averageCents > 0 ? `lo normal en un mes entero: ${formatEuros(averageCents)}` : null;
   const value = formatEuros(spentCents);
   // Sin repetir lo gastado (una cifra, un sitio): lo que entra y la diferencia con lo que sale.
   const net = incomeCents - spentCents;
@@ -762,7 +763,11 @@ function ready(panel: PanelData): ReadyView {
   const rest = shown.slice(visible.length);
   const max = maxOf(shown);
   const { incomeCents, expenseCents, previous } = panel.incomeExpense;
-  const expenseAverage = panel.groups.reduce((n, g) => n + (g.averagePrevious3Cents ?? 0), 0);
+  // La media del total la da el servidor (022); sin ella (uno de antes), la suma de los grupos.
+  const expenseAverage =
+    panel.spending === undefined
+      ? panel.groups.reduce((n, g) => n + (g.averagePrevious3Cents ?? 0), 0)
+      : (panel.spending.normalCents ?? 0);
   const loansCents = Math.max(0, loansGroup(panel)?.totalCents ?? 0);
   const currentCents = expenseCents - loansCents;
 
@@ -809,7 +814,7 @@ function ready(panel: PanelData): ReadyView {
         expenseCents < 0
           ? "Sin gasto este mes"
           : expenseAverage > 0
-            ? `${formatEuros(expenseCents)} · media de 3 meses: ${formatEuros(expenseAverage)}`
+            ? `${formatEuros(expenseCents)} · lo normal en un mes entero: ${formatEuros(expenseAverage)}`
             : formatEuros(expenseCents),
       rows: currentCents > 0 ? rowsOf(visible, max, "g:") : [],
       more:

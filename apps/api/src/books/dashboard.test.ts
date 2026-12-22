@@ -7,7 +7,8 @@ import { LOAN_GROUP } from "../db/migrations";
 import { FUND } from "../fund/config";
 import { saveAccount, saveEntry } from "../import/ledger";
 import { apiClient, myInvestorCsv, testManifest } from "../server/test-support";
-import { averageOfThree, dailySpending, shiftMonth } from "./dashboard";
+import { dailySpending, shiftMonth } from "./dashboard";
+import { averageCents } from "./normal";
 
 const manifest = testManifest({ a: ["a.csv"], b: ["b.csv"] });
 
@@ -144,10 +145,10 @@ describe("GET /api/dashboard", () => {
     expect((await api.get("/api/dashboard")).status).toBe(400);
   });
 
-  it("shiftMonth y averageOfThree", () => {
+  it("shiftMonth y averageCents", () => {
     expect(shiftMonth("2026-01", -3)).toBe("2025-10");
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
-    expect([1, 2, 3, -1, -2, 200].map(averageOfThree)).toEqual([0, 1, 1, 0, -1, 67]);
+    expect([1, 2, 3, -1, -2, 200].map((v) => averageCents(v, 3))).toEqual([0, 1, 1, 0, -1, 67]);
   });
 });
 

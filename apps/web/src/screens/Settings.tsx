@@ -17,6 +17,7 @@ import {
   estadoCuentas,
   estadoPrivacidad,
   estadoRevision,
+  GOAL_TEXTS,
   GRUPOS_AJUSTES,
   SELLO,
   versionTexto,
@@ -410,9 +411,7 @@ function TechoGrupo() {
       <div className="t-cab">
         <h3>Techo de gasto del mes</h3>
       </div>
-      <p className="pie">
-        Lo que no quieres pasar de gasto corriente en el mes. Te aviso al 90 % y al pasarte.
-      </p>
+      <p className="pie">{GOAL_TEXTS.capHelp}</p>
       {plan.data?.cap.on && (
         <p className="techo-linea" data-testid="techo">
           {capText(plan.data.cap).state && (

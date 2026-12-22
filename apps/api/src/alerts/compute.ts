@@ -21,9 +21,10 @@ import type { AlertSettings, RecomputeResult, WeekFacts } from "@finanzas/schema
 import { madridClock } from "../bank/schedule";
 import { billsForWeek } from "../bills/month";
 import { dailySpending } from "../books/dashboard";
+import { bookStartOf } from "../books/normal";
 import { type Db, inTransaction } from "../db/db";
 import type { Manifest } from "../import/manifest";
-import { type AlertInputs, bookStartOf, readInputs } from "./inputs";
+import { type AlertInputs, readInputs } from "./inputs";
 import {
   alertsCreatedBetween,
   existingAlerts,

@@ -1,4 +1,4 @@
-import { type SpendingTarget, type SpendingView, spoken } from "@finanzas/panel";
+import { type SpendingTarget, type SpendingView, spoken, YEAR_CHART_TITLE } from "@finanzas/panel";
 import { StyleSheet, View } from "react-native";
 import { Cristal, GraficaApilada, RADIO, Texto as Text, Tocable, texto, useTema } from "../cristal";
 
@@ -20,13 +20,16 @@ export function GastoMes({
     <Cristal>
       <View
         accessible
-        accessibilityLabel={spoken(`${view.title}: ${view.amount}. ${view.normal ?? ""}`)}
+        accessibilityLabel={spoken(
+          `${view.title}${view.range ? `, ${view.range}` : ""}: ${view.amount}. ${view.normal ?? ""}`,
+        )}
         testID="gasto-mes"
       >
         <Text style={tx.titulo} accessibilityRole="header">
           {view.title}
         </Text>
         <Text style={[tx.pantalla, styles.cifra]}>{view.amount}</Text>
+        {view.range && <Text style={tx.sub}>{view.range}</Text>}
         {view.normal && <Text style={tx.sub}>{view.normal}</Text>}
       </View>
       <View style={styles.fichas}>
@@ -50,10 +53,12 @@ export function GastoMes({
   );
 }
 
-/** «Gasto del año» (015): la gráfica apilada de 12 meses con su media; «Ver mes» abre el detalle. */
+/** «Gasto de los últimos 12 meses» (015): la gráfica apilada de 12 meses con su media; «Ver mes» abre el detalle. */
 export function GastoAno({ view, onMes }: { view: SpendingView; onMes: (month: string) => void }) {
+  const tx = texto(useTema());
   return (
-    <Cristal titulo="Gasto del año">
+    <Cristal titulo={YEAR_CHART_TITLE}>
+      {view.year.averageNote && <Text style={tx.pie}>{view.year.averageNote}</Text>}
       <GraficaApilada chart={view.year} onMes={onMes} />
     </Cristal>
   );

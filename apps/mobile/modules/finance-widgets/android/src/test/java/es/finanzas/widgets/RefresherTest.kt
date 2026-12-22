@@ -55,18 +55,13 @@ class RefresherTest {
     snapshots.clear()
     credentials.clear()
     transport = FakeTransport()
-    refresher = WidgetRefresher(credentials, snapshots, transport, { now }, { tz })
+    refresher = WidgetRefresher(credentials, snapshots, transport, { now })
     credentials.save("https://pc.example.ts.net/", "tok-secreto-1234")
     routeOk()
   }
 
   private fun routeOk() {
-    transport.routes["/api/dashboard"] = {
-      HttpResult(
-        200,
-        """{"month":"2026-11","categories":[{"categoryId":"a","name":"A","kind":"EXPENSE","color":null,"parentId":null,"totalCents":1,"averagePrevious3Cents":150000}],"totals":{"expenseCents":123456,"incomeCents":0}}""",
-      )
-    }
+    transport.routes["/api/panel"] = { HttpResult(200, panel()) }
     transport.routes["/api/entries"] = {
       HttpResult(
         200,
@@ -79,21 +74,31 @@ class RefresherTest {
         """{"configured":true,"connections":[{"aspsp":"bbva","name":"BBVA","status":"EXPIRING","validUntil":"2026-11-14T10:00:00.000Z","daysLeft":9,"lastSyncAt":"2026-11-04T05:00:00.000Z","lastSyncOk":true}],"mismatches":[],"recentRuns":[]}""",
       )
     }
-    transport.routes["/api/accounts"] = {
-      HttpResult(200, """{"accounts":[{"name":"BBVA","type":"ASSET","imported":true,"balanceCents":250000}]}""")
-    }
   }
+
+  private fun panel(
+    period: String = """{"month":"2026-11","from":"2026-11-01","to":"2026-11-30","kind":"CALENDAR","late":false}""",
+    spent: Long = 123456,
+  ) =
+    """{"period":$period,"balance":{"totalCents":275000},"accounts":[{"name":"BBVA","balanceCents":1,"inTotalCents":250000},{"name":"Fondo","balanceCents":2,"inTotalCents":25000}],"spending":{"totalCents":$spent,"normalCents":150000}}"""
+
+  private val november = PeriodData("2026-11", "2026-11-01", "2026-11-30", false)
 
   @Test
   fun `exito - guarda las dos instantaneas con su hora y las peticiones llevan el token`() {
     val result = refresher.refresh()
     assertEquals(mapOf(Kind.SPEND to Outcome.OK, Kind.ACCOUNTS to Outcome.OK, Kind.BANK to Outcome.OK), result)
-    assertEquals(SpendData("2026-11", 123456, 150000, 8500, 1), snapshots.spend()!!.data)
+    assertEquals(SpendData(november, 123456, 150000, 8500, 1), snapshots.spend()!!.data)
     assertEquals(now, snapshots.spend()!!.fetchedAt)
-    assertEquals(listOf(AccountRow("BBVA", 250000)), snapshots.accounts()!!.data.accounts)
+    assertEquals(
+      AccountsData(275000, listOf(AccountRow("BBVA", 250000), AccountRow("Fondo", 25000))),
+      snapshots.accounts()!!.data,
+    )
     assertEquals(Status(Outcome.OK, now), snapshots.status(Kind.SPEND))
     assertTrue(transport.calls.all { it.second == "tok-secreto-1234" })
-    assertTrue(transport.calls[0].first.startsWith("https://pc.example.ts.net/api/dashboard?month=2026-11"))
+    assertEquals("https://pc.example.ts.net/api/panel", transport.calls[0].first)
+    // El panel se pide una vez para los dos widgets.
+    assertEquals(1, transport.calls.count { it.first.endsWith("/api/panel") })
     assertEquals(
       "https://pc.example.ts.net/api/entries?status=DRAFT&from=2026-11-01&to=2026-11-30&limit=500",
       transport.calls[1].first,
@@ -134,7 +139,7 @@ class RefresherTest {
   fun `401 conserva la instantanea y avisa del token`() {
     refresher.refresh()
     val before = snapshots.accounts()
-    transport.routes["/api/dashboard"] = { HttpResult(401, "{}") }
+    transport.routes["/api/panel"] = { HttpResult(401, "{}") }
     val result = refresher.refresh()
     assertEquals(Outcome.UNAUTHORIZED, result[Kind.SPEND])
     assertEquals(Outcome.UNAUTHORIZED, result[Kind.ACCOUNTS])
@@ -146,15 +151,15 @@ class RefresherTest {
   fun `500 y json raro no pisan la instantanea`() {
     refresher.refresh()
     val before = snapshots.spend()
-    transport.routes["/api/dashboard"] = { HttpResult(500, "error") }
+    transport.routes["/api/panel"] = { HttpResult(500, "error") }
     assertEquals(Outcome.UNEXPECTED, refresher.refresh()[Kind.SPEND])
-    transport.routes["/api/dashboard"] = { HttpResult(200, "<html>") }
+    transport.routes["/api/panel"] = { HttpResult(200, "<html>") }
     assertEquals(Outcome.UNEXPECTED, refresher.refresh()[Kind.SPEND])
     assertEquals(before, snapshots.spend())
   }
 
   @Test
-  fun `peticion a medias - dashboard bien y borradores mal no guarda nada del gasto, pero las cuentas si`() {
+  fun `peticion a medias - panel bien y borradores mal no guarda nada del gasto, pero las cuentas si`() {
     transport.routes["/api/entries"] = { HttpResult(500, "") }
     val result = refresher.refresh()
     assertEquals(Outcome.UNEXPECTED, result[Kind.SPEND])
@@ -191,10 +196,10 @@ class RefresherTest {
   fun `un servidor lento corta el refresco a los 20 segundos sin pisar lo guardado`() {
     refresher.refresh()
     val before = snapshots.spend()
-    // El dashboard tarda 25 s: ya no se hacen ni los borradores ni las cuentas.
-    transport.routes["/api/dashboard"] = {
+    // El panel tarda 25 s: ya no se hacen ni los borradores ni las cuentas.
+    transport.routes["/api/panel"] = {
       now += 25_000
-      HttpResult(200, """{"month":"2026-11","categories":[],"totals":{"expenseCents":9,"incomeCents":0}}""")
+      HttpResult(200, panel(spent = 9))
     }
     val callsBefore = transport.calls.size
     val result = refresher.refresh()
@@ -246,11 +251,15 @@ class RefresherTest {
   }
 
   @Test
-  fun `febrero bisiesto y mes de 31 dias dan el ultimo dia correcto`() {
-    now = at(2028, Calendar.FEBRUARY, 10, 9, 0)
+  fun `con el mes de nomina, el gasto y los borradores son del periodo del panel`() {
+    transport.routes["/api/panel"] = {
+      HttpResult(200, panel("""{"month":"2026-11","from":"2026-10-30","to":"2026-11-29","kind":"PAYDAY","late":false}"""))
+    }
     refresher.refresh()
-    assertTrue(transport.calls.any { it.first.contains("month=2028-02") })
-    assertTrue(transport.calls.any { it.first.contains("from=2028-02-01&to=2028-02-29") })
+    assertTrue(transport.calls.any { it.first.contains("from=2026-10-30&to=2026-11-29") })
+    val view = Views.spend(snapshots.spend(), snapshots.status(Kind.SPEND), now, tz)
+    assertEquals("Gasto de noviembre", view.title)
+    assertEquals("del 30 oct al 29 nov", view.range)
   }
 
   @Test
@@ -264,7 +273,7 @@ class RefresherTest {
 
   @Test
   fun `el token no aparece en nada de lo que se guarda ni en ningun mensaje`() {
-    transport.routes["/api/dashboard"] = { HttpResult(500, "tok-secreto-1234") }
+    transport.routes["/api/panel"] = { HttpResult(500, "tok-secreto-1234") }
     refresher.refresh()
     val context = ApplicationProvider.getApplicationContext<Context>()
     for (name in listOf("c", "s")) {

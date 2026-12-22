@@ -197,7 +197,7 @@ describe("Home nuevo (013): saldo, cuentas y «cómo va el mes»", () => {
     expect(mes.getAttribute("href")).toBe("#/mes");
     expect(within(mes).getByRole("heading", { name: "Cómo va noviembre" })).toBeTruthy();
     expect(within(mes).getByText(`1.768${NB}€`)).toBeTruthy();
-    expect(within(mes).getByText(`lo normal en un mes: 1.000${NB}€`)).toBeTruthy();
+    expect(within(mes).getByText(`lo normal en un mes entero: 1.000${NB}€`)).toBeTruthy();
     expect(
       within(mes).getByText(`Entra 1.000${NB}€ · sale 768${NB}€ más de lo que entra`),
     ).toBeTruthy();
@@ -505,7 +505,7 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(screen.queryByTestId("como-va")).toBeNull();
     expect(within(gasto).getByRole("heading", { name: "Gasto de noviembre" })).toBeTruthy();
     expect(within(gasto).getByText(`1.768,40${NB}€`)).toBeTruthy();
-    expect(within(gasto).getByText(`Lo normal: 1.500${NB}€`)).toBeTruthy();
+    expect(within(gasto).getByText(`Lo normal en un mes entero: 1.500${NB}€`)).toBeTruthy();
     expect(screen.getByTestId("ficha-LOANS").getAttribute("href")).toBe(
       "#/mes?categoria=prestamos",
     );

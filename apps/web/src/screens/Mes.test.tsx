@@ -78,7 +78,9 @@ describe("Mes: «¿en qué se me ha ido?» (014)", () => {
     renderWithApi(<Mes />, api);
     expect(await screen.findByRole("heading", { name: "Gasto de noviembre" })).toBeTruthy();
     expect(norm(screen.getByTestId("mes-total").textContent)).toBe(norm(formatCents(50000)));
-    expect(screen.getByText(norm(`Lo normal: ${formatEuros(45000)}`))).toBeTruthy();
+    expect(
+      screen.getByText(norm(`Lo normal en un mes entero: ${formatEuros(45000)}`)),
+    ).toBeTruthy();
     const filas = screen.getAllByTestId("mes-categoria");
     expect(filas.map((f) => f.querySelector(".mc-n")?.textContent)).toEqual([
       "Comida",

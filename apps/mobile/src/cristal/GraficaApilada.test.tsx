@@ -85,14 +85,21 @@ describe("la gráfica apilada del móvil (015)", () => {
     expect(plain(screen.getByTestId("desglose-mes").textContent)).toContain("Sin clasificar40 €");
   });
 
-  it("con menos de 3 meses con datos no hay media; con 3, la media punteada con su cifra", () => {
+  it("con menos de 3 meses enteros no hay media; con 3, la media punteada con su cifra", () => {
     const pocos = ano([{ categoryId: "casa", name: "Casa", cents: en(11, 100) }], "2026-10");
     const { unmount } = render(<GraficaApilada chart={pocos} onMes={() => undefined} />);
     expect(screen.queryByTestId("media-anual")).toBeNull();
     unmount();
-    const tres = ano([
-      { categoryId: "casa", name: "Casa", cents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 30000, 30000, 30000] },
-    ]);
+    const tres = ano(
+      [
+        {
+          categoryId: "casa",
+          name: "Casa",
+          cents: [0, 0, 0, 0, 0, 0, 0, 0, 30000, 30000, 30000, 90000],
+        },
+      ],
+      "2026-08",
+    );
     render(<GraficaApilada chart={tres} onMes={() => undefined} />);
     expect(plain(screen.getByTestId("media-anual").textContent)).toBe("media 300 €");
   });

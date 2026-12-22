@@ -47,7 +47,7 @@ describe("el detalle del mes (015)", () => {
     expect(plain((await screen.findByTestId("mes-total")).textContent)).toBe("500,00 €");
     const cifra = plain(screen.getByTestId("mes-cifra").textContent);
     expect(cifra).toContain("del 1 al 30 nov");
-    expect(cifra).toContain("Lo normal: 450 €");
+    expect(cifra).toContain("Lo normal en un mes entero: 450 €");
     expect(cifra).toContain("Entraron 2.000 €");
     expect(screen.getAllByTestId("mes-categoria").map((c) => plain(c.textContent))).toEqual([
       "Comida300,00 €",

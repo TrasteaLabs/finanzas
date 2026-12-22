@@ -320,7 +320,7 @@ describe("homeView: textos", () => {
       ["G7", eur("20")],
       ["G8", eur("10")],
     ]);
-    expect(v.spend.subtitle).toBe(`${eur("450")} · media de 3 meses: ${eur("270")}`);
+    expect(v.spend.subtitle).toBe(`${eur("450")} · lo normal en un mes entero: ${eur("270")}`);
   });
 
   it("con 7 grupos salen los 7; un grupo sin gasto este mes no ocupa fila", () => {
@@ -653,7 +653,7 @@ describe("groupDetail", () => {
     expect(d.title).toBe("Casa");
     expect(d.total).toBe(eur("143"));
     expect(d.summary).toBe(
-      `Lo normal en un mes: ${eur("386")} (media de 3 meses). Llevas el 37${NNBSP}%, del 1 al 7 nov.`,
+      `Lo normal en un mes entero: ${eur("386")}. Llevas el 37${NNBSP}%, del 1 al 7 nov.`,
     );
     expect(d.rows.map((r) => r.name)).toEqual(["Vivienda", "Suministros"]);
     expect(d.rows[0]?.part).toBeCloseTo(1 / 3);
@@ -989,8 +989,21 @@ describe("Inicio nuevo (013): fichas, «cómo va el mes» y burbuja", () => {
       value: eur("1.768"),
       part: 1,
       mark: 176000 / 176840,
-      normal: `lo normal en un mes: ${eur("1.760")}`,
+      normal: `lo normal en un mes entero: ${eur("1.760")}`,
     });
+    // Con la media del servidor, esa y no la suma redondeada de los grupos (022).
+    const spending = {
+      month: "2026-11",
+      totalCents: 176840,
+      loans: null,
+      subscriptions: { cents: 0, monthlyCents: 0, count: 0, proratedCount: 0 },
+      rest: { cents: 176840, top: null },
+      year: { months: ["2026-11"], firstMonth: "2026-11", series: [] },
+    };
+    const conMedia = (normalCents: number | null) =>
+      readyOf(panel({ spending: { ...spending, normalCents } })).month.spent.normal;
+    expect(conMedia(150000)).toBe(`lo normal en un mes entero: ${eur("1.500")}`);
+    expect(conMedia(null)).toBeNull();
     expect(v.month.io).toBe(`Entra ${eur("1.000")} · sale ${eur("768")} más de lo que entra`);
     expect(v.month.bills).toBe(`Quedan 3 recibos por pasar: ${eur("120")}`);
     expect(v.month.range).toBe("del 1 al 7 nov");

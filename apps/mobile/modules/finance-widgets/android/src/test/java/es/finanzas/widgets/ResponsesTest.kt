@@ -12,14 +12,32 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ResponsesTest {
-  private fun category(kind: String, parent: String?, average: Long) =
-    """{"categoryId":"x","name":"n","kind":"$kind","color":null,"parentId":${parent?.let { "\"$it\"" }},"totalCents":1,"averagePrevious3Cents":$average}"""
+  private fun panel(
+    late: String = "false",
+    normal: String = """"normalCents":150000,""",
+    accounts: String = """{"name":"BBVA","inTotalCents":1234}""",
+  ) =
+    """{"period":{"month":"2026-11","from":"2026-10-30","to":"2026-11-29","kind":"PAYDAY","late":$late},"balance":{"totalCents":5000},"accounts":[$accounts],"spending":{$normal"totalCents":123456}}"""
 
   @Test
-  fun `dashboard - gasto del total y media de las categorias de gasto sin madre`() {
-    val body =
-      """{"month":"2026-11","categories":[${category("EXPENSE", null, 100000)},${category("EXPENSE", "p", 40000)},${category("INCOME", null, 999)},${category("EXPENSE", null, 50000)}],"totals":{"expenseCents":123456,"incomeCents":1}}"""
-    assertEquals(DashboardData("2026-11", 123456, 150000), Responses.dashboard(body))
+  fun `panel - las cifras del servidor tal cual`() {
+    assertEquals(
+      PanelData(
+        PeriodData("2026-11", "2026-10-30", "2026-11-29", false),
+        123456,
+        150000,
+        5000,
+        listOf(AccountRow("BBVA", 1234)),
+      ),
+      Responses.panel(panel()),
+    )
+    assertNull(Responses.panel(panel(normal = """"normalCents":null,""")).normalCents)
+  }
+
+  @Test
+  fun `panel - una cuenta que espera su primer extracto no sale`() {
+    val accounts = """{"name":"A","inTotalCents":1,"pending":false},{"name":"B","inTotalCents":0,"pending":true}"""
+    assertEquals(listOf(AccountRow("A", 1)), Responses.panel(panel(accounts = accounts)).accounts)
   }
 
   private fun assertUnexpected(block: () -> Unit) {
@@ -32,12 +50,14 @@ class ResponsesTest {
   }
 
   @Test
-  fun `dashboard - cualquier cosa rara es UnexpectedResponse`() {
-    assertUnexpected { Responses.dashboard("no es json") }
-    assertUnexpected { Responses.dashboard("""{"month":"2026-11"}""") }
-    assertUnexpected { Responses.dashboard("""{"month":"2026-11","categories":[],"totals":{"expenseCents":"12"}}""") }
-    assertUnexpected { Responses.dashboard("""{"month":1,"categories":[],"totals":{"expenseCents":1}}""") }
-    assertUnexpected { Responses.dashboard("""{"month":"2026-11","categories":[1],"totals":{"expenseCents":1}}""") }
+  fun `panel - cualquier cosa rara es UnexpectedResponse`() {
+    assertUnexpected { Responses.panel("no es json") }
+    assertUnexpected { Responses.panel("""{"period":{}}""") }
+    assertUnexpected { Responses.panel(panel(late = "1")) }
+    assertUnexpected { Responses.panel(panel(normal = "")) }
+    assertUnexpected { Responses.panel(panel(normal = """"normalCents":"12",""")) }
+    assertUnexpected { Responses.panel(panel(accounts = "1")) }
+    assertUnexpected { Responses.panel(panel(accounts = """{"name":"A"}""")) }
   }
 
   @Test
@@ -59,25 +79,7 @@ class ResponsesTest {
 
   @Test
   fun `un campo que falta no se lee como null`() {
-    // Sin parentId la categoría no es «sin madre»; sin nextCursor la paginación no está terminada.
-    val noParent = """{"categoryId":"x","name":"n","kind":"EXPENSE","totalCents":1,"averagePrevious3Cents":5}"""
-    assertUnexpected {
-      Responses.dashboard("""{"month":"2026-11","categories":[$noParent],"totals":{"expenseCents":1}}""")
-    }
+    // Sin nextCursor la paginación no está terminada.
     assertUnexpected { Responses.drafts("""{"entries":[]}""") }
-  }
-
-  @Test
-  fun `cuentas`() {
-    val accounts =
-      Responses.accounts(
-        """{"accounts":[{"name":"BBVA","type":"ASSET","imported":true,"balanceCents":1234},{"name":"Hipoteca","type":"LIABILITY","imported":false,"balanceCents":-5}]}""",
-      )
-    assertEquals(
-      listOf(AccountData("BBVA", "ASSET", true, 1234), AccountData("Hipoteca", "LIABILITY", false, -5)),
-      accounts,
-    )
-    assertUnexpected { Responses.accounts("""{"accounts":[{"name":"x","type":"ASSET","balanceCents":1}]}""") }
-    assertUnexpected { Responses.accounts("""{"cuentas":[]}""") }
   }
 }

@@ -22,7 +22,6 @@ import { panelAlerts } from "../alerts/view";
 import { panelBills } from "../bills/month";
 import { dashboardRange } from "../books/dashboard";
 import { listEntries } from "../books/entries";
-import { periodWithPrevious } from "../books/period";
 import { reviewPendingCount } from "../books/review";
 import type { Db } from "../db/db";
 import { FUND } from "../fund/config";
@@ -42,7 +41,7 @@ import { panelPlan } from "../plan/goals";
 import { accountSummaries, plannedCount } from "../server/accounts";
 import { moneyValueOf, netWorth } from "../worth/net-worth";
 import { monthlyCloses } from "./history";
-import { panelSpending } from "./spending";
+import { panelSpending, yearPeriods } from "./spending";
 
 const SOURCES: Record<string, PanelAccountSource> = {
   PSD2: "BANK",
@@ -252,18 +251,21 @@ function gather(db: Db, now: string, manifest?: Manifest) {
         .reduce((n, a) => n + a.openingBalanceCents, 0),
   }));
   // El «mes» de las cifras: el natural o, con el ajuste, el de nómina (encargo 010).
-  const { period, previous: previousList } = periodWithPrevious(db, today);
+  // Los mismos de la gráfica y del detalle del mes: así las medias salen de los mismos meses (022).
+  const periods = yearPeriods(db, today);
+  const period = periods[periods.length - 1] as Period;
+  const previousList = periods.slice(0, -1);
   // El cierre con el que se compara es el del mes anterior al **nombre** del periodo (la frase dice
   // «desde el cierre de <ese mes>»); con el mes natural es el de siempre.
   const previousMonth = shiftMonth(period.month, -1);
   const previousClose = history.find((h) => h.month === previousMonth) ?? null;
   const firstMonth = history[0]?.month ?? month;
   const current = dashboardRange(db, period.month, period, previousList);
-  const previousMonths = [...previousList]
-    .reverse()
-    .filter((p) => p.month >= firstMonth)
-    .map((p) => ({ month: p.month, ...dashboardRange(db, p.month, p, []).totals }));
-  const previous = previousMonths[0] ?? null;
+  const last = previousList.filter((p) => p.month >= firstMonth).at(-1);
+  const previous =
+    last === undefined
+      ? null
+      : { month: last.month, ...dashboardRange(db, last.month, last, []).totals };
   const groups = groupsOf(current.categories);
 
   return {

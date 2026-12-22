@@ -207,7 +207,7 @@ export function HomeScreen({
   }, []);
   const { fuera, alDesplazar } = useTituloFuera();
   const view = homeView(input, now());
-  const gasto = panel?.spending ? spendingView(panel.spending) : null;
+  const gasto = panel?.spending ? spendingView(panel.spending, panel.period) : null;
   const mesEnCurso = panel?.spending?.month ?? panel?.month ?? null;
   const secciones = homeSections(view, gasto !== null);
   const alFichaGasto = (target: SpendingTarget) => {

@@ -33,7 +33,7 @@ describe("monthDetailView", () => {
       title: "Gasto de noviembre",
       range: "del 1 al 30 nov",
       total: formatCents(50000),
-      normal: `Lo normal: ${formatEuros(45000)}`,
+      normal: `Lo normal en un mes entero: ${formatEuros(45000)}`,
       income: `Entraron ${formatEuros(200000)}`,
       previous: "2026-10",
       next: null,
@@ -54,6 +54,7 @@ describe("monthDetailView", () => {
   it("cada categoría con su barra, su marca y la comparación con lo normal", () => {
     const v = monthDetailView({
       ...base,
+      month: "2026-10",
       categories: [
         cat({ categoryId: "casa", name: "Casa", totalCents: 40000, normalCents: 20000 }),
         cat({ totalCents: 10000, normalCents: 10500 }),
@@ -74,6 +75,24 @@ describe("monthDetailView", () => {
       ["sin", 0, null, "como siempre"],
     ]);
     expect(v.empty).toBeNull();
+  });
+
+  it("en el mes en curso no se dice «menos que lo normal»: la media es de meses enteros (022)", () => {
+    const v = monthDetailView({
+      ...base,
+      categories: [
+        cat({ categoryId: "casa", totalCents: 40000, normalCents: 20000 }),
+        cat({ categoryId: "ropa", totalCents: 2000, normalCents: 8000 }),
+        cat({ categoryId: "y", totalCents: 10300, normalCents: 10000 }),
+        cat({ categoryId: "ocio", totalCents: 3000, normalCents: 0 }),
+      ],
+    });
+    expect(v.rows.map((r) => r.compare)).toEqual([
+      `${formatEuros(20000)} más que lo normal`,
+      `lo normal en un mes entero: ${formatEuros(8000)}`,
+      `lo normal en un mes entero: ${formatEuros(10000)}`,
+      "nuevo este mes",
+    ]);
   });
 
   it("detalles, comercios con sus veces y gastos con lo devuelto a la vista", () => {

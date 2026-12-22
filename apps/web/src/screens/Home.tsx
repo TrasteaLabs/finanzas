@@ -59,7 +59,7 @@ function avisoImportante(panel: PanelResponse): string | null {
  * servidor anterior (sin `spending`), «cómo va el mes» del 013 ocupa el sitio del gasto.
  */
 function Ready({ view, panel }: { view: ReadyView; panel: PanelResponse }) {
-  const spending = panel.spending ? spendingView(panel.spending) : null;
+  const spending = panel.spending ? spendingView(panel.spending, panel.period) : null;
   const tonos = new Map<string, string>();
   for (const l of spending?.year.legend ?? []) {
     if (l.categoryId !== null) tonos.set(l.categoryId, slotClass(l.slot));

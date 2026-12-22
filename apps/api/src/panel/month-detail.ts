@@ -37,7 +37,7 @@ function periodsOf(db: Db, today: string, month: string | undefined) {
 
 export function monthDetail(db: Db, today: string, month?: string): MonthDetailResponse {
   const { year, period, previous } = periodsOf(db, today, month);
-  const dash = dashboardRange(db, period.month, period, previous.slice(-3));
+  const dash = dashboardRange(db, period.month, period, previous);
   const { topOf, isExpense } = topCategories(db);
 
   // Los gastos del periodo, con su descripción y lo que les devolvieron. Un ingreso atado entero

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type PeriodData as Period, periodLabel, periodNote, periodShort } from "./period";
+import {
+  type PeriodData as Period,
+  periodLabel,
+  periodNote,
+  periodRange,
+  periodShort,
+} from "./period";
 
 const payday: Period = {
   month: "2026-11",
@@ -23,6 +29,15 @@ describe("periodShort", () => {
     expect(periodShort(payday)).toBe("30 oct – 26 nov");
     expect(periodShort(calendar)).toBe("1 nov – 30 nov");
     expect(periodShort(late)).toBe("desde el 30 oct");
+  });
+});
+
+describe("periodRange", () => {
+  it("los días que cuenta la cifra: del X al Y, o desde el X si sigue abierto", () => {
+    expect(periodRange(payday)).toBe("del 30 oct al 26 nov");
+    expect(periodRange(calendar)).toBe("del 1 al 30 nov");
+    expect(periodRange({ from: "2026-02-01", to: "2026-02-28" })).toBe("del 1 al 28 feb");
+    expect(periodRange(late)).toBe("desde el 30 oct");
   });
 });
 

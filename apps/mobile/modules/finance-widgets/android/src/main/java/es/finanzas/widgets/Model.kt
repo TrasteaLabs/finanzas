@@ -7,20 +7,26 @@ import org.json.JSONObject
 /** Una respuesta del servidor que no es lo que dice el contrato (`@finanzas/schema/api`). */
 class UnexpectedResponse(message: String) : Exception(message)
 
-/** Lo que el widget de gasto necesita de `GET /api/dashboard`. */
-data class DashboardData(val month: String, val expenseCents: Long, val averageCents: Long)
+/** Los días que cuenta el gasto: el mes natural o el de nómina (`PanelResponse.period`). */
+data class PeriodData(val month: String, val from: String, val to: String, val late: Boolean)
+
+/**
+ * Lo que los dos widgets necesitan de `GET /api/panel` (022): las mismas cifras de Inicio, ya
+ * calculadas por el servidor. Aquí no se suma ni se promedia nada.
+ */
+data class PanelData(
+  val period: PeriodData,
+  val spentCents: Long,
+  /** «Lo normal»; `null` sin meses anteriores. */
+  val normalCents: Long?,
+  val totalCents: Long,
+  val accounts: List<AccountRow>,
+)
 
 /** Un borrador de `GET /api/entries?status=DRAFT`. */
 data class DraftEntry(val origin: String?, val type: String, val amountCents: Long)
 
 data class DraftsPage(val drafts: List<DraftEntry>, val nextCursor: String?)
-
-data class AccountData(
-  val name: String,
-  val type: String,
-  val imported: Boolean,
-  val balanceCents: Long,
-)
 
 /** Una conexión de `GET /api/bank/status`, reducida a lo que el widget necesita. */
 data class BankConnectionData(
@@ -65,24 +71,30 @@ private inline fun <T> parsing(block: () -> T): T =
 
 /** Lectura tolerante de las respuestas: lo que no encaja es `UnexpectedResponse`, nunca otra excepción. */
 object Responses {
-  /**
-   * Gasto del mes = `totals.expenseCents`; media = suma de `averagePrevious3Cents` de las categorías de
-   * gasto sin madre (una hija ya suma en su madre).
-   */
-  fun dashboard(body: String): DashboardData = parsing {
+  /** `GET /api/panel`: el gasto del periodo con «lo normal», el saldo total y con cuánto cuenta cada cuenta. */
+  fun panel(body: String): PanelData = parsing {
     val json = JSONObject(body)
-    val categories = json.array("categories")
-    var average = 0L
-    for (i in 0 until categories.length()) {
-      val category = categories.opt(i) as? JSONObject ?: throw UnexpectedResponse("categoría inválida")
-      if (category.string("kind") == "EXPENSE" && category.nullOrMissing("parentId")) {
-        average += category.long("averagePrevious3Cents")
-      }
-    }
-    DashboardData(
-      month = json.string("month"),
-      expenseCents = json.obj("totals").long("expenseCents"),
-      averageCents = average,
+    val period = json.obj("period")
+    val spending = json.obj("spending")
+    val accounts = json.array("accounts")
+    PanelData(
+      period =
+        PeriodData(
+          month = period.string("month"),
+          from = period.string("from"),
+          to = period.string("to"),
+          late = period.opt("late") as? Boolean ?: throw UnexpectedResponse("«late» no es un booleano"),
+        ),
+      spentCents = spending.long("totalCents"),
+      normalCents = if (spending.nullOrMissing("normalCents")) null else spending.long("normalCents"),
+      totalCents = json.obj("balance").long("totalCents"),
+      accounts =
+        (0 until accounts.length()).mapNotNull { i ->
+          val account = accounts.opt(i) as? JSONObject ?: throw UnexpectedResponse("cuenta inválida")
+          // Una cuenta que espera su primer extracto aún no tiene saldo: ni fila ni total.
+          if (account.opt("pending") == true) null
+          else AccountRow(account.string("name"), account.long("inTotalCents"))
+        },
     )
   }
 
@@ -131,18 +143,5 @@ object Responses {
         )
       },
     )
-  }
-
-  fun accounts(body: String): List<AccountData> = parsing {
-    val accounts = JSONObject(body).array("accounts")
-    (0 until accounts.length()).map { i ->
-      val account = accounts.opt(i) as? JSONObject ?: throw UnexpectedResponse("cuenta inválida")
-      AccountData(
-        name = account.string("name"),
-        type = account.string("type"),
-        imported = account.opt("imported") as? Boolean ?: throw UnexpectedResponse("«imported» no es un booleano"),
-        balanceCents = account.long("balanceCents"),
-      )
-    }
   }
 }

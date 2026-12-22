@@ -144,6 +144,7 @@ export {
 export {
   type CapData,
   type CapText,
+  CURRENT_SPEND_NOTE,
   capText,
   GOAL_TEXTS,
   type GoalData,
@@ -186,7 +187,7 @@ export {
   soltarHoja,
   veloHoja,
 } from "./motion";
-export { type PeriodData, periodLabel, periodNote, periodShort } from "./period";
+export { type PeriodData, periodLabel, periodNote, periodRange, periodShort } from "./period";
 export {
   AMOUNT_RE,
   amountsHidden,
@@ -211,6 +212,7 @@ export {
   type SpendingView,
   segmentGrow,
   spendingView,
+  YEAR_CHART_TITLE,
   type YearChartView,
   yearChart,
 } from "./spending";

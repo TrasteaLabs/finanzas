@@ -9,8 +9,8 @@
  *   verá Claude»: se escribe aquí una sola vez.
  */
 import type { AssistantProfile, GeneratedProfile } from "@finanzas/schema";
-import { bookStartOf } from "../alerts/inputs";
 import { billsForAlerts } from "../bills/month";
+import { bookStartOf } from "../books/normal";
 import type { Db } from "../db/db";
 import { getRule } from "../fund/plan";
 import { listLoanSummaries } from "../loans/detail";

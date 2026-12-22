@@ -19,9 +19,9 @@ import {
 } from "@finanzas/ledger-engine";
 import { formatCents } from "@finanzas/panel";
 import type { GoalInput, GoalPatch, GoalView, PlanResponse, SpendCapView } from "@finanzas/schema";
-import { bookStartOf } from "../alerts/inputs";
 import { dailySpending } from "../books/dashboard";
 import { invalid, notFound } from "../books/errors";
+import { bookStartOf } from "../books/normal";
 import { periodWithPrevious } from "../books/period";
 import type { Db } from "../db/db";
 import { FUND } from "../fund/config";

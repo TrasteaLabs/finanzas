@@ -35,7 +35,14 @@ describe("spendingView", () => {
     const v = spendingView(base);
     expect(v.title).toBe("Gasto de noviembre");
     expect(v.amount).toBe(formatCents(123456));
-    expect(v.normal).toBe(`Lo normal: ${formatEuros(110000)}`);
+    expect(v.normal).toBe(`Lo normal en un mes entero: ${formatEuros(110000)}`);
+    // Sin periodo (un servidor de antes) no se inventa el rango.
+    expect(v.range).toBeNull();
+    const payday = { from: "2026-10-30", to: "2026-11-29", kind: "PAYDAY" as const };
+    expect(
+      spendingView(base, { ...payday, month: "2026-11", late: false, expectedOn: null, note: null })
+        .range,
+    ).toBe("del 30 oct al 29 nov");
     expect(v.cards.map((c) => [c.target, c.title, c.line])).toEqual([
       ["LOANS", "Préstamos", "1 de 3 ya han pasado"],
       ["SUBSCRIPTIONS", "Suscripciones", `2 activas · cuestan ${formatCents(2298)} al mes`],
@@ -116,8 +123,10 @@ describe("yearChart", () => {
     ]);
     expect(nov?.title).toBe(`noviembre de 2026: ${formatEuros(2220)}`);
     expect(chart.maxCents).toBe(2220);
-    expect(chart.averageCents).toBe(Math.floor((2100 * 11 + 2220) / 12 + 0.5));
-    expect(chart.averageText).toMatch(/^media /);
+    // La media, sin el mes en curso: aún no está entero (022).
+    expect(chart.averageCents).toBe(2100);
+    expect(chart.averageText).toBe(`media ${formatEuros(2100)}`);
+    expect(chart.averageNote).toBe(`Media de 11 meses enteros: ${formatEuros(2100)}`);
     expect(chart.empty).toBe(false);
   });
 
@@ -131,6 +140,14 @@ describe("yearChart", () => {
     expect(chart.months[10]).toMatchObject({ noData: false, totalCents: 0, segments: [] });
     expect(chart.averageCents).toBeNull();
     expect(chart.averageText).toBeNull();
+    expect(chart.averageNote).toBeNull();
+    // Tres con datos contando el que está a medias siguen siendo dos enteros.
+    const three = yearChart({
+      months,
+      firstMonth: "2026-09",
+      series: [{ categoryId: "a", name: "A", color: null, cents: flat(1000) }],
+    });
+    expect(three.averageCents).toBeNull();
     expect(chart.legend.map((l) => l.slot)).toEqual([0]);
   });
 

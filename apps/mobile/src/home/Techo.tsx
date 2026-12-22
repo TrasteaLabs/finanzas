@@ -1,4 +1,4 @@
-import { formatCents } from "@finanzas/panel";
+import { formatCents, GOAL_TEXTS } from "@finanzas/panel";
 import type { SpendCapView } from "@finanzas/schema";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
@@ -59,9 +59,7 @@ export function TechoAjuste({ api, onChanged }: { api: TechoApi; onChanged?: () 
   if (!cap) return error ? <Text style={tx.sub}>{error}</Text> : null;
   return (
     <View style={styles.bloque}>
-      <Text style={tx.sub}>
-        Lo que no quieres pasar de gasto corriente en el mes. Te aviso al 90 % y al pasarte.
-      </Text>
+      <Text style={tx.sub}>{GOAL_TEXTS.capHelp}</Text>
       <View style={styles.fila}>
         <Pildora
           escribe

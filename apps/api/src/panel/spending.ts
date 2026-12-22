@@ -12,16 +12,13 @@ import type { DashboardCategory, PanelSpending } from "@finanzas/schema/api";
 import { isSubscription, loadContext, rowsFor, SUBSCRIPTIONS_CATEGORY_ID } from "../bills/month";
 import { listCategories } from "../books/categories";
 import { type LedgerRow, ledgerRows, nextDay } from "../books/dashboard";
+import { averageCents, bookStartOf, normalRanges } from "../books/normal";
 import { periodWithPrevious } from "../books/period";
 import type { Db } from "../db/db";
 import { UNCATEGORIZED_REVENUE_ID } from "../import/importer";
 
 /** Categorías que tienen su propia ficha: lo demás es «Resto del gasto». */
 export const LOANS_CATEGORY_ID = "prestamos";
-
-/** Media al céntimo con las mitades hacia arriba (como `averagePrevious3Cents` del dashboard). */
-const average = (values: readonly number[]) =>
-  Math.floor((2 * values.reduce((a, b) => a + b, 0) + values.length) / (2 * values.length));
 
 /**
  * La serie de 12 periodos: el gasto neto de cada uno por categoría de primer nivel (una de
@@ -90,25 +87,13 @@ export function yearSeries(db: Db, periods: readonly Period[]): PanelSpending["y
         a.name.localeCompare(b.name)
       );
     });
-  const firstDate = firstBookDate(db);
+  const firstDate = bookStartOf(db);
   const firstPeriod = firstDate === null ? undefined : periods.find((p) => firstDate <= p.to);
   return {
     months: periods.map((p) => p.month),
     firstMonth: firstDate === null ? null : (firstPeriod?.month ?? last.month),
     series,
   };
-}
-
-/** El primer día con un asiento asentado del libro; `null` si no hay ninguno. */
-function firstBookDate(db: Db): string | null {
-  return (
-    db
-      .prepare(
-        `SELECT MIN(COALESCE(settled_date, substr(occurred_at, 1, 10))) AS d FROM journal_entries
-         WHERE status IN ('POSTED', 'RECONCILED')`,
-      )
-      .get() as { d: string | null }
-  ).d;
 }
 
 /**
@@ -127,11 +112,11 @@ export function yearPeriods(db: Db, today: string): Period[] {
  * detalle del mes.
  */
 export function normalOf(db: Db, previous: readonly Period[]): number | null {
-  const firstDate = firstBookDate(db);
-  const eligible = previous.filter((p) => firstDate !== null && p.to >= firstDate).slice(-3);
+  const eligible = normalRanges(db, previous);
   if (eligible.length === 0) return null;
   const { series } = yearSeries(db, eligible);
-  return average(eligible.map((_, i) => series.reduce((n, s) => n + (s.cents[i] ?? 0), 0)));
+  const total = series.reduce((n, s) => n + s.cents.reduce((a, b) => a + b, 0), 0);
+  return averageCents(total, eligible.length);
 }
 
 /** Lo que cuestan al mes los recibos en marcha de Suscripciones. */

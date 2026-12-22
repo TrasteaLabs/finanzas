@@ -5,6 +5,7 @@
  * Cristal en claro y oscuro); «Sin clasificar» va en gris y «Otras» agrupa lo que no cabe.
  */
 import { formatCents, formatEuros, monthName, shortMonth } from "./format";
+import { type PeriodData, periodRange } from "./period";
 
 /** Lo que llega en `PanelResponse.spending` (sin depender de Zod). */
 export interface SpendingData {
@@ -83,6 +84,9 @@ export interface ChartMonthView {
   segments: { slot: ChartSlot; name: string; cents: number; text: string }[];
 }
 
+/** Son los últimos 12 meses, no el año natural (022). */
+export const YEAR_CHART_TITLE = "Gasto de los últimos 12 meses";
+
 export interface YearChartView {
   months: ChartMonthView[];
   legend: ChartLegendItem[];
@@ -90,9 +94,15 @@ export interface YearChartView {
   maxCents: number;
   /** El eje: su tope redondo (las barras se miden contra él) y sus marcas, de 0 hacia arriba. */
   axis: { topCents: number; ticks: { cents: number; text: string }[] };
-  /** Media de los meses con datos, para la línea de referencia; `null` con menos de 3. */
+  /**
+   * Media de los meses acabados y con datos, para la línea de referencia; el mes en curso no entra,
+   * que aún no está entero (022). `null` con menos de 3.
+   */
   averageCents: number | null;
+  /** «media 1.234 €», el rótulo de la línea. */
   averageText: string | null;
+  /** «Media de 11 meses enteros: 1.234 €», para no confundirla con «lo normal». */
+  averageNote: string | null;
   empty: boolean;
 }
 
@@ -100,11 +110,17 @@ export interface SpendingView {
   /** «Gasto de noviembre». */
   title: string;
   amount: string;
-  /** «Lo normal: 1.100 €» o `null` sin meses anteriores. */
+  /** «del 1 al 30 nov»: los días que cuenta la cifra; `null` con un servidor de antes. */
+  range: string | null;
+  /** «Lo normal en un mes entero: 1.100 €» o `null` sin meses anteriores. */
   normal: string | null;
   cards: SpendingCardView[];
   year: YearChartView;
 }
+
+/** «Lo normal en un mes entero: 1.100 €»: el mes en curso está a medias y la media, no (022). */
+export const normalText = (cents: number): string =>
+  `Lo normal en un mes entero: ${formatEuros(cents)}`;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -206,7 +222,7 @@ export function yearChart(year: SpendingData["year"]): YearChartView {
       segments,
     };
   });
-  const withData = months.filter((m) => !m.noData).map((m) => m.totalCents);
+  const withData = months.filter((m) => !m.noData && !m.current).map((m) => m.totalCents);
   const averageCents = withData.length < 3 ? null : average(withData);
   const maxCents = Math.max(0, ...months.map((m) => m.totalCents));
   const ticks = axisTicks(maxCents);
@@ -220,16 +236,21 @@ export function yearChart(year: SpendingData["year"]): YearChartView {
     },
     averageCents,
     averageText: averageCents === null ? null : `media ${formatEuros(averageCents)}`,
+    averageNote:
+      averageCents === null
+        ? null
+        : `Media de ${withData.length} meses enteros: ${formatEuros(averageCents)}`,
     empty: year.series.length === 0,
   };
 }
 
-/** Todo el bloque de gasto del panel. */
-export function spendingView(data: SpendingData): SpendingView {
+/** Todo el bloque de gasto del panel; `period` son los días que cuenta la cifra. */
+export function spendingView(data: SpendingData, period?: PeriodData): SpendingView {
   return {
     title: `Gasto de ${monthName(data.month)}`,
     amount: formatCents(data.totalCents),
-    normal: data.normalCents === null ? null : `Lo normal: ${formatEuros(data.normalCents)}`,
+    range: period === undefined ? null : periodRange(period),
+    normal: data.normalCents === null ? null : normalText(data.normalCents),
     cards: [
       ...(data.loans ? [loansCard(data.loans)] : []),
       subscriptionsCard(data.subscriptions),

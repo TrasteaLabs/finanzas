@@ -467,7 +467,7 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     const g = await screen.findByTestId("gasto-mes");
     expect(plain(g.textContent)).toContain("Gasto de noviembre");
     expect(plain(g.textContent)).toContain("1.768,40 €");
-    expect(plain(g.textContent)).toContain("Lo normal: 1.500 €");
+    expect(plain(g.textContent)).toContain("Lo normal en un mes entero: 1.500 €");
     expect(screen.getByTestId("grafica-anual")).toBeTruthy();
     expect(screen.queryByTestId("como-va")).toBeNull();
     // Las cuentas van después del gasto y de la gráfica.

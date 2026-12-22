@@ -43,6 +43,15 @@
     android:textStyle="bold" />
 
   <TextView
+    android:id="@+id/range"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="@color/widget_secondary"
+    android:textSize="11sp" />
+
+  <TextView
     android:id="@+id/percent"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -52,7 +61,7 @@
     android:textSize="12sp" />
 
   <TextView
-    android:id="@+id/average"
+    android:id="@+id/normal"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:ellipsize="end"

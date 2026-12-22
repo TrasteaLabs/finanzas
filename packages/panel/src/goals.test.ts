@@ -46,6 +46,10 @@ describe("capText", () => {
   it("OK: «Vas bien», lo gastado, los días y lo que se puede gastar al día", () => {
     const t = capText(cap());
     expect(n(t.line)).toBe("Llevas 200,00 € de 500,00 € · quedan 15 días");
+    const range = { from: "2026-11-01", to: "2026-11-30", late: false };
+    expect(n(capText(cap({ period: range })).line)).toBe(
+      "Llevas 200,00 € de 500,00 €, del 1 al 30 nov · quedan 15 días",
+    );
     expect(t.state).toBe("Vas bien");
     expect(n(t.hint)).toBe("Puedes gastar 20,00 € al día");
     expect(n(t.label)).toBe(

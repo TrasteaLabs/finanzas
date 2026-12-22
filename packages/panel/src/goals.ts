@@ -7,6 +7,7 @@
  * importes y `spoken` los dice como «importe oculto».
  */
 import { formatCents, monthName } from "./format";
+import { periodRange } from "./period";
 import { spoken } from "./privacy";
 
 export interface CapData {
@@ -19,6 +20,8 @@ export interface CapData {
   state: "OK" | "NEAR" | "OVER";
   daysLeft: number;
   perDayCents: number | null;
+  /** Los días que cuenta; ausente con un servidor de antes. */
+  period?: { from: string; to: string; late?: boolean | undefined } | undefined;
 }
 
 export interface GoalData {
@@ -41,10 +44,18 @@ export interface SharedData {
   usedCents: number;
 }
 
+/**
+ * Lo que no cuentan el techo, el aviso de ritmo ni el resumen semanal (022): los tres miden lo mismo
+ * (`dailySpending`) y lo dicen igual, porque no es el «Gasto del mes» de Inicio.
+ */
+export const CURRENT_SPEND_NOTE = "sin préstamos ni lo que falta por clasificar";
+
 export const GOAL_TEXTS = {
   capTitle: "Techo de gasto",
   capOff: "Poner un techo",
   capOffLine: "Ponle un techo a lo que gastas al mes y te aviso al acercarte.",
+  /** Lo que mide, en Ajustes. */
+  capHelp: `Lo que no quieres pasar de gasto en el mes, ${CURRENT_SPEND_NOTE}. Te aviso al 90 % y al pasarte.`,
   capState: { OK: "Vas bien", NEAR: "Al límite", OVER: "Te has pasado" },
   sharedTitle: "Cuenta común",
   noShared: "No sé cuál es tu cuenta común",
@@ -58,7 +69,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export interface CapText {
   title: string;
-  /** «Llevas 450 € de 500 € · quedan 15 días»; apagado, la invitación. */
+  /** «Llevas 450 € de 500 €, del 1 al 30 nov · quedan 15 días»; apagado, la invitación. */
   line: string;
   /** «Vas bien», «Al límite» o «Te has pasado»; `null` con el techo apagado. */
   state: string | null;
@@ -82,7 +93,8 @@ export function capText(c: CapData): CapText {
     c.daysLeft === 0
       ? "hoy es el último día"
       : `${c.daysLeft === 1 ? "queda" : "quedan"} ${plural(c.daysLeft, "día", "días")}`;
-  const line = `Llevas ${formatCents(c.spentCents)} de ${formatCents(c.cents)} · ${days}`;
+  const range = c.period === undefined ? "" : `, ${periodRange(c.period)}`;
+  const line = `Llevas ${formatCents(c.spentCents)} de ${formatCents(c.cents)}${range} · ${days}`;
   const state = GOAL_TEXTS.capState[c.state];
   const hint =
     c.state === "OVER"

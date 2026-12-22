@@ -1,0 +1,113 @@
+/**
+ * Un periodo y una media (encargo 022, B): el panel, el detalle del mes y los resultados del
+ * asistente dicen lo mismo, con el mes natural y con el de nómina. Datos inventados.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { movement, openBillsDb } from "../bills/test-support";
+import { results } from "../books/results";
+import type { Db } from "../db/db";
+import { putAppSettings } from "../plan/settings";
+import { monthDetail } from "./month-detail";
+import { buildPanel } from "./panel";
+
+const TODAY = "2026-11-12";
+const NOW = `${TODAY}T08:00:00.000Z`;
+
+let db: Db;
+beforeEach(() => {
+  db = openBillsDb();
+});
+afterEach(() => db.close());
+
+const spend = (date: string, cents: number, category = "compras") =>
+  movement(db, date, -cents, `GASTO DEL ${date}`, { category });
+
+describe("la media con pocos meses", () => {
+  const medias = () => {
+    const p = buildPanel(db, NOW);
+    const mes = monthDetail(db, TODAY);
+    const grupo = p.groups.find((g) => g.categoryId === "compras");
+    const categoria = mes.categories.find((c) => c.categoryId === "compras");
+    return {
+      panel: p.spending?.normalCents,
+      mes: mes.normalCents,
+      grupo: grupo?.averagePrevious3Cents ?? null,
+      categoria: categoria?.normalCents ?? 0,
+    };
+  };
+
+  it("0 meses de historia: no hay media, ni total ni por categoría", () => {
+    spend("2026-11-02", 5000);
+    expect(medias()).toEqual({ panel: null, mes: null, grupo: null, categoria: 0 });
+  });
+
+  it("1, 2 y 3 meses: se divide entre los que haya, no siempre entre 3", () => {
+    spend("2026-11-02", 5000);
+    spend("2026-10-02", 1000);
+    expect(medias()).toEqual({ panel: 1000, mes: 1000, grupo: 1000, categoria: 1000 });
+    spend("2026-09-02", 2000);
+    expect(medias()).toEqual({ panel: 1500, mes: 1500, grupo: 1500, categoria: 1500 });
+    spend("2026-08-02", 4001);
+    expect(medias()).toEqual({ panel: 2334, mes: 2334, grupo: 2334, categoria: 2334 });
+    // Un cuarto mes, más viejo, ya no entra.
+    spend("2026-07-02", 99_900);
+    expect(medias()).toEqual({ panel: 2334, mes: 2334, grupo: 2334, categoria: 2334 });
+  });
+
+  it("un mes con historia y sin gasto sí cuenta (como 0)", () => {
+    spend("2026-08-02", 3000);
+    spend("2026-11-02", 5000);
+    expect(medias()).toEqual({ panel: 1000, mes: 1000, grupo: 1000, categoria: 1000 });
+  });
+});
+
+describe("el mes de nómina", () => {
+  beforeEach(() => {
+    for (const d of ["2026-08-31", "2026-09-30", "2026-10-30"]) {
+      movement(db, d, 200_000, "TRANSFERENCIA DE EMPRESA GAMMA SL NOMINA", { category: "nomina" });
+    }
+    putAppSettings(db, { monthStart: "PAYDAY" }, NOW);
+    spend("2026-08-10", 700); // agosto natural, antes del primer cobro
+    spend("2026-09-05", 1000); // septiembre: 31 ago – 29 sep
+    spend("2026-09-30", 2000); // octubre: 30 sep – 29 oct
+    spend("2026-10-31", 4000); // noviembre: 30 oct – …
+    spend("2026-11-03", 8000);
+  });
+
+  it("panel, detalle y resultados cuentan los mismos días y dan la misma cifra", () => {
+    const p = buildPanel(db, NOW);
+    const mes = monthDetail(db, TODAY);
+    const r = results(db, { from: "2026-11", compare: "previous" }, TODAY);
+    expect(p.period).toMatchObject({ kind: "PAYDAY", from: "2026-10-30" });
+    expect(p.spending?.totalCents).toBe(12_000);
+    expect(mes.totalCents).toBe(12_000);
+    expect(r).toMatchObject({ from: "2026-10-30", to: TODAY, partial: true });
+    expect(r.totals.expenseCents).toBe(12_000);
+    // El anterior, cortado tras los mismos días (30 sep + 13), no el 12 de octubre natural.
+    expect(r.compare?.periods).toEqual([{ from: "2026-09-30", to: "2026-10-13" }]);
+    expect(r.compare?.totals.expenseCents).toBe(2000);
+  });
+
+  it("un mes acabado va entero, y la media de 3 sale de los mismos periodos que «lo normal»", () => {
+    expect(results(db, { from: "2026-10", compare: "previous" }, TODAY)).toMatchObject({
+      from: "2026-09-30",
+      to: "2026-10-29",
+      partial: false,
+      totals: { expenseCents: 2000 },
+      compare: { periods: [{ from: "2026-08-31", to: "2026-09-29" }] },
+    });
+    // Agosto, sin nómina propia, es el natural hasta la víspera del primer cobro.
+    expect(monthDetail(db, TODAY, "2026-08").period).toMatchObject({ to: "2026-08-30" });
+    expect(results(db, { from: "2026-08", compare: "previous" }, TODAY)).toMatchObject({
+      from: "2026-08-01",
+      to: "2026-08-30",
+      totals: { expenseCents: 700 },
+      compare: null,
+      note: "No hay datos de julio de 2026 para comparar.",
+    });
+    // (700 + 1000 + 2000) / 3, en el total y en la categoría.
+    const p = buildPanel(db, NOW);
+    expect(p.spending?.normalCents).toBe(1233);
+    expect(p.groups.find((g) => g.categoryId === "compras")?.averagePrevious3Cents).toBe(1233);
+  });
+});

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Db, openDb } from "../db/db";
 import { saveEntry } from "../import/ledger";
 import { apiClient, myInvestorCsv, testManifest } from "../server/test-support";
-import { averageOfThree } from "./dashboard";
+import { averageCents } from "./normal";
 import { results } from "./results";
 import { spending } from "./spending";
 
@@ -135,7 +135,7 @@ describe("results", () => {
     expect(r.compare?.diff.expenseCents).toBe(-4_000);
   });
 
-  it("avg3 es la media (averageOfThree) de los 3 bloques anteriores", () => {
+  it("avg3 es la media (averageCents) de los 3 bloques anteriores", () => {
     seed(100, "2026-02-01", "comida"); // el libro empieza antes
     seed(3_000, "2026-07-10", "comida");
     seed(6_000, "2026-08-10", "comida");
@@ -143,8 +143,8 @@ describe("results", () => {
     seed(1_000, "2026-10-10", "comida");
     const r = run({ from: "2026-10", compare: "avg3" }, "2026-11-10");
     expect(r.compare?.periods).toHaveLength(3);
-    expect(r.compare?.totals.expenseCents).toBe(averageOfThree(19_000));
-    expect(r.groups[0]).toMatchObject({ compareCents: averageOfThree(19_000) });
+    expect(r.compare?.totals.expenseCents).toBe(averageCents(19_000, 3));
+    expect(r.groups[0]).toMatchObject({ compareCents: averageCents(19_000, 3) });
   });
 
   it("avg3 con menos de 3 bloques con datos usa los que hay y lo dice", () => {
