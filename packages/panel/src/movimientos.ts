@@ -45,6 +45,8 @@ export const ENTRIES_TEXTS = {
   none: "Aún no hay movimientos.",
   excludes: "Sin contar traspasos, lo que está fuera del análisis ni lo que está sin confirmar.",
   balance: "Saldo hoy",
+  planned: "Saldo con lo previsto",
+  worth: "Valor hoy",
   uncategorized: "Sin categoría",
   flows: { EXPENSE: "Gastos", INCOME: "Ingresos" },
 } as const;
@@ -244,24 +246,43 @@ export interface EntriesSummary {
   note: string | null;
 }
 
+/** Lo que hace falta de una cuenta para decir su cifra (`AccountSummary`). */
+export interface AccountMoney {
+  balanceCents: number;
+  inTotalCents?: number | undefined;
+  marketValueCents?: number | null | undefined;
+  projection?: { cents: number } | null | undefined;
+  setup?: { pending: boolean } | undefined;
+}
+
+/**
+ * La cifra de una cuenta, la misma que enseñan su ficha de Inicio y Patrimonio: lo que vale (el
+ * fondo, los PIAS), el saldo con lo previsto o el saldo. `null` si espera su primer extracto.
+ */
+export function accountFigure(a: AccountMoney): { label: string; cents: number } | null {
+  if (a.setup?.pending === true) return null;
+  if (a.projection != null) {
+    return { label: ENTRIES_TEXTS.planned, cents: a.inTotalCents ?? a.projection.cents };
+  }
+  const cents = a.inTotalCents ?? a.marketValueCents ?? a.balanceCents;
+  // Sin precio todavía, lo que vale puede no ser lo apuntado (el fondo con aportaciones previstas).
+  const worth = a.marketValueCents != null || cents !== a.balanceCents;
+  return { label: worth ? ENTRIES_TEXTS.worth : ENTRIES_TEXTS.balance, cents };
+}
+
 /**
  * Lo de arriba de la lista filtrada: cuántos son, cuánto gasto suman y cuánto entró. Con una cuenta
- * y nada más, primero su saldo de hoy, que es la cifra que se tocó para llegar.
+ * y nada más, primero su cifra, que es la que se tocó para llegar.
  */
 export function entriesSummary(
   t: EntryTotals,
   f: EntryFilters,
-  accountBalance: number | null = null,
+  account?: AccountMoney | undefined,
 ): EntriesSummary {
   const figures: EntriesSummary["figures"] = [];
   const only = f.accountId !== "" && !hasEntryFilters({ ...f, accountId: "" });
-  if (only && accountBalance !== null) {
-    figures.push({
-      key: "balance",
-      label: ENTRIES_TEXTS.balance,
-      value: formatCents(accountBalance),
-    });
-  }
+  const own = only && account ? accountFigure(account) : null;
+  if (own) figures.push({ key: "balance", label: own.label, value: formatCents(own.cents) });
   if (f.flow === "EXPENSE" || t.expenseCents !== 0) {
     figures.push({ key: "expense", label: "Gasto", value: formatCents(t.expenseCents) });
   }

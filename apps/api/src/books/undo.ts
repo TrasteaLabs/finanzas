@@ -12,7 +12,7 @@ import type { Db } from "../db/db";
 import { loadEntry, updateEntry } from "../import/ledger";
 import { withChanges } from "./entries";
 import { conflict, notFound } from "./errors";
-import { listRules, saveRule } from "./rules";
+import { listRules, writeRule } from "./rules";
 
 /** Vuelve atrás una acción; lanza (y no cambia nada) si lo de entonces ya no está igual. */
 export type Undo = () => void;
@@ -126,7 +126,7 @@ export function withUndo<T>(db: Db, action: () => T): { result: T; undo: Undo } 
     checkUntouched(listRules(db), rules);
     checkUntouched(readProposals(db), proposals);
     // Las reglas de antes, primero: los movimientos pueden apuntar a ellas. Las nuevas, al final.
-    for (const { before: rule } of rules.values()) if (rule) saveRule(db, rule);
+    for (const { before: rule } of rules.values()) if (rule) writeRule(db, rule);
     for (const [id, { before: was }] of entries) {
       const entry = loadEntry(db, id);
       if (!entry || !was) continue;

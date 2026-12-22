@@ -82,6 +82,8 @@ export interface HomeScreenProps {
   onImportantes?: (n: number) => void;
   /** El detalle del mes y la hoja de un movimiento (015): el cliente del servidor. */
   detalleApi?: DetalleMesApi;
+  /** Se ha corregido un movimiento en el detalle del mes: puede quedar menos por decidir (023). */
+  onChanged?: () => void;
   /** El mes con el que se abre, al volver con «Atrás» de los movimientos de una de sus cifras. */
   mes?: MesAbierto;
   /** Qué mes se está viendo encima de Inicio, para poder volver a él (023). */
@@ -130,6 +132,7 @@ export function HomeScreen({
   detalleApi = SIN_DETALLE,
   mes,
   onMes,
+  onChanged,
   onImportantes,
   foco = false,
   alFocar,
@@ -226,7 +229,8 @@ export function HomeScreen({
   }, [pedir, setDetalle]);
   const alCambiar = useCallback(() => {
     cambiado.current = true;
-  }, []);
+    onChanged?.();
+  }, [onChanged]);
   const { fuera, alDesplazar } = useTituloFuera();
   /** La hoja «de dónde sale» de la cifra que se ha tocado (022). */
   const [explica, setExplica] = useState<Explanation | null>(null);

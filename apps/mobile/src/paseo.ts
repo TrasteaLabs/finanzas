@@ -28,7 +28,7 @@ export interface Lugar {
   ver?: BillTab;
   movs?: MovimientosAbiertos;
   /** Ajustes en una de sus páginas. */
-  abrir?: PaginaAjustes;
+  abrir?: PaginaAjustes | undefined;
   /** Inicio con el detalle de un mes. */
   mes?: MesAbierto | undefined;
 }

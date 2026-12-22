@@ -51,6 +51,11 @@ export function getRule(db: Db, id: string): Rule {
 /** Guarda una regla nueva o sustituye la que tiene su mismo id. */
 export function saveRule(db: Db, rule: Rule): void {
   if (rule.action.categoryId !== undefined) assignableCategory(db, rule.action.categoryId);
+  writeRule(db, rule);
+}
+
+/** Deja una regla como estaba, aunque su categoría se haya archivado (solo «Deshacer», 023). */
+export function writeRule(db: Db, rule: Rule): void {
   db.prepare(
     `INSERT INTO rules (id, priority, match_json, action_json, origin, created_at, enabled)
      VALUES (?, ?, ?, ?, ?, ?, ?)

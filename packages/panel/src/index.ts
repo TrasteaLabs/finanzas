@@ -216,6 +216,8 @@ export {
   veloHoja,
 } from "./motion";
 export {
+  type AccountMoney,
+  accountFigure,
   countedCents,
   createEntriesList,
   ENTRIES_PAGE,

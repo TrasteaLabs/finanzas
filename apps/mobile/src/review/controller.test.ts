@@ -56,6 +56,27 @@ describe("estado de la cola", () => {
     expect(calls).toEqual(["/api/review", "/api/categories"]);
   });
 
+  it("volver a pedir no quita lo que se ve; si falla, dice por qué (023)", async () => {
+    let cola: unknown = review;
+    const { controller, setOffline } = setup({
+      respond: (path) => (path === "/api/review" ? json(cola) : undefined),
+    });
+    await controller.load();
+    const fases = new Set<string>();
+    controller.subscribe(() => fases.add(controller.getState().phase));
+    cola = emptyReview;
+    await controller.reload();
+    expect(controller.getState().review?.uncategorized).toHaveLength(0);
+    setOffline(true);
+    await controller.reload();
+    expect(controller.getState()).toMatchObject({ phase: "READY", busy: false });
+    expect(controller.getState().error).not.toBeNull();
+    setOffline(false);
+    await controller.reload();
+    expect(controller.getState().error).toBeNull();
+    expect([...fases]).toEqual(["READY"]);
+  });
+
   it("avisa a los suscritos y deja de avisar al darse de baja", async () => {
     const { controller } = setup();
     let n = 0;

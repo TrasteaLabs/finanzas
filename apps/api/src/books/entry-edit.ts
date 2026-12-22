@@ -146,7 +146,7 @@ export const EXCLUDED_CONFLICT = "Está fuera del análisis: vuelve a meterlo an
 /**
  * `PATCH /api/entries/:id` con `excludedFromAnalysis` (encargo 020): saca un movimiento del análisis
  * o lo vuelve a meter. Fuera, no cuenta en ingresos ni gastos (`ledgerRows`), sale de la cola de
- * Revisión y de los avisos, y sigue en los saldos: no toca el asiento, solo `excluded_at`. Solo uno
+ * «Por decidir» y de los avisos, y sigue en los saldos: no toca el asiento, solo `excluded_at`. Solo uno
  * asentado que sea gasto o ingreso, sin propuesta de traspaso pendiente ni devolución atada (lo
  * atado ya tiene su forma de contar). El asistente no puede ponerlo: no hay herramienta para ello.
  */
@@ -339,7 +339,7 @@ function backFromTransfer(db: Db, entryId: string): void {
     counterpart.accountId !== TRANSFER_BRIDGE_ACCOUNT_ID
   ) {
     throw conflict(
-      "Este traspaso no lo marcaste a mano: se deshace desde su préstamo, su inversión o Revisión.",
+      "Este traspaso no lo marcaste a mano: se deshace desde su préstamo, su inversión o «Por decidir».",
     );
   }
   const outflow = own.amountCents < 0;

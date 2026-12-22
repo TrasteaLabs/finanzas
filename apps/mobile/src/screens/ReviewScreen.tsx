@@ -37,6 +37,7 @@ import {
   useTema,
   useTituloFuera,
 } from "../cristal";
+import { useRefresco } from "../refresco";
 import { monthOptions, type ReviewController } from "../review/controller";
 import { type FilaRevision, filasDeRevision } from "../review/filas";
 import { useReview } from "../review/useReview";
@@ -285,6 +286,7 @@ export function ReviewScreen({
   useEffect(() => {
     if (quedan !== null) onPendientes?.(quedan);
   }, [quedan, onPendientes]);
+  const refresco = useRefresco(() => controller?.reload() ?? Promise.resolve());
   const [picking, setPicking] = useState<UncategorizedGroup | null>(null);
   const [devolviendo, setDevolviendo] = useState<UncategorizedGroup | null>(null);
   const t = useTema();
@@ -423,6 +425,7 @@ export function ReviewScreen({
             </View>
           ) : undefined
         }
+        refreshControl={refresco}
         contentContainerStyle={styles.contenidoLista}
         onScroll={alDesplazar}
         scrollEventThrottle={16}

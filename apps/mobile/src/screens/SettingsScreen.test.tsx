@@ -203,10 +203,14 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
   });
 
   it("se puede abrir ya en Bancos, y desde ahí se vuelve a la portada (023)", async () => {
-    render(<SettingsScreen onChanged={() => undefined} abrir="bancos" />);
+    const onPortada = vi.fn();
+    render(<SettingsScreen onChanged={() => undefined} abrir="bancos" onPortada={onPortada} />);
     expect(screen.getByRole("heading", { name: "Bancos" })).toBeTruthy();
+    expect(onPortada).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Volver a Ajustes" }));
     expect(await screen.findByText("Tu dinero")).toBeTruthy();
+    // La app olvida la página: si la pantalla se monta otra vez, ya no se abre sola.
+    expect(onPortada).toHaveBeenCalledTimes(1);
   });
 
   it("sin web ni plan, no ofrece lo que no puede abrir; si pedir estados falla, quedan los textos", async () => {

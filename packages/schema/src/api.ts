@@ -97,6 +97,8 @@ export const AccountSummary = z.object({
   marketValueCents: Cents.nullable().optional(),
   /** La cuenta de efectivo con las aportaciones previstas restadas; ausente si no hay ninguna. */
   projection: AccountProjection.nullable().optional(),
+  /** Lo que cuenta en el saldo total (023): la misma cifra que su ficha de Inicio y Patrimonio. */
+  inTotalCents: Cents.optional(),
   /**
    * Cuenta dada de alta desde la app (encargo 018), no desde el manifiesto. `pending`: espera al
    * primer extracto para saber su saldo de inicio. `editable`: aún se puede cambiar su inicio.

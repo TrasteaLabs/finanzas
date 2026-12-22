@@ -203,9 +203,7 @@ export function Entries() {
   });
   const listo = estado?.phase === "ready";
   const suma =
-    filtrado && estado?.totals
-      ? entriesSummary(estado.totals, f, accOf(f.accountId)?.balanceCents ?? null)
-      : null;
+    filtrado && estado?.totals ? entriesSummary(estado.totals, f, accOf(f.accountId)) : null;
   // Con filtros nuevos se sigue viendo lo de antes, apagado, hasta que llega lo suyo.
   const pidiendo = estado?.phase === "loading" ? "pidiendo" : undefined;
   const cargado = estado && (listo || estado.entries.length > 0) ? estado : null;

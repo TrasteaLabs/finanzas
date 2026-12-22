@@ -329,6 +329,10 @@ function Contenido() {
     (movs: MovimientosAbiertos) => setPaseo((p) => apuntar(p, "entries", { movs })),
     [],
   );
+  const olvidarPagina = useCallback(
+    () => setPaseo((p) => apuntar(p, "settings", { abrir: undefined })),
+    [],
+  );
   const abrirCuenta = useCallback((id: string) => ir(movimientosCon({ accountId: id })), [ir]);
   const { overview, refresh } = useOverview();
   const bandas = overview.notices;
@@ -426,6 +430,7 @@ function Contenido() {
                           detalleApi={detalleApi}
                           {...(lugar.mes ? { mes: lugar.mes } : {})}
                           onMes={apuntarMes}
+                          onChanged={() => void refresh()}
                           onImportantes={setImportantes}
                           foco={foco}
                           alFocar={alFocar}
@@ -456,6 +461,7 @@ function Contenido() {
                           abrirWeb={abrirEnWeb}
                           cargarEstados={cargarEstadosAjustes}
                           {...(lugar.abrir ? { abrir: lugar.abrir } : {})}
+                          onPortada={olvidarPagina}
                         />
                       )}
                       {mostrada === "entries" && (
@@ -466,6 +472,7 @@ function Contenido() {
                           onPendientes={setPendientes}
                           onChanged={() => void refresh()}
                           onEstado={apuntarMovs}
+                          abrirWeb={abrirEnWeb}
                         />
                       )}
                     </ToqueContext.Provider>

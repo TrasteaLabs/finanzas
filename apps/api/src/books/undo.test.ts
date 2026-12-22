@@ -83,6 +83,21 @@ describe("deshacer una categoría puesta en «Por decidir»", () => {
     expect(dump()).toEqual(before);
   });
 
+  it("también si la regla decía una categoría que se ha archivado después", async () => {
+    const bar = (await queue()).uncategorized.find((g) => g.merchant === "BAR UNO");
+    const [first, second] = bar?.entries ?? [];
+    await api.post(`/api/review/${first?.id}/correct`, {
+      categoryId: "restaurantes",
+      applyToGroup: false,
+    });
+    const before = dump();
+    const r = await correct(second?.id ?? "", "compras");
+    db.prepare("UPDATE categories SET archived = 1 WHERE id = 'restaurantes'").run();
+    expect((await undo(r.undo)).status).toBe(200);
+    expect(dump().rules).toEqual(before.rules);
+    expect(dump().entries).toEqual(before.entries);
+  });
+
   it("si algo de eso cambió después, lo dice y no toca nada", async () => {
     const r = await correct(await idOf("BAR UNO"), "restaurantes");
     await api.patch(`/api/entries/${r.entry.id}`, { categoryId: "compras" });

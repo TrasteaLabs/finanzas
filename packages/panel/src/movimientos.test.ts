@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AccountMoney,
+  accountFigure,
   countedCents,
   createEntriesList,
   type EntriesPage,
@@ -167,9 +169,9 @@ describe("el total de lo filtrado", () => {
   const resumen = (
     t: { count: number; expenseCents: number; incomeCents: number },
     f: Partial<EntryFilters>,
-    saldo?: number,
+    cuenta?: AccountMoney,
   ) => {
-    const r = entriesSummary(t, con(f), saldo);
+    const r = entriesSummary(t, con(f), cuenta);
     return { ...r, figures: r.figures.map((x) => `${x.label} ${plain(x.value)}`) };
   };
 
@@ -192,15 +194,37 @@ describe("el total de lo filtrado", () => {
     });
   });
 
-  it("una cuenta y nada más: primero su saldo de hoy", () => {
+  it("la cifra de una cuenta es la que cuenta en el total, con su nombre (023)", () => {
+    const a = { balanceCents: 5000 };
+    expect(accountFigure(a)).toEqual({ label: "Saldo hoy", cents: 5000 });
+    expect(accountFigure({ ...a, inTotalCents: 5000 })?.label).toBe("Saldo hoy");
+    // El fondo y los PIAS, lo que valen; el fondo sin precio, lo aportado con lo previsto.
+    expect(accountFigure({ ...a, marketValueCents: 5600, inTotalCents: 5700 })).toEqual({
+      label: "Valor hoy",
+      cents: 5700,
+    });
+    expect(accountFigure({ ...a, marketValueCents: 5600 })?.cents).toBe(5600);
+    expect(accountFigure({ ...a, inTotalCents: 5300 })?.label).toBe("Valor hoy");
+    // Con aportaciones previstas, lo mismo que en Inicio y Patrimonio.
+    const planned = { ...a, projection: { cents: 4000 } };
+    expect(accountFigure(planned)).toEqual({ label: "Saldo con lo previsto", cents: 4000 });
+    expect(accountFigure({ ...planned, inTotalCents: 4000 })?.cents).toBe(4000);
+    // Esperando su primer extracto no hay cifra; ya con él, sí.
+    expect(accountFigure({ ...a, inTotalCents: 0, setup: { pending: true } })).toBeNull();
+    expect(accountFigure({ ...a, setup: { pending: false } })?.cents).toBe(5000);
+  });
+
+  it("una cuenta y nada más: primero su cifra", () => {
     const t = { count: 1, expenseCents: 0, incomeCents: 0 };
-    expect(resumen(t, { accountId: "a" }, 5000)).toEqual({
+    expect(resumen(t, { accountId: "a" }, { balanceCents: 5000 })).toEqual({
       count: "1 movimiento",
       figures: ["Saldo hoy 50,00 €"],
       note: "Nada de esto cuenta como gasto ni como ingreso.",
     });
-    expect(resumen(t, { accountId: "a", q: "x" }, 5000).figures).toEqual([]);
+    expect(resumen(t, { accountId: "a", q: "x" }, { balanceCents: 5000 }).figures).toEqual([]);
     expect(resumen(t, { accountId: "a" }).figures).toEqual([]);
+    const espera = { balanceCents: 0, setup: { pending: true } };
+    expect(resumen(t, { accountId: "a" }, espera).figures).toEqual([]);
   });
 });
 

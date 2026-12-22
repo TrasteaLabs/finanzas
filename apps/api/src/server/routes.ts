@@ -254,8 +254,8 @@ import { createAccount, deleteAccount, patchAccount, withDbAccounts } from "../s
 import { finishSetup, putSetup, setupResponse } from "../setup/state";
 import { homeEstimate, runHomeEstimateNow, setHomeEstimate } from "../worth/home-estimate";
 import { netWorth } from "../worth/net-worth";
+import { accountsWithTotal } from "../worth/total";
 import { putValuation, valuationInfo } from "../worth/valuations";
-import { accountSummaries } from "./accounts";
 
 /** Tamaño máximo de un extracto subido por `POST /api/imports`. */
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -314,12 +314,12 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
   // --- Cuentas ---------------------------------------------------------------------------
   const todayOf = () => localDate(new Date(now()));
   const accountReply = (c: Context, id: string, status = 200) => {
-    const account = accountSummaries(db, deps.manifest, todayOf()).find((a) => a.id === id);
+    const account = accountsWithTotal(db, todayOf(), deps.manifest).find((a) => a.id === id);
     if (account === undefined) throw notFound("No existe esa cuenta.");
     return reply(c, AccountSummary, account, status);
   };
   app.get("/api/accounts", (c) =>
-    reply(c, AccountsResponse, { accounts: accountSummaries(db, deps.manifest) }),
+    reply(c, AccountsResponse, { accounts: accountsWithTotal(db, todayOf(), deps.manifest) }),
   );
   // Alta y corrección desde la app (encargo 018).
   app.post("/api/accounts", async (c) => {
@@ -344,7 +344,9 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
     const unknown = ids.find((id) => !known.has(id));
     if (unknown !== undefined) throw invalid(`No existe la cuenta ${unknown}.`);
     tx(() => saveAccountOrder(db, ids));
-    return reply(c, AccountsResponse, { accounts: accountSummaries(db, deps.manifest) });
+    return reply(c, AccountsResponse, {
+      accounts: accountsWithTotal(db, todayOf(), deps.manifest),
+    });
   });
   app.delete("/api/accounts/:id", (c) => {
     tx(() => deleteAccount(db, c.req.param("id")));

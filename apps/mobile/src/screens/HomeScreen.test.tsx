@@ -618,12 +618,14 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
       unmarkTransfer: nada,
       createBill: nada,
     };
+    const onChanged = vi.fn();
     render(
       <HomeScreen
         cargar={cargar}
         ir={vi.fn()}
         now={NOW}
         avisos={AVISOS}
+        onChanged={onChanged}
         detalleApi={{ getMonth: async () => ({ ok: true, data: detalleMes() as never }), hoja }}
       />,
     );
@@ -633,6 +635,8 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await screen.findByTestId("hoja-hecho");
     expect(cargar).toHaveBeenCalledTimes(1);
+    // El número del menú se pide ya, sin esperar a volver.
+    expect(onChanged).toHaveBeenCalled();
     fireEvent.click(screen.getByText("Volver a Inicio"));
     // Sin «cargando»: el gasto sigue a la vista mientras llega lo nuevo.
     expect(screen.getByTestId("gasto-mes")).toBeTruthy();

@@ -50,6 +50,8 @@ type Props = {
   cargarEstados?: () => Promise<EstadosAjustes>;
   /** La página con la que se abre (Bancos, desde una banda o una notificación; 023). */
   abrir?: PaginaAjustes;
+  /** Se ha vuelto a la portada: la próxima vez ya no se abre esa página sola. */
+  onPortada?: () => void;
 };
 
 /** Lo que vive en la web del PC y se abre allí desde la portada (021, como en la web). */
@@ -95,6 +97,7 @@ export function SettingsScreen({
   abrirWeb,
   cargarEstados,
   abrir: inicial,
+  onPortada,
 }: Props) {
   const privacidad = usePrivacy();
   const t = useTema();
@@ -108,6 +111,9 @@ export function SettingsScreen({
   const [permiso, setPermiso] = useState<{ granted: boolean; canAskAgain: boolean } | null>(null);
   const { fuera, alDesplazar } = useTituloFuera();
   const [abierta, setAbierta] = useState<EntradaMovil | null>(inicial ?? null);
+  useEffect(() => {
+    if (abierta === null) onPortada?.();
+  }, [abierta, onPortada]);
   const [remotos, setRemotos] = useState<EstadosAjustes>({});
   /** Cómo está de verdad la conexión con el servidor; sin saberlo todavía, no se dice (023). */
   const [servidor, setServidor] = useState<string | null>(null);

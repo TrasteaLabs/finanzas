@@ -83,7 +83,13 @@ const ESPERA_MS = 300;
 /** Los meses que se pueden elegir: dos años. */
 const MESES = 24;
 
-type Elegir = "cuenta" | "categoria" | "mes" | "tipo";
+type Elegir = "cuenta" | "categoria" | "mes" | "tipo" | "mas";
+
+/** Lo que se hace con los movimientos y vive en la web, como en Ajustes. */
+const EN_LA_WEB = [
+  { id: "#/importar", label: "Importar un extracto" },
+  { id: "#/categorias", label: "Categorías y reglas" },
+];
 type Lista = EntriesListState<EntrySummary, EntryTotals>;
 
 /** La lista por páginas: vuelve a empezar al cambiar los filtros y no se vacía al recargar. */
@@ -135,6 +141,7 @@ export function EntriesScreen({
   onPendientes,
   onChanged,
   onEstado,
+  abrirWeb,
   now = () => new Date(),
 }: {
   api: MovimientosApi;
@@ -148,6 +155,8 @@ export function EntriesScreen({
   onChanged?: () => void;
   /** Lo que se está viendo, para volver a abrirlo igual si la app monta la pantalla de nuevo. */
   onEstado?: (e: { filtros: EntryFilters; decidir: boolean }) => void;
+  /** Abre una pantalla de la web: importar un extracto, y las categorías y reglas. */
+  abrirWeb?: (path: string) => void;
   now?: () => Date;
 }) {
   const [filtros, setFiltros] = useState(iniciales);
@@ -195,6 +204,7 @@ export function EntriesScreen({
       onMas={() => void lista.more()}
       onRecargar={() => void recargar()}
       {...(onChanged ? { onChanged } : {})}
+      {...(abrirWeb ? { abrirWeb } : {})}
       mes={localDate(now()).slice(0, 7)}
     />
   );
@@ -235,6 +245,7 @@ function ListaMovimientos({
   onMas,
   onRecargar,
   onChanged,
+  abrirWeb,
   mes,
 }: {
   refresco: ReactElement<RefreshControlProps>;
@@ -249,6 +260,7 @@ function ListaMovimientos({
   onMas: () => void;
   onRecargar: () => void;
   onChanged?: () => void;
+  abrirWeb?: (path: string) => void;
   mes: string;
 }) {
   const t = useTema();
@@ -280,7 +292,7 @@ function ListaMovimientos({
   );
   const categoria = useCallback((id: string) => nombreCategoria(id, categorias), [categorias]);
   const etiquetas = filterTags(f, { account: cuenta, category: categoria });
-  const saldo = cuentas.find((a) => a.id === f.accountId);
+  const suCuenta = cuentas.find((a) => a.id === f.accountId);
   const filtrado = hasEntryFilters(f);
   const listo = estado?.phase === "ready";
   const dias = useMemo(() => entryDays(estado?.entries ?? []), [estado?.entries]);
@@ -329,6 +341,14 @@ function ListaMovimientos({
         <Pildora mini label="Categoría" onPress={() => abrirFiltro("categoria")} />
         <Pildora mini label="Mes" onPress={() => abrirFiltro("mes")} />
         <Pildora mini label="Tipo" onPress={() => abrirFiltro("tipo")} />
+        {abrirWeb && (
+          <Pildora
+            mini
+            label="Más"
+            accessibilityLabel="Más: importar un extracto, y categorías y reglas"
+            onPress={() => abrirFiltro("mas")}
+          />
+        )}
       </View>
       {etiquetas.length > 0 && (
         <View style={styles.pildoras} testID="filtros-puestos">
@@ -348,7 +368,7 @@ function ListaMovimientos({
       )}
       {filtrado && estado?.totals && (
         <View style={!listo && styles.tenue}>
-          <Resumen s={entriesSummary(estado.totals, f, saldo?.balanceCents ?? null)} />
+          <Resumen s={entriesSummary(estado.totals, f, suCuenta)} />
         </View>
       )}
     </View>
@@ -436,6 +456,18 @@ function ListaMovimientos({
           ]}
           elegida={f.from === "" && f.to === "" ? "" : wholeMonth(f.from, f.to) || null}
           onPick={(m) => elegir(monthFilter(m))}
+          onClose={() => setEligiendo(null)}
+        />
+      )}
+      {eligiendo === "mas" && (
+        <Opciones
+          titulo="En la web"
+          opciones={EN_LA_WEB}
+          elegida={null}
+          onPick={(ruta) => {
+            setEligiendo(null);
+            abrirWeb?.(ruta);
+          }}
           onClose={() => setEligiendo(null)}
         />
       )}

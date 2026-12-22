@@ -148,6 +148,7 @@ describe("GET /api/accounts", () => {
         openingBalanceCents: 10000,
         openingDate: "2026-01-01",
         lastMovementDate: null,
+        inTotalCents: 10000,
       },
       {
         id: "sin-importar",
@@ -158,6 +159,7 @@ describe("GET /api/accounts", () => {
         openingBalanceCents: -5000,
         openingDate: "2026-02-01",
         lastMovementDate: null,
+        inTotalCents: -5000,
       },
     ]);
   });

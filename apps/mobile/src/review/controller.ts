@@ -71,9 +71,14 @@ export function createReviewController(api: ReviewApi) {
     set({ ...(phase ? { phase } : {}), error: error.message, message: null });
   };
 
-  async function loadReview(): Promise<boolean> {
+  /** `callado`: si falla, sigue lo que se veía y solo se dice por qué. */
+  async function loadReview(callado = false): Promise<boolean> {
     const result = await api.loadReview(state.month || undefined);
     if (!result.ok) {
+      if (callado) {
+        set({ error: result.error.message });
+        return false;
+      }
       fail(result.error);
       if (!PHASE_OF[result.error.kind]) set({ phase: "ERROR" });
       return false;
@@ -103,6 +108,21 @@ export function createReviewController(api: ReviewApi) {
     set({ phase: "LOADING", error: null, busy: true });
     try {
       if (await loadReview()) await loadCategories();
+    } finally {
+      set({ busy: false });
+    }
+  }
+
+  /**
+   * Vuelve a pedir la cola sin quitar lo que se ve (023: al volver a la app y al tirar de la lista).
+   * Si falla, dice por qué y sigue lo de antes.
+   */
+  async function reload() {
+    if (state.phase !== "READY") return load();
+    if (state.busy) return;
+    set({ busy: true });
+    try {
+      if (await loadReview(true)) set({ error: null });
     } finally {
       set({ busy: false });
     }
@@ -153,6 +173,7 @@ export function createReviewController(api: ReviewApi) {
       };
     },
     load,
+    reload,
     setMonth,
 
     /** Corrige la categoría del grupo entero; la regla sale de aquí (R4). */

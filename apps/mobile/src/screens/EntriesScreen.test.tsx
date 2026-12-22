@@ -130,6 +130,18 @@ describe("Movimientos en el móvil (023)", () => {
     );
   });
 
+  it("«Más» abre en la web importar, y categorías y reglas", async () => {
+    const { api } = servidor(() => pagina([mov("a")]));
+    const abrirWeb = vi.fn();
+    render(<EntriesScreen api={api} abrirWeb={abrirWeb} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Más: importar/ }));
+    fireEvent.click(await screen.findByText("Categorías y reglas"));
+    expect(abrirWeb).toHaveBeenCalledWith("#/categorias");
+    cleanup();
+    render(<EntriesScreen api={api} />);
+    expect(screen.queryByRole("button", { name: /^Más/ })).toBeNull();
+  });
+
   it("busca al dejar de escribir, no con cada letra; sin nada, ofrece quitar los filtros", async () => {
     const { api, getEntries } = servidor((f) => pagina(f.q === "" ? [mov("a")] : []));
     render(<EntriesScreen api={api} />);
