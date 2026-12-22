@@ -1,6 +1,6 @@
 # 023 · Encontrar las cosas
 
-Aprobado: pendiente · Uso semanal al empezar: pendiente
+Aprobado: 2026-12-22 · Uso semanal al empezar: 24 %
 
 Segundo de tres encargos de la revisión del 2026-12-22. Se lanza al cerrar el [022](../022-cifras-que-cuadran/plan.md); antes de lanzarlo, quien lleva el encargo repasa este plan contra lo que el 022 haya cambiado (las líneas son las del commit `f098e76`).
 
@@ -8,6 +8,15 @@ Segundo de tres encargos de la revisión del 2026-12-22. Se lanza al cerrar el [
 Quien usa la app dice que «cuesta encontrar cosas». La causa principal es que la lista de movimientos, lo que más se consulta, está dentro de Ajustes en la web y no existe en el móvil, mientras Revisión ocupa un hueco del menú aunque casi siempre esté vacía. Además hay caminos sin vuelta, avisos que no llevan a su sitio y filtros que no se ven.
 
 Cuando esto esté hecho, el menú es Inicio, Movimientos, Recibos, Patrimonio y Ajustes, igual en web y móvil; lo que hay por revisar es «Por decidir», arriba de Movimientos, con su número en el menú; el móvil tiene su lista de movimientos con buscador; y desde cualquier cifra o aviso se llega a los movimientos que la forman.
+
+## Lo que dejó el 022 (repasado al cerrarlo, commit `63dd39c`)
+- Las líneas citadas abajo son de antes del 022 y pueden haberse movido: busca por el nombre del fichero y de la función, no por el número.
+- Cada cifra grande tiene ya su hoja «De dónde sale» (textos y partes en `packages/panel`). Donde una parte tenía pantalla, ya lleva a ella; las que no la tenían (Suscripciones por comercio, entre otras) pueden llevar ahora a Movimientos filtrado. El apartado C se apoya en esas hojas, no las duplica.
+- El filtro de un grupo ya incluye sus subcategorías y la lista filtrada da lo mismo que el mes: el test «total de la lista frente a la cifra de origen» parte de ahí.
+- La ficha Préstamos ya lleva al detalle del mes, o a Recibos si no hay cuota cobrada. No se cambia.
+- Los importes se leen con un solo lector (`parseMoney`): los campos nuevos lo usan.
+- Compilar la app: Gradle no ve los cambios en `packages/`; hay que forzar `app:createBundleReleaseJsAndAssets --rerun` o la app sale con lo de antes.
+- Si otra sesión compila a la vez y el `check` da rojos raros («Cannot find module», «UNKNOWN»), es falta de memoria: se pasa por partes.
 
 ## Qué no entra
 - Cambiar cómo se calculan las cifras (022) ni aligerar pantallas (024).

@@ -1,10 +1,10 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-22 (022 entregado).
+Actualizado: 2026-12-22 (022 entregado, 023 en construcción).
 
 ## Encargo en curso
-022-cifras-que-cuadran · fase: entregado · [entrega](docs/encargos/022-cifras-que-cuadran/entrega.md).
-Primero de tres que salen de la revisión del 2026-12-22. Siguen, en este orden y cada uno al cerrar el anterior: [023 · Encontrar las cosas](docs/encargos/023-encontrar-las-cosas/plan.md) y [024 · Pantallas más ligeras](docs/encargos/024-pantallas-mas-ligeras/plan.md), con el plan ya escrito.
+023-encontrar-las-cosas · fase: construcción · [plan](docs/encargos/023-encontrar-las-cosas/plan.md).
+Segundo de tres que salen de la revisión del 2026-12-22. El [022](docs/encargos/022-cifras-que-cuadran/entrega.md) está entregado; al cerrar el 023 sigue el [024 · Pantallas más ligeras](docs/encargos/024-pantallas-mas-ligeras/plan.md), con el plan ya escrito.
 El servidor de casa y la app del móvil siguen en el 021 (desde el 2026-12-14): el 022 está sin desplegar.
 Los encargos anteriores al 018 no son públicos.
 
