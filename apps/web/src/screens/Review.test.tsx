@@ -124,6 +124,8 @@ describe("Cola de revisión", () => {
     const input = await screen.findByLabelText("Categoría para MERCADONA");
     fireEvent.change(input, { target: { value: "súper" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    // Era lo último de su hoja: se cierra sola y el aviso, con su «Deshacer», queda en la página.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
     await screen.findByText("Deshecho: vuelve a «Por decidir».");
     expect(await screen.findByText("MERCADONA")).toBeTruthy();
@@ -921,6 +923,8 @@ describe("Review: pagos de préstamo (encargo 006, P3)", () => {
     const ok = screen.getByRole("button", { name: "Entendido" });
     ok.focus();
     fireEvent.click(ok);
+    // Era lo último: la hoja se cierra y el aviso pasa a la página.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await screen.findByText("Entendido: aviso archivado.");
     const undo = await screen.findByRole("button", { name: "Deshacer" });
     undo.focus();

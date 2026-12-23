@@ -337,7 +337,7 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
   // Cerrada o sin nada, un fallo de la cola no se cuenta aquí: la lista de abajo ya dirá el suyo.
   if (total === 0 && open && review.error) return <Status s={review}>{() => null}</Status>;
 
-  // Los avisos van siempre en el mismo sitio: al resolver lo último, «Deshacer» no pierde el foco.
+  // Con una decisión abierta, los avisos van en su hoja (el foco no sale de ella); si no, aquí.
   return (
     <>
       {abierta === null && avisos}

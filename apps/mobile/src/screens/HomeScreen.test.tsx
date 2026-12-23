@@ -663,6 +663,7 @@ describe("Inicio en tres zonas (024): saldo con sus cuentas, gasto del mes y pr�
     fireEvent.click(await screen.findByLabelText(/^Resto del gasto:/));
     fireEvent.click(await screen.findByLabelText(/^Comida:/));
     fireEvent.click(screen.getByLabelText(/^CENA INVENTADA, 8 nov/));
+    fireEvent.click(await screen.findByRole("button", { name: "Análisis" }));
     fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await screen.findByTestId("hoja-hecho");
     expect(cargar).toHaveBeenCalledTimes(1);
