@@ -63,88 +63,72 @@ export function BarraPagado({ pct, label }: { pct: number; label?: string }) {
   );
 }
 
-const go = (href: string) => {
-  window.location.hash = href;
-};
-
-/** Una tarjeta por préstamo (013: lisa, sin cristal dentro del cristal de «Debo»): lo que queda, lo pagado y cuándo acaba. Es un botón que abre su ficha. */
-function TarjetaPrestamo({ loan }: { loan: LoanSummary }) {
+/**
+ * Una fila por préstamo (024: sin caja dentro de la caja): lo que debes a la derecha y, debajo, lo
+ * pagado y cuándo acaba. Lleva a su ficha.
+ */
+function FilaPrestamo({ loan }: { loan: LoanSummary }) {
   const debt = myDebt(loan);
   return (
-    <button
-      type="button"
-      className="prestamo t"
-      onClick={() => go(`#/prestamo/${encodeURIComponent(loan.id)}`)}
-    >
-      <span className="p-cab">
-        <span className="p-nombre" title={loan.name}>
+    <a className="fila-d fila-prestamo t" href={`#/prestamo/${encodeURIComponent(loan.id)}`}>
+      <span className="ico">
+        <Icono name="receipt_long" />
+      </span>
+      <div>
+        <span className="n" title={loan.name}>
           {loan.name}
         </span>
-        <span className="p-sub">
+        <span className="s">
           {loan.lender}
           {loan.sharePct < 100 ? ` · ${loanTexts.share(loan.sharePct)}` : ""}
         </span>
-      </span>
+      </div>
       {debt ? (
         <>
-          <span className="p-cifra">{minus(debt.cents)}</span>
-          {debt.of && <span className="p-fin">{debt.of}</span>}
-          <BarraPagado pct={loan.paidPct} />
-          <span className="p-fin">
-            {loanTexts.left(loan.installmentsLeft)}
-            {loan.endsOn ? ` · ${loanTexts.ends(loan.endsOn)}` : ""}
-          </span>
+          <div className="v">
+            {minus(debt.cents)}
+            {debt.of && <span className="s">{debt.of}</span>}
+          </div>
+          <div className="fila-pie">
+            <BarraPagado pct={loan.paidPct} />
+            <span className="s">
+              {loanTexts.left(loan.installmentsLeft)}
+              {loan.endsOn ? ` · ${loanTexts.ends(loan.endsOn)}` : ""}
+            </span>
+          </div>
         </>
       ) : (
-        <span className="p-fin">
+        <span className="s fila-pie">
           Aún no me has dicho cuánto queda por pagar. Este préstamo no cuenta en Debo.
         </span>
       )}
-    </button>
+    </a>
   );
 }
 
-/** La vivienda y su hipoteca (P9): lo que queda, lo que ya es tuyo y la barra con su palabra. */
+/**
+ * Lo que ya es tuyo de la vivienda (P9), con su barra y su palabra. La hipoteca no se repite aquí:
+ * sale una sola vez, en «Debo» (024).
+ */
 function VidaVivienda({ item, loans }: { item: NetWorthItem; loans: readonly LoanSummary[] }) {
-  const named = loans.filter((l) => item.loanIds.includes(l.id));
   if (item.ownedMissing === "LOAN" && loans.length === 0) return null;
   if (item.ownedMissing !== null) {
     return (
-      <div className="vivienda-suya" data-estado={item.ownedMissing}>
-        <p className="muted">{loanTexts.homeMissing[item.ownedMissing]}</p>
-        {named.map((l) => (
-          <Pildora key={l.id} mini href={`#/prestamo/${encodeURIComponent(l.id)}`}>
-            {loanTexts.loanLink}: {l.name}
-          </Pildora>
-        ))}
-      </div>
+      <p className="muted small fila-pie" data-estado={item.ownedMissing}>
+        {loanTexts.homeMissing[item.ownedMissing]}
+      </p>
     );
   }
+  const cents = item.ownedCents ?? 0;
   return (
-    <div className="vivienda-suya" data-estado="OK">
-      <dl className="v-partes">
-        <div>
-          <dt>{loanTexts.homeLeft}</dt>
-          <dd>{minus(item.linkedPendingCents ?? 0)}</dd>
-        </div>
-        <div>
-          <dt className="ex-tit">
-            {loanTexts.homeOwned}
-            <Explica e={explainOwned(item)} />
-          </dt>
-          <dd>
-            {item.ownedCents !== null && item.ownedCents < 0
-              ? minus(-item.ownedCents)
-              : plus(item.ownedCents ?? 0)}
-          </dd>
-        </div>
-      </dl>
+    <div className="fila-pie" data-estado="OK">
+      <p className="ex-tit suyo">
+        <span>
+          {loanTexts.homeOwned} <b>{signed(cents)}</b>
+        </span>
+        <Explica e={explainOwned(item)} />
+      </p>
       <BarraPagado pct={item.ownedPct ?? 0} label={loanTexts.owned(item.ownedPct ?? 0)} />
-      {named.map((l) => (
-        <Pildora key={l.id} mini href={`#/prestamo/${encodeURIComponent(l.id)}`}>
-          {loanTexts.loanLink}: {l.name}
-        </Pildora>
-      ))}
     </div>
   );
 }
@@ -159,30 +143,28 @@ function FilaTengo({ item, loans }: { item: NetWorthItem; loans: readonly LoanSu
         : item.kind === "FUND"
           ? "#/patrimonio/inversion"
           : null;
-  const sub = subTengo(item);
-  return (
-    <div className="fila-d fila-tengo">
+  const valor = item.valueCents === null ? (link ? "Poner el valor" : "") : plus(item.valueCents);
+  const dentro = (
+    <>
       <span className="ico">
         <Icono name={item.kind === "FUND" ? "monitoring" : "account_balance"} />
       </span>
       <div>
-        <div className="n">{item.name}</div>
-        <div className="s">{sub}</div>
+        <span className="n">{item.name}</span>
+        <span className="s">{subTengo(item)}</span>
       </div>
-      <div className="v">
-        {item.valueCents === null
-          ? link && (
-              <Pildora mini variante="prim" href={link}>
-                Poner el valor
-              </Pildora>
-            )
-          : plus(item.valueCents)}
-        {item.valueCents !== null && link && (
-          <Pildora mini href={link} aria-label={`Ver ${item.name}`}>
-            Ver
-          </Pildora>
-        )}
-      </div>
+      <span className={item.valueCents === null ? "v enlace-v" : "v"}>{valor}</span>
+    </>
+  );
+  return (
+    <div className="fila-tengo">
+      {link ? (
+        <a className="fila-d t" href={link}>
+          {dentro}
+        </a>
+      ) : (
+        <div className="fila-d">{dentro}</div>
+      )}
       {item.kind === "HOME" && <VidaVivienda item={item} loans={loans} />}
     </div>
   );
@@ -230,7 +212,7 @@ function ZonaCuentas({
           {rows.map((a) => (
             <a
               key={a.id}
-              className="fila-d fila-cuenta t"
+              className="fila-d t"
               href={`#/movimientos?cuenta=${encodeURIComponent(a.id)}`}
               data-testid="cuenta-patrimonio"
             >
@@ -304,9 +286,9 @@ function ZonaDebo({ w }: { w: NetWorthResponse }) {
           {TEXTS.noDebts}
         </Empty>
       ) : (
-        <div className="prestamos">
+        <div className="filas">
           {w.loans.map((l) => (
-            <TarjetaPrestamo key={l.id} loan={l} />
+            <FilaPrestamo key={l.id} loan={l} />
           ))}
           {w.paidOff.length > 0 && (
             <details className="pagados">
@@ -316,15 +298,12 @@ function ZonaDebo({ w }: { w: NetWorthResponse }) {
                   : `${w.paidOff.length} préstamos pagados`}
               </summary>
               {w.paidOff.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  className="pagado-fila"
-                  onClick={() => go(`#/prestamo/${encodeURIComponent(l.id)}`)}
-                >
-                  <Icono name="check" size={18} />
-                  {l.name} · pagado
-                </button>
+                <a key={l.id} className="fila-d t" href={`#/prestamo/${encodeURIComponent(l.id)}`}>
+                  <span className="ico">
+                    <Icono name="check" />
+                  </span>
+                  <span className="n">{l.name} · pagado</span>
+                </a>
               ))}
             </details>
           )}
@@ -406,7 +385,7 @@ function Ready({
 
 /**
  * Patrimonio (encargo 006; 013): el neto arriba, en cristal con su halo, y tres zonas: «Cuentas»
- * (cada una lleva a sus movimientos), «Inversiones» (el fondo abre su página) y «Debo» (una tarjeta
+ * (cada una lleva a sus movimientos), «Inversiones» (cada una abre su ficha) y «Debo» (una fila
  * por préstamo). Lo que no tiene dato dice que falta, nunca pone 0 €.
  */
 export function Worth() {

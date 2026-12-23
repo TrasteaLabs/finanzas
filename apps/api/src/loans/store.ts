@@ -163,6 +163,77 @@ export function saveLoan(db: Db, loan: LoanRow, tiers: readonly FeeTier[]): void
   });
 }
 
+/**
+ * Guarda el nombre, el concepto y el día de cobro (024). La cuenta de deuda y la categoría que se
+ * crearon con el préstamo llevan su nombre: si siguen llamándose igual, cambian con él.
+ */
+export function updateLoan(db: Db, loan: LoanRow, oldName: string): void {
+  const t = loan.terms;
+  db.prepare(
+    `UPDATE loans SET name = ?, concept_pattern = ?, first_due_on = ?, due_rule = ?, due_day = ?
+     WHERE id = ?`,
+  ).run(loan.name, loan.conceptPattern, t.firstDueOn, t.dueRule, t.dueDay, loan.id);
+  if (loan.name === oldName) return;
+  db.prepare("UPDATE accounts SET name = ? WHERE id = ? AND name = ?").run(
+    loan.name,
+    loan.accountId,
+    oldName,
+  );
+  db.prepare("UPDATE categories SET name = ? WHERE id = ? AND name = ?").run(
+    loan.name,
+    loan.categoryId,
+    oldName,
+  );
+}
+
+/** Las cuotas ya reconocidas, con el día en que se cobraron. */
+export function installmentPayments(
+  db: Db,
+  loanId: string,
+): Array<{ installment: number; on: string }> {
+  return db
+    .prepare(
+      `SELECT p.installment AS installment, COALESCE(e.settled_date, substr(e.occurred_at, 1, 10)) AS "on"
+       FROM loan_payments p JOIN journal_entries e ON e.id = p.entry_id
+       WHERE p.loan_id = ? AND p.kind = 'INSTALLMENT' AND p.installment IS NOT NULL`,
+    )
+    .all(loanId) as Array<{ installment: number; on: string }>;
+}
+
+/**
+ * Las fechas de las cuotas pasan de `before` a `after` (mismo orden) en lo ya apuntado: los pagos,
+ * los cambios de tipo y los avisos resueltos de «no ha llegado». Los que seguían abiertos se quitan:
+ * quien llama vuelve a buscarlos con las fechas nuevas.
+ */
+export function moveDueDates(
+  db: Db,
+  loanId: string,
+  before: readonly string[],
+  after: readonly string[],
+): void {
+  db.prepare(
+    "DELETE FROM loan_review_items WHERE loan_id = ? AND kind = 'MISSED' AND status = 'OPEN'",
+  ).run(loanId);
+  const items = db
+    .prepare("SELECT id, due_on FROM loan_review_items WHERE loan_id = ? AND kind = 'MISSED'")
+    .all(loanId) as Array<{ id: string; due_on: string }>;
+  const moveItem = db.prepare("UPDATE loan_review_items SET due_on = ? WHERE id = ?");
+  for (const item of items) {
+    const on = after[before.indexOf(item.due_on)];
+    if (on !== undefined) moveItem.run(on, item.id);
+  }
+  const movePayment = db.prepare(
+    "UPDATE loan_payments SET due_on = ? WHERE loan_id = ? AND kind = 'INSTALLMENT' AND installment = ?",
+  );
+  const moveRate = db.prepare(
+    "UPDATE loan_events SET effective_on = ? WHERE loan_id = ? AND kind = 'RATE_CHANGE' AND installment = ?",
+  );
+  after.forEach((on, i) => {
+    movePayment.run(on, loanId, i + 1);
+    moveRate.run(on, loanId, i + 1);
+  });
+}
+
 /** Da el préstamo por pagado el día `closedOn`, o lo reabre con `null`. */
 export function closeLoan(db: Db, id: string, closedOn: string | null): void {
   db.prepare("UPDATE loans SET closed_on = ? WHERE id = ?").run(closedOn, id);

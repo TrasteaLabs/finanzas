@@ -447,7 +447,6 @@ export const loanTexts = {
   homeSwitch: "Esta deuda es de la vivienda",
   homeSwitchHelp: "La tarjeta de la vivienda en Patrimonio enseñará cuánto es ya tuyo.",
   homeLink: "Ver la vivienda",
-  loanLink: "Ver la hipoteca",
   calc: (app: number, you: number) =>
     `la app calculaba ${formatCents(app)}; tú dices ${formatCents(you)}`,
 } as const;

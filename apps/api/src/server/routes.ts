@@ -26,6 +26,8 @@ import {
   CreateBillRequest,
   DismissProposalRequest,
   DryRunResult,
+  EditLoanRequest,
+  EditLoanResult,
   FundResponse,
   GoalInput,
   GoalMove,
@@ -235,6 +237,7 @@ import type { Manifest } from "../import/manifest";
 import { ignoreNotification, ingestEvents, ingestStatus, reprocessWaiting } from "../ingest/ingest";
 import { changeRate, createLoan, previewLoan, setBalance } from "../loans/create";
 import { listLoanSummaries, loanDetail, simulateLoan } from "../loans/detail";
+import { editLoan } from "../loans/edit";
 import { backupDatabase, databaseDir } from "../loans/reclassify";
 import { resolveLoanItem, undoLoanItem } from "../loans/review";
 import { getLoan, setSecuresHome } from "../loans/store";
@@ -875,6 +878,21 @@ export function registerRoutes(app: Hono, deps: RouteDeps): void {
       LoanDetail,
       tx(() => createLoan(db, input, loanContext())),
       201,
+    );
+  });
+  app.patch("/api/loans/:id", async (c) => {
+    const id = c.req.param("id");
+    const request = await jsonBody(c, EditLoanRequest);
+    // Como en el alta: si va a convertir cargos en cuotas, antes una copia (fuera de la transacción).
+    const dir = databaseDir(db);
+    if (request.confirm && dir !== undefined) {
+      const seen = editLoan(db, id, { ...request, confirm: false }, loanContext());
+      if (seen.matchedPayments > 0) backupDatabase(db, dir, now());
+    }
+    return reply(
+      c,
+      EditLoanResult,
+      tx(() => editLoan(db, id, request, loanContext())),
     );
   });
   app.post("/api/loans/:id/rate", async (c) => {

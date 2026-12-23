@@ -118,7 +118,7 @@ export function worthLine(w: NetWorthResponse): string[] {
   ].filter((x): x is string => x !== null);
 }
 
-/** La frase de una tarjeta de préstamo: lo que queda, lo pagado y cuándo acaba (para el lector de pantalla). */
+/** La frase de la fila de un préstamo: lo que queda, lo pagado y cuándo acaba (para el lector de pantalla). */
 export function loanLabel(l: LoanSummary): string {
   const debt = myDebt(l);
   if (debt === null) {
@@ -136,84 +136,64 @@ export function loanLabel(l: LoanSummary): string {
     .join(", ");
 }
 
-function TarjetaPrestamo({ loan, onPress }: { loan: LoanSummary; onPress: () => void }) {
-  const t = useTema();
-  const tx = texto(t);
+/** Un préstamo (024): una fila más, con lo devuelto y cuándo acaba debajo; abre su ficha. */
+function FilaPrestamo({ loan, onPress }: { loan: LoanSummary; onPress: () => void }) {
+  const tx = texto(useTema());
   const debt = myDebt(loan);
+  const share = loan.sharePct < 100 ? ` · ${loanTexts.share(loan.sharePct)}` : "";
   return (
-    <Tocable
-      onPress={onPress}
-      accessibilityLabel={spoken(loanLabel(loan))}
-      style={[styles.prestamo, { backgroundColor: t.c.chip }]}
-    >
-      <Text style={tx.fuerte} numberOfLines={1}>
-        {loan.name}
-      </Text>
-      <Text style={tx.sub} numberOfLines={1}>
-        {loan.lender}
-        {loan.sharePct < 100 ? ` · ${loanTexts.share(loan.sharePct)}` : ""}
-      </Text>
-      {debt === null ? (
-        <Text style={tx.sub}>
-          Aún no me has dicho cuánto queda por pagar. Este préstamo no cuenta en Debo.
-        </Text>
-      ) : (
-        <>
-          <Text style={tx.pantalla}>{minus(debt.cents)}</Text>
-          {debt.of && <Text style={tx.sub}>{debt.of}</Text>}
-          <BarraPagado pct={loan.paidPct} />
+    <Tocable onPress={onPress} accessibilityLabel={spoken(loanLabel(loan))} style={styles.prestamo}>
+      <FilaDato
+        icono="receipt_long"
+        nombre={loan.name}
+        sub={[`${loan.lender}${share}`, debt?.of].filter(Boolean).join(" · ")}
+        lineasSub={2}
+        {...(debt === null ? {} : { importe: minus(debt.cents) })}
+      />
+      <View style={styles.bajoFila}>
+        {debt === null ? (
           <Text style={tx.sub}>
-            {loanTexts.left(loan.installmentsLeft)}
-            {loan.endsOn ? ` · ${loanTexts.ends(loan.endsOn)}` : ""}
+            Aún no me has dicho cuánto queda por pagar. Este préstamo no cuenta en Debo.
           </Text>
-        </>
-      )}
+        ) : (
+          <>
+            <BarraPagado pct={loan.paidPct} />
+            <Text style={tx.sub}>
+              {loanTexts.left(loan.installmentsLeft)}
+              {loan.endsOn ? ` · ${loanTexts.ends(loan.endsOn)}` : ""}
+            </Text>
+          </>
+        )}
+      </View>
     </Tocable>
   );
 }
 
-/** Lo que dice el lector de pantalla de la vivienda con su hipoteca: valor, lo que queda y lo que ya es tuyo. */
-export function homeLabel(item: NetWorthItem): string {
-  if (item.ownedMissing !== null) return loanTexts.homeMissing[item.ownedMissing];
-  return [
-    `${loanTexts.homeLeft} ${formatEuros(item.linkedPendingCents ?? 0)}`,
-    `${loanTexts.homeOwned} ${formatEuros(item.ownedCents ?? 0)}`,
-    loanTexts.owned(item.ownedPct ?? 0),
-  ].join(", ");
-}
-
-/** La hipoteca de la vivienda (P9): solo lectura; vincularla se hace en la web del PC. */
+/**
+ * Lo que ya es tuyo de la vivienda (P9), con su barra. La hipoteca sale una sola vez, en «Debo»
+ * (024); vincularla se hace en la web del PC.
+ */
 function VidaVivienda({
   item,
   loans,
-  onFicha,
   onExplica,
 }: {
   item: NetWorthItem;
   loans: readonly LoanSummary[];
-  onFicha: (id: string) => void;
   onExplica: (e: Explanation) => void;
 }) {
   const tx = texto(useTema());
   const suyo = explainOwned(item);
   if (item.ownedMissing === "LOAN" && loans.length === 0) return null;
-  const named = loans.filter((l) => item.loanIds.includes(l.id));
   return (
-    <View style={styles.vivienda} testID="vivienda-suya">
+    <View style={styles.bajoFila} testID="vivienda-suya">
       {item.ownedMissing !== null ? (
         <Text style={tx.sub}>{loanTexts.homeMissing[item.ownedMissing]}</Text>
       ) : (
         <>
           <FilaDato
-            icono="receipt_long"
-            nombre={loanTexts.homeLeft}
-            importe={minus(item.linkedPendingCents ?? 0)}
-            lineas={2}
-          />
-          <FilaDato
-            icono="check"
             nombre={loanTexts.homeOwned}
-            importe={plus(item.ownedCents ?? 0)}
+            importe={signed(item.ownedCents ?? 0)}
             {...(suyo ? { onPress: () => onExplica(suyo) } : {})}
           />
           <BarraPagado
@@ -223,13 +203,6 @@ function VidaVivienda({
           />
         </>
       )}
-      {named.map((l) => (
-        <Pildora
-          key={l.id}
-          label={`${loanTexts.loanLink}: ${l.name}`}
-          onPress={() => onFicha(l.id)}
-        />
-      ))}
     </View>
   );
 }
@@ -237,12 +210,10 @@ function VidaVivienda({
 function FilaTengo({
   item,
   loans,
-  onFicha,
   onExplica = () => undefined,
 }: {
   item: NetWorthItem;
   loans: readonly LoanSummary[];
-  onFicha: (id: string) => void;
   onExplica?: (e: Explanation) => void;
 }) {
   const sub = subTengo(item);
@@ -261,7 +232,7 @@ function FilaTengo({
   return (
     <>
       {fila}
-      <VidaVivienda item={item} loans={loans} onFicha={onFicha} onExplica={onExplica} />
+      <VidaVivienda item={item} loans={loans} onExplica={onExplica} />
     </>
   );
 }
@@ -295,12 +266,10 @@ export function accountSub(a: AccountSummary): string {
 function ZonaCuentas({
   w,
   cuentas,
-  onFicha,
   onCuenta,
 }: {
   w: NetWorthResponse;
   cuentas: readonly AccountSummary[] | null;
-  onFicha: (id: string) => void;
   onCuenta: ((id: string) => void) | undefined;
 }) {
   const item = w.assets.find((a) => a.kind === "ACCOUNTS");
@@ -310,14 +279,14 @@ function ZonaCuentas({
   return (
     <Cristal titulo={total == null ? "Cuentas" : `Cuentas  ${plus(total)}`}>
       {filas === null
-        ? item && <FilaTengo item={item} loans={[]} onFicha={onFicha} />
+        ? item && <FilaTengo item={item} loans={[]} />
         : filas.map((a) => (
             <FilaDato
               key={a.id}
               icono="account_balance"
               nombre={a.name}
               sub={accountSub(a)}
-              lineasSub={2}
+              lineasSub={3}
               importe={a.setup?.pending ? "" : signed(a.projection?.cents ?? a.balanceCents)}
               {...(onCuenta ? { onPress: () => onCuenta(a.id) } : {})}
             />
@@ -329,11 +298,9 @@ function ZonaCuentas({
 /** «Inversiones» (o «Inversiones y vivienda»): el fondo, los PIAS y la vivienda. */
 function ZonaInversiones({
   w,
-  onFicha,
   onExplica,
 }: {
   w: NetWorthResponse;
-  onFicha: (id: string) => void;
   onExplica: (e: Explanation) => void;
 }) {
   const tx = texto(useTema());
@@ -346,13 +313,7 @@ function ZonaInversiones({
   return (
     <Cristal titulo={`${titulo}  ${plus(total)}`}>
       {inversiones.map((a) => (
-        <FilaTengo
-          key={a.id}
-          item={a}
-          loans={[...w.loans, ...w.paidOff]}
-          onFicha={onFicha}
-          onExplica={onExplica}
-        />
+        <FilaTengo key={a.id} item={a} loans={[...w.loans, ...w.paidOff]} onExplica={onExplica} />
       ))}
       {inversiones.some((a) => a.valueCents === null) && (
         <Text style={tx.pie}>
@@ -382,7 +343,7 @@ function Cargando() {
 
 /**
  * Patrimonio en el móvil (encargo 006, P6; H13; 013): el neto con su referencia y tres zonas:
- * «Cuentas» (una fila por cuenta), «Inversiones» y «Debo» (una tarjeta por préstamo, abre su ficha). Dar de alta un préstamo o poner un valor se hace
+ * «Cuentas» (una fila por cuenta), «Inversiones» y «Debo» (una fila por préstamo, abre su ficha). Dar de alta un préstamo o poner un valor se hace
  * en la web del PC. Lo que no tiene dato dice que falta, nunca pone 0 €.
  */
 export function WorthScreen({
@@ -525,8 +486,8 @@ export function WorthScreen({
               </View>
             </Cristal>
 
-            <ZonaCuentas w={w} cuentas={cuentas} onFicha={onFicha} onCuenta={onCuenta} />
-            <ZonaInversiones w={w} onFicha={onFicha} onExplica={setExplica} />
+            <ZonaCuentas w={w} cuentas={cuentas} onCuenta={onCuenta} />
+            <ZonaInversiones w={w} onExplica={setExplica} />
             <View testID="zona-debo" onLayout={(e) => alColocarDebo(e.nativeEvent.layout.y)}>
               <Cristal titulo={`${TEXTS.owe}  ${minus(w.debtsCents)}`}>
                 {w.missingPending.length > 0 && (
@@ -544,7 +505,7 @@ export function WorthScreen({
                 ) : (
                   <View style={styles.prestamos}>
                     {w.loans.map((l) => (
-                      <TarjetaPrestamo key={l.id} loan={l} onPress={() => onFicha(l.id)} />
+                      <FilaPrestamo key={l.id} loan={l} onPress={() => onFicha(l.id)} />
                     ))}
                     {w.paidOff.length > 0 && (
                       <Text style={tx.sub}>
@@ -588,9 +549,10 @@ const styles = StyleSheet.create({
   cargando: { gap: HUECO.entre },
   centrado: { textAlign: "center", maxWidth: 320 },
   prestamos: { gap: 12 },
-  prestamo: { borderRadius: RADIO.tarjeta, padding: 16, gap: 8, minHeight: 48 },
+  prestamo: { borderRadius: RADIO.fila, minHeight: 48 },
   pagado: { gap: 6 },
-  vivienda: { gap: 8, paddingLeft: 44 },
+  /** Bajo una fila, a la altura de su nombre (icono de 34 + hueco de 12). */
+  bajoFila: { gap: 6, paddingLeft: 46, paddingBottom: 6 },
   pista: { height: 8, borderRadius: 4, overflow: "hidden" },
   relleno: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 4 },
 });

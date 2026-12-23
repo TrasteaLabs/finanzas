@@ -21,6 +21,8 @@ import {
   BillProposal,
   BillsMonth,
   type CreateBillRequest,
+  type EditLoanRequest,
+  EditLoanResult,
   FundResponse,
   type GoalInput,
   type GoalPatch,
@@ -278,6 +280,11 @@ export function previewLoan(api: Api, input: z.input<typeof LoanInput>) {
 /** Da de alta un préstamo y devuelve su ficha (`POST /api/loans`). */
 export function createLoan(api: Api, input: z.input<typeof LoanInput>) {
   return api.send("POST", "/api/loans", LoanDetail, input);
+}
+
+/** Corrige nombre, concepto o día de cobro (024); sin `confirm`, solo la vista previa. */
+export function editLoan(api: Api, id: string, request: z.input<typeof EditLoanRequest>) {
+  return api.send("PATCH", `/api/loans/${encodeURIComponent(id)}`, EditLoanResult, request);
 }
 
 /** Cambia el tipo aplicado desde una cuota; sin `confirm`, solo la vista previa. */

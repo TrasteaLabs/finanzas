@@ -215,6 +215,8 @@ export const LoanDetail = LoanSummary.extend({
   compensation: LoanCompensation.nullable().default(null),
   interestPaidCents: Cents,
   interestLeftCents: Cents,
+  /** El texto que reconoce sus cargos (024); un servidor de antes no lo manda. */
+  conceptPattern: z.string().optional(),
 });
 export type LoanDetail = z.infer<typeof LoanDetail>;
 
@@ -234,6 +236,42 @@ export const RateChangeResult = z.object({
   applied: z.boolean(),
 });
 export type RateChangeResult = z.infer<typeof RateChangeResult>;
+
+/**
+ * `PATCH /api/loans/:id` (024): corregir el nombre, el texto que reconoce sus cargos o el día de
+ * cobro. Sin `confirm`, solo la vista previa.
+ */
+export const EditLoanRequest = z
+  .strictObject({
+    name: Name.optional(),
+    conceptPattern: Name.optional(),
+    due: z
+      .object({ rule: DueRule, day: z.int().min(1).max(31).nullable() })
+      .refine((d) => d.rule === "EOM" || d.day !== null, {
+        message: "Con cobro en un día fijo hay que decir el día",
+        path: ["day"],
+      })
+      .optional(),
+    confirm: z.boolean().default(false),
+  })
+  .refine((r) => r.name !== undefined || r.conceptPattern !== undefined || r.due !== undefined, {
+    message: "Hay que cambiar algo: el nombre, el concepto o el día de cobro",
+  });
+export type EditLoanRequest = z.infer<typeof EditLoanRequest>;
+
+const LoanDates = z.object({
+  nextOn: z.iso.date().nullable(),
+  endsOn: z.iso.date().nullable(),
+});
+
+/** Cómo quedan la próxima cuota y la última, y cuántos cargos ya importados pasan a ser cuotas. */
+export const EditLoanResult = z.object({
+  before: LoanDates,
+  after: LoanDates,
+  matchedPayments: z.int().min(0),
+  applied: z.boolean(),
+});
+export type EditLoanResult = z.infer<typeof EditLoanResult>;
 
 /** Ajuste del saldo pendiente (H1): sin `confirm`, solo la diferencia. */
 export const BalanceSetRequest = z.object({

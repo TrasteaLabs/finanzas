@@ -151,7 +151,8 @@ describe("LoanNew: dar de alta un préstamo", () => {
       statedPending: { on: "2026-10-31", cents: 720_000 },
     });
     await user.click(screen.getByRole("button", { name: "Guardar el préstamo" }));
-    expect(await screen.findByText(/Préstamo guardado/)).toBeTruthy();
+    // Al guardar se abre su ficha (024).
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/prestamo\/.+/));
     const saved = calls.find((c) => c.key === "POST /api/loans");
     const body = saved?.body as { statedPending: { cents: number } };
     expect(body.statedPending.cents).toBe(720_000);
@@ -170,7 +171,7 @@ describe("LoanNew: dar de alta un préstamo", () => {
       screen.getByRole("button", { name: "Usar el de la app" }).getAttribute("aria-pressed"),
     ).toBe("true");
     await user.click(screen.getByRole("button", { name: "Guardar el préstamo" }));
-    await screen.findByText(/Préstamo guardado/);
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/prestamo\/.+/));
     const saved = calls.find((c) => c.key === "POST /api/loans");
     const body = saved?.body as { statedPending: { cents: number } };
     expect(body.statedPending.cents).toBe(710_806);

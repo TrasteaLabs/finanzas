@@ -138,6 +138,7 @@ export function loanDetail(db: Db, id: string, today: string): LoanDetail {
     compensation: compensationOf(db, loan),
     interestPaidCents: sumInterest(rows.filter((r) => r.paid)),
     interestLeftCents: sumInterest(rows.filter((r) => !r.paid)),
+    conceptPattern: loan.conceptPattern,
   };
 }
 

@@ -3,7 +3,7 @@ import { AccessibilityInfo, AppState } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { patrimonio, prestamo } from "../home/fixtures";
 import type { Result } from "../http";
-import { homeLabel, loanLabel, minus, plus, WorthScreen, worthLine } from "./WorthScreen";
+import { loanLabel, minus, plus, WorthScreen, worthLine } from "./WorthScreen";
 
 // Lo nativo que no existe en el navegador: sin desenfoque ni háptica en los tests.
 vi.mock("expo-blur", () => ({
@@ -88,7 +88,7 @@ describe("ayudas de Patrimonio", () => {
     );
   });
 
-  it("el content-desc de una tarjeta de préstamo la lee entera; sin saldo, lo dice", () => {
+  it("el content-desc de una fila de préstamo la lee entera; sin saldo, lo dice", () => {
     const frase = plain(loanLabel(prestamo() as never));
     expect(frase).toContain("Hipoteca de prueba, debes 142.518 €");
     expect(frase).toContain("Devuelto el 15 %");
@@ -136,7 +136,7 @@ describe("WorthScreen: Patrimonio en el móvil (H13, H15)", () => {
     expect(barra.getAttribute("role")).toBe("progressbar");
   });
 
-  it("tocar una tarjeta de préstamo abre su ficha", async () => {
+  it("tocar una fila de préstamo abre su ficha", async () => {
     const { onFicha } = await pintar(async () => ok(patrimonio()));
     fireEvent.click(await screen.findByLabelText(/Hipoteca de prueba, debes/));
     expect(onFicha).toHaveBeenCalledWith("hipoteca");
@@ -291,12 +291,14 @@ const conVivienda = (
 };
 
 describe("WorthScreen: la vivienda y su hipoteca (P9)", () => {
-  it("enseña lo que queda, lo que ya es tuyo y la barra con su palabra y su content-desc", async () => {
+  it("enseña lo que ya es tuyo y la barra con su palabra y su content-desc", async () => {
     await pintar(async () => ok(conVivienda()));
     await waitFor(() => screen.getByTestId("barra-vivienda"));
-    expect(hasText("Queda de hipoteca").length).toBeGreaterThan(0);
+    // La hipoteca, una sola vez: en Debo (024).
+    expect(screen.queryByText("Queda de hipoteca")).toBeNull();
+    expect(screen.queryByText(/Ver la hipoteca/)).toBeNull();
     expect(hasText("Ya es tuyo").length).toBeGreaterThan(0);
-    expect(hasText("−142.518 €").length).toBeGreaterThan(0);
+    expect(hasText("−142.518 €").length).toBe(1);
     expect(hasText("+57.482 €").length).toBeGreaterThan(0);
     expect(hasText("ya es tuyo el 29 %").length).toBeGreaterThan(0);
     const barra = screen.getByTestId("barra-vivienda");
@@ -306,24 +308,6 @@ describe("WorthScreen: la vivienda y su hipoteca (P9)", () => {
     expect(plain(screen.getByTestId("barra-pagado").getAttribute("aria-label"))).toBe(
       "Devuelto el 15 %",
     );
-  });
-
-  it("enlaza a la ficha de la hipoteca", async () => {
-    const { onFicha } = await pintar(async () => ok(conVivienda()));
-    fireEvent.click(await screen.findByText("Ver la hipoteca: Hipoteca de prueba"));
-    expect(onFicha).toHaveBeenCalledWith("hipoteca");
-  });
-
-  it("la frase para el lector de pantalla y lo que falta, sin 0 €", () => {
-    const home = (over: Record<string, unknown>) =>
-      conVivienda(over).assets.find((a) => a.kind === "HOME") as never;
-    const frase = plain(homeLabel(home({})));
-    expect(frase).toContain("Queda de hipoteca 142.518 €");
-    expect(frase).toContain("Ya es tuyo 57.482 €");
-    expect(frase).toContain("ya es tuyo el 29 %");
-    expect(homeLabel(home({ ownedMissing: "VALUE" }))).toMatch(/Pon cuánto vale la vivienda/);
-    expect(homeLabel(home({ ownedMissing: "PENDING" }))).toMatch(/cuánto queda de la hipoteca/);
-    expect(homeLabel(home({ ownedMissing: "LOAN" }))).toMatch(/Marca cuál de tus deudas/);
   });
 
   it("sin saldo, sin valor o sin deuda vinculada dice qué falta y no dibuja barra", async () => {

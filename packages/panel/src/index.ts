@@ -251,6 +251,7 @@ export {
   homeShareText,
   myDebt,
   NO_PREVIOUS,
+  valueChange,
 } from "./patrimonio";
 export { type PeriodData, periodLabel, periodNote, periodRange, periodShort } from "./period";
 export {

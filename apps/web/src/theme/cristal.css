@@ -468,6 +468,10 @@ button.item {
     margin-left: 0;
     padding: 16px 16px 96px;
   }
+  /* Una hoja abierta va por encima de la tira de arriba: si no, le tapa el título y la ✕. */
+  .vista:has(.hoja) {
+    z-index: 4;
+  }
 }
 
 /* ---------- Piezas ---------- */
@@ -553,12 +557,10 @@ button.item {
  * pseudo-elemento transparente amplía 4 px arriba y abajo lo que se toca (32 → 40).
  */
 .pildora.mini,
-.pagado-fila,
 button.enlace {
   position: relative;
 }
 .pildora.mini::after,
-.pagado-fila::after,
 button.enlace::after {
   content: "";
   position: absolute;
@@ -1313,7 +1315,6 @@ button.prestamo {
 .pagados {
   grid-column: 1 / -1;
 }
-.pagado-fila,
 button.enlace {
   height: auto;
   padding: 0;
@@ -1330,35 +1331,126 @@ button.enlace {
 .p-alta {
   margin-top: 12px;
 }
-.fila-tengo .v {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: flex-end;
-}
-.vivienda-suya {
-  grid-column: 1 / -1;
+/* Las filas de Patrimonio (024): un préstamo o la vivienda llevan debajo su barra y su texto. */
+.fila-prestamo > .fila-pie,
+.fila-tengo > .fila-pie {
   display: grid;
-  gap: 8px;
-  padding-top: 8px;
-}
-.vivienda-suya .v-partes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: 6px;
   margin: 0;
 }
-.vivienda-suya .v-partes dt {
+.fila-prestamo > .fila-pie {
+  grid-column: 2 / -1;
+}
+.fila-tengo > .fila-pie {
+  padding: 0 0 12px 44px;
+}
+.fila-tengo + .fila-tengo {
+  border-top: 1px solid var(--line);
+}
+.fila-prestamo .v .s {
+  font-weight: var(--w-bodyMedium);
+}
+.fila-d .s.fila-pie {
+  white-space: normal;
+}
+.enlace-v {
+  text-decoration: underline;
+}
+.suyo {
+  margin: 0;
   font-size: var(--t-bodyMedium);
-  color: var(--ink-2);
+  line-height: var(--l-bodyMedium);
 }
-.vivienda-suya .v-partes dd {
-  margin: 0;
+.suyo b {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.vivienda-suya .muted {
+.pagados {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+/* Las fichas de Patrimonio (024): sus botones, sus hojas por zonas y su historial. */
+.ficha-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.hoja-zona {
+  display: grid;
+  gap: 10px;
+}
+.hoja-zona + .hoja-zona {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.hoja-zona > h3,
+.hoja-zona > p {
   margin: 0;
+}
+.hoja-zona > h3 {
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: var(--w-titleMedium);
+}
+.hoja-zona > .pildora {
+  justify-self: start;
+}
+.hoja .filters > label {
+  flex: 1 1 100%;
+}
+.hoja-zona form:not(.filters) {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.hoja-zona form > .filters {
+  width: 100%;
+}
+.hoja-zona form > p,
+.hoja-zona form.filters {
+  margin: 0;
+}
+.lista-historial {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.lista-historial li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.lista-historial li + li {
+  border-top: 1px solid var(--line);
+}
+.lista-historial .n,
+.lista-historial .s {
+  display: block;
+}
+.lista-historial .n {
+  font-variant-numeric: tabular-nums;
+}
+.lista-historial .n .estado {
+  margin-left: 10px;
+  font-size: var(--t-bodyMedium);
+}
+.lista-historial .s {
+  font-size: var(--t-bodyMedium);
+  line-height: var(--l-bodyMedium);
+  color: var(--ink-2);
+}
+.lista-historial .v {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lista-historial .proxima .n,
+.lista-historial .proxima .v {
+  font-weight: 600;
 }
 .interruptor {
   display: flex;
@@ -1371,6 +1463,10 @@ button.enlace {
   width: 20px;
   height: 20px;
   flex: none;
+}
+/* Con casilla dentro (las fichas): la casilla y su palabra, juntas. */
+label.interruptor {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .t-cab .h-total {
   display: inline-flex;
@@ -1417,20 +1513,6 @@ button.enlace {
   border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
-.detalle-cuota {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 16px;
-  margin: 0 0 12px;
-}
-.detalle-cuota dt {
-  color: var(--ink-2);
-}
-.detalle-cuota dd {
-  margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
 .grafica-ci {
   color: var(--bar);
 }
@@ -1450,9 +1532,6 @@ button.enlace {
   height: 8px;
   border-radius: 50%;
   background: var(--canela, currentColor);
-}
-tr.proxima td {
-  font-weight: 600;
 }
 .selector-dos {
   border: 0;

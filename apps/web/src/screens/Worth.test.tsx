@@ -92,7 +92,7 @@ describe("Worth: Patrimonio", () => {
     expect(screen.getByRole("heading", { name: "Patrimonio neto" })).toBeTruthy();
     expect(screen.getByText(`1.286${NB}€ más que el 31 oct`)).toBeTruthy();
     expect(screen.getByText(/datos de las 07:02/)).toBeTruthy();
-    const card = screen.getByRole("button", { name: /Hipoteca de prueba/ });
+    const card = screen.getByRole("link", { name: /Hipoteca de prueba/ });
     expect(within(card).getByText(`−142.518${NB}€`)).toBeTruthy();
     expect(within(card).getByRole("progressbar", { name: /^Devuelto el 15/ })).toBeTruthy();
     expect(within(card).getByText("Quedan 254 cuotas · acaba el 31 ene 2048")).toBeTruthy();
@@ -109,7 +109,7 @@ describe("Worth: Patrimonio", () => {
       }),
     });
     renderWithApi(<Worth />, api);
-    const card = await screen.findByRole("button", { name: /Hipoteca de prueba/ });
+    const card = await screen.findByRole("link", { name: /Hipoteca de prueba/ });
     expect(within(card).getByText(`−5.000${NB}€`)).toBeTruthy();
     expect(within(card).getByText(`de 10.000${NB}€ en total`)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "De dónde sale: Debo" }));
@@ -122,15 +122,13 @@ describe("Worth: Patrimonio", () => {
     expect(within(hoja).getAllByText(`5.000,00${NB}€`)).toHaveLength(3);
   });
 
-  it("la tarjeta de un préstamo se abre con el teclado y lleva a su ficha", async () => {
-    const user = userEvent.setup();
+  it("la fila de un préstamo es un enlace a su ficha", async () => {
     const { api } = fakeApi({ "GET /api/net-worth": worth() });
     renderWithApi(<Worth />, api);
-    const card = await screen.findByRole("button", { name: /Hipoteca de prueba/ });
+    const card = await screen.findByRole("link", { name: /Hipoteca de prueba/ });
     card.focus();
     expect(document.activeElement).toBe(card);
-    await user.keyboard("{Enter}");
-    expect(window.location.hash).toBe("#/prestamo/hipoteca");
+    expect(card.getAttribute("href")).toBe("#/prestamo/hipoteca");
   });
 
   it("Cuentas e Inversiones llevan «+» y Debo «−»: se entiende sin color", async () => {
@@ -172,9 +170,9 @@ describe("Worth: Patrimonio", () => {
     const link = screen.getAllByRole("link", { name: "Dar de alta un préstamo" })[0];
     expect(link?.getAttribute("href")).toBe("#/prestamo-nuevo");
     expect(screen.getByText("Aún no me has dicho cuánto vale")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Poner el valor" }).getAttribute("href")).toBe(
-      "#/vivienda",
-    );
+    expect(
+      screen.getByRole("link", { name: /Vivienda.*Poner el valor/ }).getAttribute("href"),
+    ).toBe("#/vivienda");
     const inv = screen
       .getByRole("heading", { name: "Inversiones y vivienda" })
       .closest("section") as HTMLElement;
@@ -221,8 +219,9 @@ describe("Worth: Patrimonio", () => {
     renderWithApi(<Worth />, api);
     expect(await screen.findByText(/Hipoteca de prueba, Otro no cuentan en Debo/)).toBeTruthy();
     fireEvent.click(screen.getByText("1 préstamo pagado"));
-    fireEvent.click(screen.getByRole("button", { name: /Coche · pagado/ }));
-    expect(window.location.hash).toBe("#/prestamo/viejo");
+    expect(screen.getByRole("link", { name: /Coche/ }).getAttribute("href")).toBe(
+      "#/prestamo/viejo",
+    );
   });
 
   it("dos pagados lo dice en plural", async () => {
@@ -262,13 +261,13 @@ describe("Worth: Patrimonio", () => {
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
-  it("un nombre larguísimo se corta en la tarjeta, pero el importe no", async () => {
+  it("un nombre larguísimo se corta en su fila, pero el importe no", async () => {
     const name = "Préstamo con un nombre larguísimo que no cabe en una sola línea de la tarjeta";
     const { api } = fakeApi({ "GET /api/net-worth": worth({ loans: [loan({ name })] }) });
     renderWithApi(<Worth />, api);
     const title = await screen.findByTitle(name);
-    expect(title.className).toBe("p-nombre");
-    expect(within(title.closest("button") as HTMLElement).getByText(`−142.518${NB}€`)).toBeTruthy();
+    expect(title.className).toBe("n");
+    expect(within(title.closest("a") as HTMLElement).getByText(`−142.518${NB}€`)).toBeTruthy();
   });
 });
 
@@ -297,12 +296,10 @@ const homeRow = async () =>
   (await screen.findByText("Vivienda")).closest(".fila-tengo") as HTMLElement;
 
 describe("Worth: la vivienda y su hipoteca (P9)", () => {
-  it("enseña lo que queda, lo que ya es tuyo y la barra con su palabra", async () => {
+  it("enseña lo que ya es tuyo y la barra con su palabra", async () => {
     const { api } = fakeApi({ "GET /api/net-worth": homeWith() });
     renderWithApi(<Worth />, api);
     const row = await homeRow();
-    expect(within(row).getByText("Queda de hipoteca")).toBeTruthy();
-    expect(within(row).getByText(`−142.518${NB}€`)).toBeTruthy();
     expect(within(row).getByText("Ya es tuyo")).toBeTruthy();
     expect(within(row).getByText(`+57.482${NB}€`)).toBeTruthy();
     const bar = within(row).getByRole("progressbar", { name: `ya es tuyo el 29${NNBSP}%` });
@@ -310,15 +307,12 @@ describe("Worth: la vivienda y su hipoteca (P9)", () => {
     expect(within(row).getByText(/^ya es tuyo el 29\s%$/)).toBeTruthy();
   });
 
-  it("enlaza a la ficha de la hipoteca, con teclado", async () => {
-    const user = userEvent.setup();
+  it("la hipoteca sale una sola vez, en Debo (024)", async () => {
     const { api } = fakeApi({ "GET /api/net-worth": homeWith() });
     renderWithApi(<Worth />, api);
-    const link = within(await homeRow()).getByRole("link", { name: /Ver la hipoteca/ });
-    link.focus();
-    expect(document.activeElement).toBe(link);
-    expect(link.getAttribute("href")).toBe("#/prestamo/hipoteca");
-    await user.keyboard("{Enter}");
+    const row = await homeRow();
+    expect(row.textContent).not.toMatch(/hipoteca/i);
+    expect(screen.getAllByRole("link", { name: /Hipoteca de prueba/ })).toHaveLength(1);
   });
 
   it("si debes más de lo que vale, lo tuyo lleva «−» y la barra queda a 0", async () => {
@@ -430,7 +424,9 @@ describe("Worth: la zona «Cuentas» (013)", () => {
       .getByRole("heading", { name: "Inversiones y vivienda" })
       .closest("section") as HTMLElement;
     expect(
-      within(inv).getByRole("link", { name: "Ver Fondo de MyInvestor" }).getAttribute("href"),
+      within(inv)
+        .getByRole("link", { name: /Fondo de MyInvestor/ })
+        .getAttribute("href"),
     ).toBe("#/patrimonio/inversion");
   });
 

@@ -1,10 +1,10 @@
 import { formatCents, parseMoney } from "@finanzas/panel";
-import type { FeeTier, LoanDetail, LoanInput, LoanPreview } from "@finanzas/schema";
+import type { FeeTier, LoanInput, LoanPreview } from "@finanzas/schema";
 import { AccountsResponse } from "@finanzas/schema/api";
 import { useState } from "react";
 import { useApi } from "../ApiContext";
 import { createLoan, previewLoan } from "../api";
-import { Aviso, Banda, Cristal, Pildora } from "../cristal";
+import { Banda, Cristal, Pildora } from "../cristal";
 import { Cabecera, Status } from "../ui";
 import { useLoad } from "../useLoad";
 
@@ -158,7 +158,7 @@ function toInput(f: Form): { input: Omit<LoanInput, "securesHome"> } | { error: 
 /**
  * Dar de alta un préstamo (encargo 006, P2; H1; solo en la web). Tres pasos en una página: el
  * préstamo, la comisión por amortizar antes y cuánto se debe hoy. Antes de guardar se compara el
- * saldo con el que calcula la app y el usuario elige con cuál se queda.
+ * saldo con el que calcula la app y el usuario elige con cuál se queda. Al guardar se abre su ficha.
  */
 export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
   const api = useApi();
@@ -167,7 +167,6 @@ export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
   const [preview, setPreview] = useState<LoanPreview | null>(null);
   const [useApp, setUseApp] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<LoanDetail | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** Cualquier cambio invalida la comparación: hay que comparar otra vez. */
@@ -175,7 +174,6 @@ export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
     setForm((f) => ({ ...f, [key]: value }));
     setPreview(null);
     setUseApp(false);
-    setSaved(null);
   };
   const setTier = (i: number, patch: Partial<TierForm>) =>
     set(
@@ -211,9 +209,8 @@ export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
         ...parsed.input,
         statedPending: { on: parsed.input.statedPending.on, cents },
       });
-      setSaved(detail);
-      setForm(emptyForm(madridDate(today)));
-      setPreview(null);
+      // Lo que se acaba de guardar se ve en su ficha, y ahí se corrige si algo está mal (024).
+      window.location.hash = `#/prestamo/${encodeURIComponent(detail.id)}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -243,13 +240,6 @@ export function LoanNew({ today = new Date() }: { today?: Date } = {}) {
           Volver a Patrimonio
         </Pildora>
       </Cabecera>
-      {saved ? (
-        <Aviso
-          className="ok"
-          texto={`Préstamo guardado: ${saved.name}. Cuota de ${formatCents(saved.paymentCents)}${saved.endsOn ? ` hasta el ${saved.endsOn}` : ""}.`}
-          onClose={() => setSaved(null)}
-        />
-      ) : null}
       {error ? (
         <p role="alert" className="error">
           {error}

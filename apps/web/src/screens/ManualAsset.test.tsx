@@ -54,17 +54,19 @@ describe("Pias", () => {
   it("el valor con su fecha, la regla y las últimas aportaciones con su estado en palabras", async () => {
     const { api } = fakeApi(piasRoutes());
     renderWithApi(<Pias today={TODAY} />, api);
-    expect(await screen.findByRole("heading", { name: "Valor de los PIAS" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Lo que valen hoy" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Volver a Patrimonio" }).getAttribute("href")).toBe(
       "#/patrimonio",
     );
     expect(screen.getByText(/valor del 03\/11\/2026 · lo escribiste tú/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Regla de aportación" })).toBeTruthy();
-    expect(screen.getByText(/«cuotas sucesivas»/)).toBeTruthy();
     const list = await screen.findByRole("heading", { name: "Últimas aportaciones" });
     const section = list.closest("section") as HTMLElement;
     expect(within(section).getByText(/Esperando el extracto de los PIAS/)).toBeTruthy();
     expect(within(section).getByText(/Emparejada con el extracto/)).toBeTruthy();
+    // La regla, en su hoja (024).
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
+    expect(screen.getByRole("heading", { name: "Regla de aportación" })).toBeTruthy();
+    expect(screen.getByText(/«cuotas sucesivas»/)).toBeTruthy();
   });
 
   it("sin valor a mano dice que es el saldo de lo aportado", async () => {
@@ -89,7 +91,9 @@ describe("Pias", () => {
     const user = userEvent.setup();
     const { api, calls } = fakeApi(piasRoutes());
     renderWithApi(<Pias today={TODAY} />, api);
-    const value = (await screen.findByLabelText("Valor que ves en BBVA (€)")) as HTMLInputElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    const value = screen.getByLabelText("Valor que ves en BBVA (€)") as HTMLInputElement;
+    expect(screen.getByText(/no cuenta como ingreso ni gasto del mes/)).toBeTruthy();
     await user.clear(value);
     await user.type(value, "6.700,50");
     value.focus();
@@ -102,14 +106,15 @@ describe("Pias", () => {
       valueCents: 670_050,
       asOf: "2026-11-12",
     });
-    expect(screen.getByText(/no cuenta como ingreso ni gasto del mes/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("un valor mal escrito o una fecha de mañana no llaman a la API", async () => {
     const user = userEvent.setup();
     const { api, calls } = fakeApi(piasRoutes());
     renderWithApi(<Pias today={TODAY} />, api);
-    const value = await screen.findByLabelText("Valor que ves en BBVA (€)");
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    const value = screen.getByLabelText("Valor que ves en BBVA (€)");
     await user.clear(value);
     await user.type(value, "mucho");
     await user.click(screen.getByRole("button", { name: "Guardar el valor" }));
@@ -135,16 +140,18 @@ describe("Pias", () => {
       }),
     );
     renderWithApi(<Pias today={TODAY} />, api);
-    const toggle = await screen.findByRole("checkbox", { name: /Regla activa/ });
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
+    const toggle = screen.getByRole("switch", { name: "Regla activa" });
     toggle.focus();
     expect(document.activeElement).toBe(toggle);
     expect((toggle as HTMLInputElement).checked).toBe(true);
     await user.click(toggle);
     await screen.findByText("Regla desactivada.");
-    await screen.findByText(/Con la regla apagada, las aportaciones nuevas dejan de sumarse solas/);
+    await screen.findByText(/La regla de aportación está apagada/);
     expect(calls.find((c) => c.key === "PUT /api/transfer-rules/tr_pias")?.body).toEqual({
       active: false,
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     const save = screen.getByRole("button", { name: "Guardar la regla" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     const pattern = screen.getByLabelText("Concepto del cargo");
@@ -160,7 +167,7 @@ describe("Pias", () => {
     });
   });
 
-  it("sin aportaciones lo dice; sin la regla de los PIAS no sale esa tarjeta", async () => {
+  it("sin aportaciones lo dice; sin la regla de los PIAS no hay nada que configurar", async () => {
     const { api } = fakeApi(
       piasRoutes({
         "GET /api/entries": { entries: [], nextCursor: null },
@@ -169,7 +176,7 @@ describe("Pias", () => {
     );
     renderWithApi(<Pias today={TODAY} />, api);
     expect(await screen.findByText("Aún no hay aportaciones a los PIAS.")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Regla de aportación" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Configurar" })).toBeNull();
   });
 
   it("un error del servidor se enseña", async () => {
@@ -180,7 +187,8 @@ describe("Pias", () => {
     );
     renderWithApi(<Pias today={TODAY} />, api);
     const user = userEvent.setup();
-    const value = await screen.findByLabelText("Valor que ves en BBVA (€)");
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    const value = screen.getByLabelText("Valor que ves en BBVA (€)");
     await user.clear(value);
     await user.type(value, "100");
     await user.click(screen.getByRole("button", { name: "Guardar el valor" }));
@@ -260,13 +268,16 @@ describe("Vivienda", () => {
       "GET /api/home-estimate": sola(),
     });
     renderWithApi(<Vivienda today={TODAY} />, api);
-    expect(await screen.findByRole("heading", { name: "Valor de la vivienda" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Lo que vale la casa" })).toBeTruthy();
     expect(screen.getByText(/valor del 14\/03\/2026 · lo escribiste tú/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Volver a Patrimonio" }).getAttribute("href")).toBe(
       "#/patrimonio",
     );
-    expect(screen.getByLabelText("Cambiar el valor (€)")).toBeTruthy();
     expect(screen.queryByText(/más de 12 meses/)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    expect((screen.getByLabelText("Valor de la casa (€)") as HTMLInputElement).value).toBe(
+      "215000,00",
+    );
   });
 
   it("con más de 12 meses sale el aviso", async () => {
@@ -297,6 +308,7 @@ describe("Vivienda", () => {
       },
     });
     renderWithApi(<Vivienda today={TODAY} />, api);
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     expect(
       await screen.findByText(/Cuento el 50.%, tu misma parte del préstamo al que va unida/),
     ).toBeTruthy();
@@ -308,8 +320,12 @@ describe("Vivienda", () => {
     await user.clear(field);
     await user.type(field, "30");
     await user.click(screen.getByRole("button", { name: "Guardar mi parte" }));
+    await screen.findByText("Tu parte está guardada.");
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     expect(await screen.findByText(/Cuento el 30.%, como me has dicho/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Usar la del préstamo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     expect(await screen.findByText(/tu misma parte del préstamo/)).toBeTruthy();
     expect(calls.filter((c) => c.key === "PUT /api/settings/app").map((c) => c.body)).toEqual([
       { homeSharePct: 30 },
@@ -345,7 +361,7 @@ describe("Vivienda", () => {
       asOf: "2026-11-12",
     });
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "Valor de la vivienda" })).toBeTruthy(),
+      expect(screen.getByRole("heading", { name: "Lo que vale la casa" })).toBeTruthy(),
     );
   });
 
@@ -367,6 +383,7 @@ describe("Vivienda", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/más de 12 meses/)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     expect(await screen.findByText(/Comunidad de Madrid/)).toBeTruthy();
     expect(screen.getByText("Último trimestre usado: 2.º trimestre de 2026.")).toBeTruthy();
   });
@@ -384,6 +401,7 @@ describe("Vivienda", () => {
       },
     });
     renderWithApi(<Vivienda today={TODAY} />, api);
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     await user.click(await screen.findByRole("button", { name: "Actualizar sola" }));
     // Viene relleno con el último valor a mano.
     expect((screen.getByLabelText("Valor de partida (€)") as HTMLInputElement).value).toBe(
@@ -424,6 +442,7 @@ describe("Vivienda", () => {
       },
     });
     renderWithApi(<Vivienda today={TODAY} />, api);
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
     await user.click(await screen.findByRole("button", { name: "Actualizar sola" }));
     const valor = screen.getByLabelText("Valor de partida (€)");
     await user.clear(valor);
@@ -438,7 +457,8 @@ describe("Vivienda", () => {
       base: { valueCents: 18_000_000, asOf: "2019-06-01" },
     });
     expect(await screen.findByText(/no se pudo actualizar/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Apagar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar" }));
+    await user.click(await screen.findByRole("button", { name: "Apagar" }));
     expect(await screen.findByText("Apagada: el valor se queda como está.")).toBeTruthy();
     expect(calls.filter((c) => c.key === "PUT /api/home-estimate").at(-1)?.body).toEqual({
       enabled: false,
