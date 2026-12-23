@@ -3484,9 +3484,7 @@ a.fila-cuenta .ficha-v {
   gap: 8px 16px;
 }
 .pestanas-rec .seg {
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
 }
 .pestanas-rec .seg button {
   white-space: nowrap;
@@ -3496,10 +3494,14 @@ a.fila-cuenta .ficha-v {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
-.al-mes {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+.pestanas-rec [aria-pressed="true"] .n {
+  color: inherit;
+}
+@media (max-width: 480px) {
+  .pestanas-rec .seg button {
+    padding-inline: 7px;
+    font-size: var(--t-labelMedium);
+  }
 }
 
 /* ---------- «De dónde sale esta cifra» (022) ---------- */

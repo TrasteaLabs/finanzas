@@ -29,6 +29,7 @@ export type BillsApi = Pick<
   | "getBill"
   | "getBillProposals"
   | "createBill"
+  | "patchBill"
   | "deleteBill"
   | "undo"
   | "dismissProposal"
@@ -60,10 +61,10 @@ function Cargando() {
 }
 
 /**
- * Recibos en el móvil (encargo 007, P5; variante A): lo que queda por pagar del mes con su barra
- * «Pagado», «Libre hasta la nómina» (hoja con el desglose), los posibles recibos (hoja con Añadir y
- * «No es un recibo»), la lista por estados o la agenda por días, las cuotas de préstamo (solo
- * lectura: abren la ficha del 006) y «A tus cuentas». Todo se calcula en el servidor al leer.
+ * Recibos en el móvil (encargo 007, P5; 024): lo que queda por pagar del mes con su barra «Pagado» y
+ * una línea de «Libre hasta la nómina», y debajo la lista por estados, con las cuotas de préstamo
+ * (abren la ficha del 006) y «A tus cuentas». La agenda, el desglose de «Libre», cada recibo y los
+ * posibles recibos, en hojas; los parados, plegados. Todo se calcula en el servidor al leer.
  */
 export function BillsScreen({ api, onFicha, ver = "ALL" }: BillsScreenProps): ReactNode {
   const tx = texto(useTema());

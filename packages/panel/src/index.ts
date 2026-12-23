@@ -56,6 +56,7 @@ export {
   freeLines,
   freeSummary,
   noBillsMonthText,
+  proposalsText,
   showsFree,
   statusLine,
 } from "./bills";

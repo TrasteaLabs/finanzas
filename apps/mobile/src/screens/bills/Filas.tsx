@@ -3,7 +3,6 @@ import type { BillRow, BillsMonth } from "@finanzas/schema";
 import { createContext, useContext } from "react";
 import { View } from "react-native";
 import {
-  Cristal,
   FilaDato,
   type IconoName,
   Logo,
@@ -68,16 +67,22 @@ export function Grupo({
   const tx = texto(useTema());
   if (rows.length === 0) return null;
   return (
-    <Cristal titulo={sub ? `${titulo}  ${sub}` : titulo}>
+    <View style={styles.grupo}>
+      <View style={styles.rotulo}>
+        <Text style={tx.fuerte} accessibilityRole="header">
+          {titulo}
+        </Text>
+        {sub && <Text style={tx.sub}>{sub}</Text>}
+      </View>
       {nota && <Text style={tx.pie}>{nota}</Text>}
       {rows.map((r) => (
         <FilaRecibo key={r.id} row={r} onPress={() => onOpen(r)} />
       ))}
-    </Cristal>
+    </View>
   );
 }
 
-/** La agenda del mes: un renglón por día con recibos, el de hoy marcado y el de cobrar. */
+/** La agenda del mes, en su hoja: un renglón por día con recibos, el de hoy marcado y el de cobrar. */
 export function Agenda({
   m,
   rows,
@@ -101,9 +106,9 @@ export function Agenda({
     ]),
   ].sort();
   const diasDelMes = [...days.keys()].filter((d) => d.startsWith(m.month)).length;
-  const resumen = `${diasDelMes === 0 ? "Sin cargos" : `Cargos en ${diasDelMes} días`} en ${monthName(m.month)}.`;
+  const resumen = `${diasDelMes === 0 ? "Sin cargos" : `Cargos en ${diasDelMes} ${diasDelMes === 1 ? "día" : "días"}`} en ${monthName(m.month)}.`;
   return (
-    <Cristal titulo="Agenda">
+    <View>
       <Text style={tx.pie} accessibilityLabel={spoken(resumen)}>
         {resumen}
       </Text>
@@ -124,7 +129,7 @@ export function Agenda({
           ))}
         </View>
       ))}
-    </Cristal>
+    </View>
   );
 }
 

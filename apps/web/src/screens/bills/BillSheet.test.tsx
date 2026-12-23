@@ -57,6 +57,41 @@ describe("hoja de un recibo (H3, H5, H6)", () => {
     expect(t.onClose).toHaveBeenCalled();
   });
 
+  it("«Cambiar» manda solo lo que cambia y el título pasa al nombre nuevo (024)", async () => {
+    const user = userEvent.setup();
+    let name = "Movitel telecom";
+    const t = open(phone(), {
+      "GET /api/bills/tel": () => detail({ name }),
+      "PATCH /api/bills/tel": (b: { name?: string }) => {
+        name = b.name ?? name;
+        return detail({ name });
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Cambiar" }));
+    const guardar = screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement;
+    expect(guardar.disabled).toBe(true);
+    await user.selectOptions(screen.getByLabelText("Cada cuánto"), "ANNUAL");
+    await user.click(guardar);
+    await waitFor(() => expect(t.onChanged).toHaveBeenCalledTimes(1));
+    const campo = () => screen.findByLabelText("Nombre");
+    if (!screen.queryByLabelText("Nombre")) {
+      await user.click(await screen.findByRole("button", { name: "Cambiar" }));
+    }
+    await user.clear(await campo());
+    expect((screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    await user.type(await campo(), "Móvil");
+    await user.selectOptions(screen.getByLabelText("Cada cuánto"), "MONTHLY");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("dialog", { name: "Móvil" })).toBeTruthy();
+    expect(t.calls.filter((c) => c.key === "PATCH /api/bills/tel").map((c) => c.body)).toEqual([
+      { period: "ANNUAL" },
+      { name: "Móvil" },
+    ]);
+    expect(t.onClose).not.toHaveBeenCalled();
+  });
+
   it("Reactivar manda paused: false", async () => {
     const user = userEvent.setup();
     const t = open(phone({ status: "STOPPED" }), {

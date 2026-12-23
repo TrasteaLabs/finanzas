@@ -1,4 +1,5 @@
 import {
+  BILL_PERIOD_OPTIONS,
   BILL_TEXTS,
   billAmount,
   changeText,
@@ -101,6 +102,58 @@ function CategoriaRecibo({
   );
 }
 
+/** «Cambiar» (024): el nombre y cada cuánto se cobra. Manda solo lo que cambia. */
+function Cambiar({
+  d,
+  onSave,
+  onCancel,
+}: {
+  d: BillDetail;
+  onSave: (change: { name?: string; period?: BillRow["period"] }) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(d.name);
+  const [period, setPeriod] = useState(d.period);
+  const change = {
+    ...(name.trim() === d.name ? {} : { name: name.trim() }),
+    ...(period === d.period ? {} : { period }),
+  };
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(change);
+      }}
+    >
+      <div className="filters">
+        <label>
+          Nombre
+          <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          Cada cuánto
+          <select value={period} onChange={(e) => setPeriod(e.target.value as typeof period)}>
+            {BILL_PERIOD_OPTIONS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Pildora
+          type="submit"
+          variante="prim"
+          escribe
+          disabled={name.trim() === "" || Object.keys(change).length === 0}
+        >
+          Guardar
+        </Pildora>
+        <Pildora onClick={onCancel}>Cancelar</Pildora>
+      </div>
+    </form>
+  );
+}
+
 function Contenido({
   d,
   others,
@@ -119,6 +172,7 @@ function Contenido({
   const api = useApi();
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [target, setTarget] = useState("");
   const candidates = others.filter((o) => o.id !== d.id && o.kind === d.kind);
 
@@ -182,7 +236,15 @@ function Contenido({
           {error}
         </p>
       )}
+      {editing && (
+        <Cambiar
+          d={d}
+          onSave={(change) => run(() => patchBill(api, d.id, change), false)}
+          onCancel={() => setEditing(false)}
+        />
+      )}
       <div className="acciones-h">
+        {!editing && <Pildora onClick={() => setEditing(true)}>Cambiar</Pildora>}
         <Pildora
           icono={stopped ? "refresh" : "schedule"}
           escribe
@@ -268,7 +330,7 @@ export function BillSheet({
     onChanged();
   };
   return (
-    <Hoja titulo={row.name} onClose={onClose}>
+    <Hoja titulo={s.data?.name ?? row.name} onClose={onClose}>
       {isLoan ? (
         <>
           <p className="h-resumen">

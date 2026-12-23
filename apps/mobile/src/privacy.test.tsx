@@ -258,6 +258,7 @@ describe("pantallas con el modo puesto (H1)", () => {
       getBill: async () => ok(hojaRecibo()),
       getBillProposals: async () => ok([propuestaRecibo()]),
       createBill: async () => ok(hojaRecibo()),
+      patchBill: async () => ok({} as never),
       deleteBill: async () => ok({ ok: true }),
       dismissProposal: async () => ok({ ok: true }),
       undismissProposal: async () => ok({ ok: true }),

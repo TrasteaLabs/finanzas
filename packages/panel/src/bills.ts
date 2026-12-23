@@ -24,9 +24,11 @@ export const BILL_TEXTS = {
   ownNote: "No es gasto: es dinero que pasa a otra cuenta tuya.",
   loanNote: "Las cuotas se gestionan en Patrimonio.",
   stopped: "Parados",
-  noBillsMonth: "Todavía no tienes recibos este mes. Mira los posibles recibos de arriba.",
+  noBillsMonth: "Todavía no tienes recibos este mes.",
   onlyLoansMonth: "Este mes solo tienes cuotas de préstamo, ningún recibo más.",
   proposalsTitle: "Posibles recibos",
+  /** Cómo se añade uno que no se ha propuesto (024). */
+  addHint: "¿Falta alguno? Abre su cargo en Movimientos y toca «Convertir en recibo».",
   noProposals: "No he visto nada nuevo que se repita.",
   tooLittle:
     "Aún no veo recibos. Necesito al menos 3 meses de movimientos para saber cuáles se repiten.",
@@ -55,6 +57,11 @@ export function billsOfflineText(at: string | null): string {
   return at === null
     ? `${BILL_TEXTS.offline} Reintenta cuando vuelva; no he cambiado nada.`
     : `${BILL_TEXTS.offline} Te enseño los recibos de las ${at}.`;
+}
+
+/** «2 posibles recibos nuevos». */
+export function proposalsText(count: number): string {
+  return count === 1 ? "1 posible recibo nuevo" : `${count} posibles recibos nuevos`;
 }
 
 /** La fila mínima que necesitan los textos. */

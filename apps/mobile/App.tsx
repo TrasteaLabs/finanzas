@@ -160,6 +160,7 @@ const billsApi: BillsApi = {
   getBill: async (id) => (await cliente()).getBill(id),
   getBillProposals: async () => (await cliente()).getBillProposals(),
   createBill: async (body) => (await cliente()).createBill(body),
+  patchBill: async (id, body) => (await cliente()).patchBill(id, body),
   deleteBill: async (id, dismiss) => (await cliente()).deleteBill(id, dismiss),
   undo: async (id) => (await cliente()).undo(id),
   dismissProposal: async (key, band) => (await cliente()).dismissProposal(key, band),
