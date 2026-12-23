@@ -167,7 +167,9 @@ test("notificaciones → pareja dudosa → confirmar en la web", async ({ page, 
   await page
     .getByLabel("Fichero del extracto")
     .setInputFiles({ name: "sintetico.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByTestId("report")).toContainText("nuevos");
+  await expect(
+    page.getByTestId("report").getByRole("cell", { name: "1 nuevo", exact: true }),
+  ).toBeVisible();
 
   // «Por decidir» enseña la pareja (por la ruta de antes, que sigue valiendo).
   await page.goto("/#/cola");
