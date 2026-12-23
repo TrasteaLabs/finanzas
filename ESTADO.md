@@ -5,7 +5,7 @@ Actualizado: 2026-12-23 (024 entregado).
 ## Encargo en curso
 024-pantallas-mas-ligeras · fase: entregado
 [Entrega](docs/encargos/024-pantallas-mas-ligeras/entrega.md); vuelta atrás, la etiqueta `antes-024`. Con él se cierran los tres de la revisión del 2026-12-22 ([022](docs/encargos/022-cifras-que-cuadran/entrega.md), [023](docs/encargos/023-encontrar-las-cosas/entrega.md) y este).
-El servidor de casa está en el 024 desde el 2026-12-23 (022, 023 y 024 desplegados juntos, con copia antes). La app del móvil sigue en el 021.
+El servidor de casa está en el 024 desde el 2026-12-23 (022, 023 y 024 desplegados juntos, con copia antes). La app del móvil, también en el 024 desde ese día.
 Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
@@ -21,7 +21,7 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [oppo] ¿Instalo la app del 024 en el móvil y le doy una pasada? El servidor ya está desplegado · Sí / No · recomiendo Sí · 024 · 2026-12-23
+- [oppo] Con la app del 024 ya instalada, mira los dos widgets y toca una notificación cuando llegue, que es lo que no se pudo probar · ¿Van bien? Sí / No · 024 · 2026-12-23
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
 
 ## Pendiente
