@@ -127,7 +127,8 @@ input::placeholder {
   color: var(--ink-3);
   opacity: 1;
 }
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   height: auto;
   accent-color: var(--ink);
 }
@@ -326,7 +327,11 @@ button:disabled {
   text-align: center;
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
+}
+.drop input {
+  max-width: 100%;
 }
 .drop.over {
   border-color: var(--ink);
@@ -882,4 +887,13 @@ button.fila-banco[aria-pressed="true"] {
 }
 .tabla td .motivo:empty {
   display: none;
+}
+
+/* Una opción con su redondel (024): en línea, no el redondel encima del texto. */
+label.opcion {
+  flex-direction: row;
+}
+label.opcion > input {
+  width: auto;
+  flex: none;
 }

@@ -1902,6 +1902,13 @@ a.fila-d + a.fila-d {
   display: grid;
   gap: 4px;
   align-content: start;
+  /* Un campo de hora no se sale de su columna. */
+  min-width: 0;
+}
+.campo input,
+.campo select {
+  min-width: 0;
+  width: 100%;
 }
 .campo input,
 .campo select {
@@ -3786,4 +3793,10 @@ a.ex-parte > span:first-child {
   min-height: 32px;
   padding-block: 6px;
   white-space: normal;
+}
+
+/* Un botón suelto en una tarjeta no se estira (024). */
+.cristal > .pildora {
+  justify-self: start;
+  align-self: flex-start;
 }
