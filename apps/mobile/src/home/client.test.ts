@@ -199,6 +199,7 @@ describe("cliente de Recibos (007, P5)", () => {
     }) as unknown as typeof fetch;
     const api = createPanelClient({ baseUrl: "https://x.example/", token: "t", fetch: impl });
     expect((await api.createBill({ proposal: { key: "A", bandCents: 0 } })).ok).toBe(true);
+    expect((await api.patchBill("b1", { paused: true })).ok).toBe(false);
     expect((await api.deleteBill("b1", true)).ok).toBe(true);
     expect((await api.deleteBill("b1")).ok).toBe(true);
     expect((await api.dismissProposal("A", 10)).ok).toBe(true);
@@ -206,6 +207,7 @@ describe("cliente de Recibos (007, P5)", () => {
     expect((await api.undo("u1")).ok).toBe(true);
     expect(calls.map((c) => `${c.method} ${c.url.replace("https://x.example", "")}`)).toEqual([
       "POST /api/bills",
+      "PATCH /api/bills/b1",
       "DELETE /api/bills/b1?dismiss=1",
       "DELETE /api/bills/b1",
       "POST /api/bills/proposals/dismiss",
@@ -213,7 +215,8 @@ describe("cliente de Recibos (007, P5)", () => {
       "POST /api/undo/u1",
     ]);
     expect(calls[0]?.body).toEqual({ proposal: { key: "A", bandCents: 0 } });
-    expect(calls[3]?.body).toEqual({ key: "A", bandCents: 10 });
+    expect(calls[1]?.body).toEqual({ paused: true });
+    expect(calls[4]?.body).toEqual({ key: "A", bandCents: 10 });
   });
 });
 

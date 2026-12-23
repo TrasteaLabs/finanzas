@@ -59,8 +59,10 @@ export function homeSharePct(db: Db, loans: readonly LoanSummary[]): number {
 function loanDebtOn(db: Db, loan: LoanRow, date: string): number | null {
   const corrected = db
     .prepare(
-      `SELECT 1 FROM loan_events WHERE loan_id = ? AND kind = 'BALANCE_SET'
-          AND entry_id IS NOT NULL AND effective_on > ?`,
+      // La fecha del ajuste en el libro: la del cuadro puede moverse al cambiar el día de cobro.
+      `SELECT 1 FROM loan_events v JOIN journal_entries e ON e.id = v.entry_id
+       WHERE v.loan_id = ? AND v.kind = 'BALANCE_SET'
+         AND COALESCE(e.settled_date, substr(e.occurred_at, 1, 10)) > ?`,
     )
     .get(loan.id, date);
   return corrected === undefined ? loanDebtCents(db, loan.accountId, date) : null;

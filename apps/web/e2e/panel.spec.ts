@@ -113,10 +113,8 @@ test("Inicio: saldo total, una ficha por cuenta y «Gasto de noviembre» (H5, H7
   );
   await expect(gastoMes.getByTestId("ficha-MONTH")).toHaveAttribute("href", "#/mes");
 
-  // La gráfica del año (cada mes es un botón que lleva a su detalle) y la tabla de recibos.
-  const anual = page.getByTestId("gasto-anual");
-  await expect(anual).toBeVisible();
-  await expect(anual.getByRole("button").first()).toBeVisible();
+  // 5. Los próximos recibos. La gráfica de 12 meses está en el detalle del mes (024).
+  await expect(page.getByTestId("gasto-anual")).toHaveCount(0);
   const recibos = page.getByTestId("recibos-inicio");
   await expect(recibos).toBeVisible();
   await expect(recibos.getByRole("link", { name: /^Ver todos/ })).toHaveAttribute(
@@ -178,7 +176,7 @@ test("el detalle del mes (#/mes): categorías que se abren, un movimiento que ab
   await expect(page.getByTestId("gasto-mes")).toBeVisible();
 });
 
-test("el selector de mes del detalle y la gráfica anual de Inicio llevan a otro mes (014)", async ({
+test("el selector de mes del detalle y la gráfica de 12 meses llevan a otro mes (014)", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -189,12 +187,11 @@ test("el selector de mes del detalle y la gráfica anual de Inicio llevan a otro
   await expect(page).toHaveURL(/#\/mes\?mes=2026-10$/);
   await expect(page.getByRole("heading", { name: "Gasto de octubre" })).toBeVisible();
 
-  // Desde Inicio, un mes de la gráfica lleva a su detalle.
-  await page.goto("/#/inicio");
+  // Debajo, un mes de la gráfica de 12 meses pasa a ese mes.
   const anual = page.getByTestId("gasto-anual");
-  await expect(anual).toBeVisible();
-  await anual.getByRole("button").nth(-2).click();
-  await expect(page).toHaveURL(/#\/mes\?mes=\d{4}-\d{2}$/);
+  await expect(anual.locator('[aria-current="true"]')).toHaveCount(1);
+  await anual.getByRole("button").last().click();
+  await expect(page).toHaveURL(/#\/mes\?mes=2026-11$/);
 });
 
 test("Inversiones: el fondo a precio en el saldo y en su cuenta, y su página con la ganancia (003, H7-H9)", async ({
@@ -249,7 +246,7 @@ test("«Tienes N cosas por decidir» está en la hoja de avisos y las abre en Mo
   await expect(
     page.getByRole("link", { name: new RegExp(`^Movimientos ?, ${n} por decidir`) }),
   ).toBeVisible();
-  await expect(page.getByTestId("group").first()).toBeVisible();
+  await expect(page.locator(".decision").first()).toBeVisible();
 });
 
 for (const modo of MODOS) {

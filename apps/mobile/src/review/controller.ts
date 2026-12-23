@@ -188,7 +188,7 @@ export function createReviewController(api: ReviewApi) {
             const { rule, ruleCreated, appliedCount } = result.data;
             const name = categoryName(categoryId);
             text = rule
-              ? `Hecho: «${group.merchant || first.description}» → ${name}. Regla ${ruleCreated ? "creada" : "actualizada"}; ${appliedCount} movimientos más categorizados.`
+              ? `Hecho: «${group.merchant || first.description}» → ${name}. Regla ${ruleCreated ? "creada" : "actualizada"}; ${appliedCount === 1 ? "1 movimiento más categorizado" : `${appliedCount} movimientos más categorizados`}.`
               : `Hecho: ese movimiento → ${name}. No hay comercio con el que crear una regla.`;
           }
           return [result];

@@ -608,6 +608,14 @@ describe("tarjeta «Inversiones» con el fondo (003, P4)", () => {
             updatedAt: null,
           },
           { accountId: "x", name: "X", balanceCents: 5, source: "MANUAL", updatedAt: null },
+          {
+            accountId: "bbva-pias",
+            name: "Plan",
+            balanceCents: 500,
+            marketValueCents: 700,
+            source: "FILE",
+            updatedAt: null,
+          },
         ],
       }),
     ).accounts.map(({ label: _, ...a }) => a);
@@ -620,6 +628,12 @@ describe("tarjeta «Inversiones» con el fondo (003, P4)", () => {
         value: formatCents(95000),
       },
       { accountId: "x", name: "X", sub: "a mano", value: formatCents(5) },
+      {
+        accountId: "bbva-pias",
+        name: "Plan",
+        sub: "al último valor apuntado",
+        value: formatCents(700),
+      },
     ]);
   });
 });

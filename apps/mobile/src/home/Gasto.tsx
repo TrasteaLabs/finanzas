@@ -4,10 +4,9 @@ import {
   type SpendingTarget,
   type SpendingView,
   spoken,
-  YEAR_CHART_TITLE,
 } from "@finanzas/panel";
 import { StyleSheet, View } from "react-native";
-import { Cristal, GraficaApilada, RADIO, Texto as Text, Tocable, texto, useTema } from "../cristal";
+import { Cristal, RADIO, Texto as Text, Tocable, texto, useTema } from "../cristal";
 import { BotonExplica, CifraTocable } from "../explica";
 
 /** Lo que hace tocar la cifra del mes, para el lector de pantalla. */
@@ -86,17 +85,6 @@ export function GastoMes({
           </View>
         ))}
       </View>
-    </Cristal>
-  );
-}
-
-/** «Gasto de los últimos 12 meses» (015): la gráfica apilada de 12 meses con su media; «Ver mes» abre el detalle. */
-export function GastoAno({ view, onMes }: { view: SpendingView; onMes: (month: string) => void }) {
-  const tx = texto(useTema());
-  return (
-    <Cristal titulo={YEAR_CHART_TITLE}>
-      {view.year.averageNote && <Text style={tx.pie}>{view.year.averageNote}</Text>}
-      <GraficaApilada chart={view.year} onMes={onMes} />
     </Cristal>
   );
 }

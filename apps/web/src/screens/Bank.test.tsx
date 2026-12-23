@@ -84,6 +84,12 @@ const status = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** «Añadir un banco» vive en una hoja (024): se abre con su botón. */
+const abrirAnadir = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Añadir un banco" }));
+  return screen.getByRole("dialog", { name: "Añadir un banco" });
+};
+
 describe("Banda del banco", () => {
   it("a 16 días no sale; a 15 sí", async () => {
     const a = fakeApi({
@@ -196,14 +202,17 @@ describe("Pantalla Bancos", () => {
     renderWithApi(<Bank now={NOW} />, api);
     expect(await screen.findByText(/sin configurar/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Importar" }).getAttribute("href")).toBe("#/importar");
-    expect(screen.queryByRole("heading", { name: "Añadir un banco" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Añadir un banco" })).toBeNull();
   });
 
   it("sin bancos: lo dice y ofrece añadir uno", async () => {
     const { api } = fakeApi(rutas({ "GET /api/bank/status": status({ connections: [] }) }));
     renderWithApi(<Bank now={NOW} />, api);
     expect(await screen.findByText("Aún no hay ningún banco conectado.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Añadir un banco" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Añadir un banco" }).className).toContain("prim");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    await abrirAnadir();
+    expect(await screen.findByRole("searchbox", { name: "Buscar banco" })).toBeTruthy();
   });
 
   it("Renovar pide la URL (WEB) y la abre en pestaña nueva", async () => {
@@ -316,6 +325,22 @@ describe("Pantalla Bancos", () => {
     expect(await screen.findByText("Parcial")).toBeTruthy();
   });
 
+  it("el motivo de una ejecución con error está escrito en su fila (024)", async () => {
+    const run = {
+      id: "r1",
+      trigger: "SCHEDULED",
+      startedAt: "2026-11-05T06:00:00Z",
+      finishedAt: "2026-11-05T06:00:09Z",
+      result: "ERROR",
+      accounts: [],
+      error: "El banco no ha contestado",
+    };
+    const { api } = fakeApi(rutas({ "GET /api/bank/status": status({ recentRuns: [run] }) }));
+    renderWithApi(<Bank now={NOW} />, api);
+    const cell = await screen.findByRole("cell", { name: /El banco no ha contestado/ });
+    expect(cell.textContent).toContain("Error");
+  });
+
   it("la hora es la de Madrid, también cuando allí ya es el día siguiente", async () => {
     const { api } = fakeApi(
       rutas({
@@ -346,6 +371,7 @@ describe("Añadir un banco", () => {
       rutas({ "POST /api/bank/connect": { url: "https://banco.example/nuevo" } }),
     );
     renderWithApi(<Bank now={NOW} open={open} />, api);
+    await abrirAnadir();
     const buscar = await screen.findByRole("searchbox", { name: "Buscar banco" });
     expect(await screen.findByText("3 bancos.")).toBeTruthy();
     fireEvent.change(buscar, { target: { value: "PRUEBAS" } });
@@ -372,6 +398,7 @@ describe("Añadir un banco", () => {
   it("si ya hay uno de ese banco, lo dice antes de añadir otro", async () => {
     const { api } = fakeApi(rutas());
     renderWithApi(<Bank now={NOW} />, api);
+    await abrirAnadir();
     fireEvent.click(await screen.findByRole("button", { name: "BBVA" }));
     expect(screen.getByText(/Ya tienes BBVA/)).toBeTruthy();
   });
@@ -379,6 +406,7 @@ describe("Añadir un banco", () => {
   it("nada que case lo dice; cambiar de país pide su lista", async () => {
     const { api, calls } = fakeApi(rutas());
     renderWithApi(<Bank now={NOW} />, api);
+    await abrirAnadir();
     await screen.findByText("3 bancos.");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
     expect(screen.getByText("Ningún banco con ese nombre.")).toBeTruthy();
@@ -396,6 +424,7 @@ describe("Añadir un banco", () => {
   it("lista vieja: lo dice; sin lista: el error con Reintentar", async () => {
     const vieja = fakeApi(rutas({ "GET /api/bank/aspsps": { ...LISTA, stale: true } }));
     const { unmount } = renderWithApi(<Bank now={NOW} />, vieja.api);
+    await abrirAnadir();
     expect(await screen.findByText(/Enable Banking no contesta/)).toBeTruthy();
     unmount();
     const mala = fakeApi(
@@ -404,6 +433,7 @@ describe("Añadir un banco", () => {
       }),
     );
     renderWithApi(<Bank now={NOW} />, mala.api);
+    await abrirAnadir();
     expect(await screen.findByText(/No se pudo contactar con Enable Banking/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });

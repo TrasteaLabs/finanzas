@@ -433,19 +433,38 @@ export function CuentaComunCard({
 
 /**
  * La cuenta común y sus objetivos en Ajustes (013; antes en Inicio). Se piden aparte
- * (`GET /api/plan`): si falla, Ajustes sigue igual sin esta tarjeta.
+ * (`GET /api/plan`): si falla, se dice la causa y se puede reintentar (024).
  */
 export function CuentaComunAjustes({ api }: { api: PlanApi }) {
+  const t = useTema();
+  const tx = texto(t);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const r = await api.getPlan();
-    if (r.ok) setPlan(r.data);
+    setError(null);
+    try {
+      const r = await api.getPlan();
+      if (r.ok) setPlan(r.data);
+      else setError(r.error.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }, [api]);
   useEffect(() => {
-    void load().catch(() => undefined);
+    void load();
   }, [load]);
-  if (!plan) return null;
-  return <CuentaComunCard api={api} plan={plan} onChanged={() => void load()} />;
+  if (plan) return <CuentaComunCard api={api} plan={plan} onChanged={() => void load()} />;
+  if (error === null) return null;
+  return (
+    <Cristal titulo={GOAL_TEXTS.sharedTitle}>
+      <Text style={tx.sub} accessibilityRole="alert">
+        {error}
+      </Text>
+      <View style={styles.fila}>
+        <Pildora mini label="Reintentar" onPress={() => void load()} />
+      </View>
+    </Cristal>
+  );
 }
 
 /** Cantidades rápidas de la hoja de un objetivo (euros): rellenan el importe. */

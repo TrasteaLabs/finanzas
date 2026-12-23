@@ -98,10 +98,11 @@ object Views {
       // Una sola línea corta: en un widget de 2×2 celdas no cabe más (el número de pagos se quedó fuera).
       if (data.inTransitCount > 0) "+ ${Money.format(data.inTransitCents)} en camino" else null
     return SpendView(
-      title = "Gasto de ${monthName(data.period.month)}",
+      // En corto: a 2×2 celdas «Gasto de noviembre» y los céntimos de lo normal salían cortados (024).
+      title = "Gasto de ${monthName(data.period.month).take(3)}",
       main = Money.format(data.spentCents),
       range = range(data.period),
-      normal = if (normal != null) "Lo normal: ${Money.format(normal)}" else null,
+      normal = if (normal != null) "Lo normal: ${Money.euros(normal)}" else null,
       percent = percent,
       inTransit = inTransit,
       footer = footer.text,

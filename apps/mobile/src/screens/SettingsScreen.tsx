@@ -1,12 +1,15 @@
-import {
-  type EntradaAjustesId,
-  estadoPrivacidad,
-  GRUPOS_AJUSTES,
-  SELLO,
-  versionTexto,
-} from "@finanzas/panel";
+import { type EntradaAjustesId, GRUPOS_AJUSTES, SELLO, versionTexto } from "@finanzas/panel";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, Linking, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  Alert,
+  BackHandler,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+} from "react-native";
 import {
   BARRA_ALTO,
   BarraSuperior,
@@ -203,7 +206,6 @@ export function SettingsScreen({
     ...remotos,
 
     ...(notificaciones === undefined ? {} : { avisos: notificaciones }),
-    privacidad: estadoPrivacidad(privacidad.hidden),
     ...(servidor === null ? {} : { servidor }),
   };
   const hayPlan = Boolean(periodo || techo || plan);
@@ -232,16 +234,32 @@ export function SettingsScreen({
               {g.titulo}
             </Text>
             <Cristal>
-              {entradas.map((e) => (
-                <FilaDato
-                  key={e.id}
-                  icono={e.icono}
-                  nombre={e.titulo}
-                  sub={estados[e.id] ?? e.texto}
-                  lineasSub={2}
-                  onPress={() => abrir(e.id)}
-                />
-              ))}
+              {entradas.map((e) =>
+                // El modo privado no tiene página: fila con su interruptor (024).
+                e.id === "privacidad" ? (
+                  <View key={e.id} style={styles.conInterruptor}>
+                    <View style={styles.flex}>
+                      <FilaDato icono={e.icono} nombre={e.titulo} sub={e.texto} lineasSub={2} />
+                    </View>
+                    <Switch
+                      accessibilityLabel={e.titulo}
+                      value={privacidad.hidden}
+                      onValueChange={privacidad.toggle}
+                      trackColor={{ false: t.c.chip, true: t.c.primary }}
+                      thumbColor={privacidad.hidden ? t.c.primaryInk : t.c.ink2}
+                    />
+                  </View>
+                ) : (
+                  <FilaDato
+                    key={e.id}
+                    icono={e.icono}
+                    nombre={e.titulo}
+                    sub={estados[e.id] ?? e.texto}
+                    lineasSub={2}
+                    onPress={() => abrir(e.id)}
+                  />
+                ),
+              )}
             </Cristal>
           </View>
         );
@@ -318,21 +336,6 @@ export function SettingsScreen({
             )}
           </Cristal>
         );
-      case "privacidad":
-        return (
-          <Cristal titulo="Modo privado">
-            <Text style={tx.sub}>
-              Con el modo privado, los importes salen tapados en la app y en los widgets.
-            </Text>
-            <View style={styles.buttons}>
-              <Pildora
-                label={privacidad.hidden ? "Mostrar importes" : "Ocultar importes"}
-                elegida={privacidad.hidden}
-                onPress={privacidad.toggle}
-              />
-            </View>
-          </Cristal>
-        );
       case "servidor":
         return (
           <Cristal>
@@ -404,6 +407,7 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  conInterruptor: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   container: {
     paddingHorizontal: HUECO.pantalla,
     paddingBottom: BARRA_ALTO + 16,

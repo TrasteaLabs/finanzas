@@ -11,6 +11,7 @@ import {
   BillProposal,
   BillsMonth,
   DEFAULT_APP_SETTINGS,
+  EditLoanResult,
   FundResponse,
   HomeEstimate,
   JournalEntry,
@@ -885,6 +886,29 @@ describe("préstamos (encargo 006, P2)", () => {
     expect(list.map((l) => l.id)).toEqual(["hipoteca-de-prueba"]);
     const one = await loans.get("/api/loans/hipoteca-de-prueba");
     expect(LoanDetail.parse(one.body).rows).toEqual(detail.rows);
+  });
+
+  it("PATCH corrige un alta: enseña antes lo que cambia y solo con «confirm» lo guarda (024)", async () => {
+    const created = LoanDetail.parse((await loans.post("/api/loans", loanBody())).body);
+    const url = "/api/loans/hipoteca-de-prueba";
+    const cambios = { name: "Casa", due: { rule: "DAY", day: 5 } };
+    const seen = EditLoanResult.parse((await loans.patch(url, cambios)).body);
+    expect(seen.applied).toBe(false);
+    expect(seen.after.nextOn).not.toBe(seen.before.nextOn);
+    expect(LoanDetail.parse((await loans.get(url)).body).rows).toEqual(created.rows);
+    const done = await loans.patch(url, { ...cambios, confirm: true });
+    expect(done.status).toBe(200);
+    expect(EditLoanResult.parse(done.body)).toEqual({ ...seen, applied: true });
+    const after = LoanDetail.parse((await loans.get(url)).body);
+    expect(after.name).toBe("Casa");
+    expect(after.rows.find((r) => r.next)?.dueOn).toBe(seen.after.nextOn);
+    // El saldo puesto sigue tras la misma cuota: lo que se paga cada mes no cambia.
+    expect(after.pendingCents).toBe(created.pendingCents);
+    const left = (d: LoanDetail) =>
+      d.rows.filter((r) => r.n > 10).map((r) => [r.n, r.paymentCents]);
+    expect(left(after)).toEqual(left(created));
+    expect((await loans.patch(url, {})).status).toBe(400);
+    expect((await loans.patch("/api/loans/no-existe", { name: "X" })).status).toBe(404);
   });
 
   it("P9: marcar y desmarcar la deuda de la vivienda; 404 si no existe; el alta lo admite", async () => {

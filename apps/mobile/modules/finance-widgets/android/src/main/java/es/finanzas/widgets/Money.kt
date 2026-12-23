@@ -15,7 +15,15 @@ object Money {
     if (hide) return MASKED
     val sign = if (cents < 0) "-" else ""
     val abs = Math.abs(cents)
-    val euros = (abs / 100).toString().reversed().chunked(3).joinToString(".").reversed()
-    return "$sign$euros,${(abs % 100).toString().padStart(2, '0')} €"
+    return "$sign${thousands(abs / 100)},${(abs % 100).toString().padStart(2, '0')} €"
   }
+
+  /** Sin céntimos, con las mitades hacia fuera, como `formatEuros` de `@finanzas/panel`: `1.235 €`. */
+  fun euros(cents: Long, hide: Boolean = hidden): String {
+    if (hide) return MASKED
+    val rounded = (Math.abs(cents) + 50) / 100
+    return "${if (cents < 0 && rounded > 0) "-" else ""}${thousands(rounded)} €"
+  }
+
+  private fun thousands(n: Long): String = n.toString().reversed().chunked(3).joinToString(".").reversed()
 }

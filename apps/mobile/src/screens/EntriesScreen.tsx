@@ -581,7 +581,7 @@ function Cargando() {
   );
 }
 
-/** Un día: su fecha, lo que suma lo que cuenta y sus movimientos. */
+/** Un día: su fecha, lo que suma lo que cuenta y sus movimientos, en filas sin caja (024). */
 function Dia({
   dia,
   apagado,
@@ -601,28 +601,27 @@ function Dia({
   const tx = texto(useTema());
   return (
     <View style={[styles.dia, apagado && styles.tenue]}>
-      <Cristal>
-        <View style={styles.diaCab}>
-          <Text style={[tx.titulo, styles.flex]} accessibilityRole="header">
-            {dayName(dia.date)}
+      <View style={styles.diaCab}>
+        <Text style={[tx.etiqueta, styles.flex]} accessibilityRole="header">
+          {dayName(dia.date)}
+        </Text>
+        {/* Con un solo movimiento, su total ya está en la fila (024). */}
+        {dia.total !== null && dia.entries.length > 1 && (
+          <Text style={[tx.sub, styles.cifra]} testID={`dia-${dia.date}`}>
+            {formatSignedCents(dia.total)}
           </Text>
-          {dia.total !== null && (
-            <Text style={[tx.sub, styles.cifra]} testID={`dia-${dia.date}`}>
-              {formatSignedCents(dia.total)}
-            </Text>
-          )}
-        </View>
-        {dia.entries.map((e) => (
-          <Fila
-            key={e.id}
-            e={e}
-            cuenta={cuenta(e.accountId)}
-            categoria={e.type === "TRANSFER" ? "Traspaso" : categoria(e.categoryId)}
-            color={e.categoryId === null ? undefined : color(e.categoryId)}
-            onPress={() => onAbrir(e.id)}
-          />
-        ))}
-      </Cristal>
+        )}
+      </View>
+      {dia.entries.map((e) => (
+        <Fila
+          key={e.id}
+          e={e}
+          cuenta={cuenta(e.accountId)}
+          categoria={e.type === "TRANSFER" ? "Traspaso" : categoria(e.categoryId)}
+          color={e.categoryId === null ? undefined : color(e.categoryId)}
+          onPress={() => onAbrir(e.id)}
+        />
+      ))}
     </View>
   );
 }

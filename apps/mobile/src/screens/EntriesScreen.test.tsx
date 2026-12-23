@@ -87,7 +87,8 @@ describe("Movimientos en el móvil (023)", () => {
     );
     render(<EntriesScreen api={api} />);
     expect(plano((await screen.findByTestId("dia-2026-10-03")).textContent)).toBe("−10,00 €");
-    expect(plano(screen.getByTestId("dia-2026-10-02").textContent)).toBe("−0,50 €");
+    // Un día con un solo movimiento no repite su total (024).
+    expect(screen.queryByTestId("dia-2026-10-02")).toBeNull();
     await screen.findByRole("button", {
       name: /COMPRA b, .*Supermercado, Cuenta de prueba, Fuera del análisis/,
     });

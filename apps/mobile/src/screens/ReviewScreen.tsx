@@ -17,8 +17,8 @@ import type {
   UncategorizedGroup,
 } from "@finanzas/schema/api";
 import * as Haptics from "expo-haptics";
-import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { FlatList, Platform, ScrollView, StyleSheet, type TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { FlatList, Platform, ScrollView, StyleSheet, View } from "react-native";
 import {
   Aviso,
   BARRA_ALTO,
@@ -32,7 +32,6 @@ import {
   HUECO,
   Pildora,
   Texto as Text,
-  Tocable,
   texto,
   useTema,
   useTituloFuera,
@@ -104,32 +103,59 @@ function EntryLine({ entry }: { entry: EntrySummary }) {
 const signoDe = (group: UncategorizedGroup) =>
   group.entries.some((e) => e.amountCents < 0) ? -1 : 1;
 
-/** Hoja para elegir categoría: el selector de siempre (020), con las que valen para el grupo. */
+/**
+ * La decisión de un grupo, en su hoja (024): qué movimientos son, las otras dos respuestas y el
+ * selector de siempre (020), con las que valen para el grupo.
+ */
 function CategorySheet(props: {
   title: string;
   group: UncategorizedGroup;
   categories: Parameters<typeof SelectorCategoria>[0]["categorias"];
+  busy: boolean;
   onPick: (categoryId: string) => void;
+  onLeave: () => void;
+  onRefund: () => void;
   onClose: () => void;
 }) {
-  // `autoFocus` no abre el teclado dentro de la hoja: se enfoca cuando ha acabado de subir.
-  const search = useRef<ComponentRef<typeof TextInput>>(null);
   return (
-    <Hoja
-      titulo={`Categoría para ${props.title}`}
-      onClose={props.onClose}
-      desplazable={false}
-      onAbierta={() => search.current?.focus()}
-    >
+    <Hoja titulo={props.title} onClose={props.onClose} desplazable={false}>
+      <DelGrupo group={props.group} />
+      <View style={styles.actions}>
+        <Pildora
+          mini
+          escribe
+          label="Dejar sin categoría"
+          disabled={props.busy}
+          onPress={props.onLeave}
+        />
+        {props.group.entries.some((e) => e.amountCents > 0) && (
+          <Pildora
+            mini
+            label={ENTRY_TEXTS.findRefund}
+            disabled={props.busy}
+            onPress={props.onRefund}
+          />
+        )}
+      </View>
       <SelectorCategoria
         categorias={props.categories}
         amountCents={signoDe(props.group)}
         elegida={null}
         onPick={props.onPick}
-        buscador={search}
       />
-      <Btn label="Cancelar" lee onPress={props.onClose} disabled={false} />
     </Hoja>
+  );
+}
+
+/** Dentro de la hoja: `useTema()` aquí da las tintas de la hoja. */
+function DelGrupo({ group }: { group: UncategorizedGroup }) {
+  const tx = texto(useTema());
+  const muestra = group.entries
+    .slice(0, 3)
+    .map((e) => `${shortDate(e.effectiveDate)}, ${formatCents(e.amountCents)}`);
+  const resto = group.entries.length - muestra.length;
+  return (
+    <Text style={tx.sub}>{`${muestra.join(" · ")}${resto > 0 ? ` y ${resto} más` : ""}`}</Text>
   );
 }
 
@@ -401,13 +427,7 @@ export function ReviewScreen({
               index === 0 || item.tipo === "seccion" ? styles.entreSecciones : styles.entreFilas
             }
           >
-            <Fila
-              fila={item}
-              busy={state.busy}
-              controller={controller}
-              onElegir={setPicking}
-              onDevolucion={setDevolviendo}
-            />
+            <Fila fila={item} busy={state.busy} controller={controller} onElegir={setPicking} />
           </View>
         )}
         ListHeaderComponent={cabecera}
@@ -445,10 +465,19 @@ export function ReviewScreen({
 
       {picking && (
         <CategorySheet
-          title={picking.merchant || picking.entries[0]?.description || "este grupo"}
+          title={maskText(picking.merchant || picking.entries[0]?.description || "Sin nombre")}
           group={picking}
           categories={state.categories}
+          busy={state.busy}
           onClose={() => setPicking(null)}
+          onLeave={() => {
+            setPicking(null);
+            void controller.leaveUncategorized(picking);
+          }}
+          onRefund={() => {
+            setPicking(null);
+            setDevolviendo(picking);
+          }}
           onPick={(categoryId) => {
             const group = picking;
             setPicking(null);
@@ -477,7 +506,6 @@ function Fila(props: {
   busy: boolean;
   controller: ReviewController;
   onElegir: (group: UncategorizedGroup) => void;
-  onDevolucion: (group: UncategorizedGroup) => void;
 }) {
   const { fila, busy, controller } = props;
   const tx = texto(useTema());
@@ -512,41 +540,17 @@ function Fila(props: {
       );
     case "grupo": {
       const group = fila.grupo;
+      const n = `${group.count} ${group.count === 1 ? "movimiento" : "movimientos"}`;
+      const ultimo = group.entries[0]?.effectiveDate;
       return (
-        <Cristal>
-          <Text style={tx.titulo}>{group.merchant || group.entries[0]?.description}</Text>
-          <Text style={tx.sub}>
-            {group.count} {group.count === 1 ? "movimiento" : "movimientos"} ·{" "}
-            {formatCents(group.totalCents)}
-          </Text>
-          {group.entries.slice(0, 3).map((entry) => (
-            <EntryLine key={entry.id} entry={entry} />
-          ))}
-          {group.entries.length > 3 && (
-            <Text style={tx.sub}>y {group.entries.length - 3} más…</Text>
-          )}
-          <View style={styles.actions}>
-            <Btn
-              label="Elegir categoría"
-              primary
-              disabled={busy}
-              onPress={() => props.onElegir(group)}
-            />
-            <Btn
-              label="Dejar sin categoría"
-              disabled={busy}
-              onPress={() => void controller.leaveUncategorized(group)}
-            />
-            {group.entries.some((e) => e.amountCents > 0) && (
-              <Btn
-                label={ENTRY_TEXTS.findRefund}
-                lee
-                disabled={busy}
-                onPress={() => props.onDevolucion(group)}
-              />
-            )}
-          </View>
-        </Cristal>
+        <FilaDato
+          nombre={maskText(group.merchant || group.entries[0]?.description || "Sin nombre")}
+          sub={ultimo ? `${n} · ${shortDate(ultimo)}` : n}
+          importe={formatCents(group.totalCents)}
+          lineas={2}
+          // Con otra decisión guardándose, lo que se eligiera aquí se perdería.
+          {...(busy ? {} : { onPress: () => props.onElegir(group) })}
+        />
       );
     }
     case "pendiente": {

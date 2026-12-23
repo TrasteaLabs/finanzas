@@ -27,7 +27,6 @@ import {
   HUECO,
   LineaDatos,
   Pildora,
-  RADIO,
   Texto as Text,
   Tocable,
   texto,
@@ -35,7 +34,8 @@ import {
   useTituloFuera,
 } from "../cristal";
 import { CifraTocable, HojaExplica } from "../explica";
-import { GastoAno, GastoMes } from "../home/Gasto";
+import { GastoMes } from "../home/Gasto";
+import { ProximosRecibos, type RecibosInicioApi } from "../home/Recibos";
 import {
   type HomeAction,
   type HomeTarget,
@@ -88,6 +88,8 @@ export interface HomeScreenProps {
   mes?: MesAbierto;
   /** Qué mes se está viendo encima de Inicio, para poder volver a él (023). */
   onMes?: (mes: MesAbierto | null) => void;
+  /** De dónde salen los próximos recibos (024); sin él, esa zona no sale. */
+  recibos?: RecibosInicioApi;
   /** Se ha tocado una notificación: abre la hoja de avisos y lleva allí el foco. */
   foco?: boolean;
   /** Ya se hizo caso del foco. */
@@ -116,9 +118,9 @@ const SIN_DETALLE: DetalleMesApi = {
 };
 
 /**
- * Inicio en el móvil (013; 015): de un vistazo, el saldo total, «Gasto de <mes>» con sus tres
- * fichas, la gráfica del año y las cuentas (fichas que se deslizan); los avisos, en la burbuja de la
- * cabecera. Tocar un mes (o la ficha del resto) abre su detalle encima de la pestaña, por el eje X.
+ * Inicio en el móvil (013; tres zonas desde el 024): el saldo total con sus cuentas, «Gasto de <mes>»
+ * con sus tres fichas y los próximos recibos; los avisos, en la burbuja de la cabecera. Tocar el
+ * gasto abre el detalle del mes encima de la pestaña, por el eje X.
  * Sin el gasto del servidor, «cómo va el mes» del 013. Los textos los deciden `homeView` y
  * `spendingView`; el orden, `homeSections`.
  */
@@ -130,6 +132,7 @@ export function HomeScreen({
   onFicha,
   avisos = SIN_AVISOS,
   detalleApi = SIN_DETALLE,
+  recibos,
   mes,
   onMes,
   onChanged,
@@ -356,6 +359,7 @@ export function HomeScreen({
                 <Saldo
                   key="hero"
                   view={view}
+                  onCuenta={(accountId) => ir(movimientosCon({ accountId }))}
                   onExplica={() => setExplica(explainBalance(panel))}
                   {...(desde === undefined ? {} : { desde })}
                 />
@@ -376,14 +380,15 @@ export function HomeScreen({
                     }}
                   />
                 ) : null;
-              if (s.card === "ano")
-                return gasto ? <GastoAno key="ano" view={gasto} onMes={setDetalle} /> : null;
-              return s.card === "cuentas" ? (
-                <Cuentas
-                  key="cuentas"
-                  view={view}
-                  onCuenta={(accountId) => ir(movimientosCon({ accountId }))}
-                />
+              return s.card === "recibos" ? (
+                recibos ? (
+                  <ProximosRecibos
+                    key="recibos"
+                    api={recibos}
+                    vez={input}
+                    onVer={() => ir({ kind: "tab", tab: "bills" })}
+                  />
+                ) : null
               ) : (
                 <MesCard key="mes" view={view} onPress={() => setDetalle(mesEnCurso)} />
               );
@@ -436,14 +441,19 @@ function Cabeza({
   );
 }
 
-/** El protagonista (013): el saldo total en cristal con su halo, la línea de datos y 12 meses. */
+/**
+ * El protagonista (013): el saldo total en cristal con su halo, la línea de datos, 12 meses y, en la
+ * misma tarjeta, las cuentas que lo suman (024).
+ */
 function Saldo({
   view,
   desde,
+  onCuenta,
   onExplica,
 }: {
   view: ReadyView;
   desde?: number;
+  onCuenta: (id: string) => void;
   onExplica: () => void;
 }) {
   const tx = texto(useTema());
@@ -464,51 +474,38 @@ function Saldo({
       {view.history.length > 0 && (
         <GraficaLinea puntos={view.history} etiqueta={view.historyLabel} alto={110} />
       )}
+      <Cuentas view={view} onCuenta={onCuenta} />
     </Cristal>
   );
 }
 
 /**
- * Las cuentas (013): una ficha de cristal por cuenta (nombre, de dónde sale el dato y saldo), en
- * una fila que se desliza si no caben. Tocar una ficha lleva a los movimientos de esa cuenta (023),
- * como en la web.
+ * Las cuentas (013), en filas dentro del saldo (024): nombre, de dónde sale el dato y saldo. Tocar
+ * una lleva a los movimientos de esa cuenta (023), como en la web.
  */
 function Cuentas({ view, onCuenta }: { view: ReadyView; onCuenta: (id: string) => void }) {
-  const tx = texto(useTema());
+  const t = useTema();
+  const tx = texto(t);
+  if (view.accounts.length === 0) {
+    return <Text style={tx.sub}>Aún no tienes cuentas. Se dan de alta en la web.</Text>;
+  }
   return (
-    <View style={styles.zona}>
-      <Text style={tx.titulo} accessibilityRole="header">
-        Cuentas
-      </Text>
-      {view.accounts.length === 0 ? (
-        <Text style={tx.sub}>Aún no tienes cuentas. Se dan de alta en la web.</Text>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.fichas}
-          style={styles.fueraDelBorde}
-          testID="fichas-cuentas"
+    <View testID="cuentas-inicio">
+      {view.accounts.map((a) => (
+        <Tocable
+          key={a.accountId}
+          onPress={() => onCuenta(a.accountId)}
+          accessibilityLabel={spoken(a.label)}
+          style={[styles.cuenta, { borderTopColor: t.c.line }]}
         >
-          {view.accounts.map((a) => (
-            <Tocable
-              key={a.accountId}
-              onPress={() => onCuenta(a.accountId)}
-              accessibilityLabel={spoken(a.label)}
-              style={styles.ficha}
-            >
-              <Cristal desenfoque style={styles.fichaCristal}>
-                {/* Sin «…»: el nombre y el origen pasan a otra línea si no caben. */}
-                <Text style={tx.fuerte}>{a.name}</Text>
-                <Text style={tx.pie}>{a.sub}</Text>
-                <Text style={[tx.titulo, styles.cifra]} numberOfLines={1}>
-                  {a.value}
-                </Text>
-              </Cristal>
-            </Tocable>
-          ))}
-        </ScrollView>
-      )}
+          {/* Sin «…»: el nombre y el origen pasan a otra línea si no caben. */}
+          <View style={styles.flex}>
+            <Text style={tx.cuerpo}>{a.name}</Text>
+            <Text style={tx.pie}>{a.sub}</Text>
+          </View>
+          <Text style={[tx.fuerte, styles.cifra]}>{a.value}</Text>
+        </Tocable>
+      ))}
     </View>
   );
 }
@@ -568,11 +565,6 @@ function Cargando() {
       <Esqueleto alto={28} ancho="50%" />
       <Esqueleto alto={56} ancho="80%" />
       <Esqueleto alto={110} radio={16} />
-      <View style={styles.fichas}>
-        {[0, 1].map((i) => (
-          <Esqueleto key={i} alto={88} ancho={150} radio={RADIO.tarjeta} />
-        ))}
-      </View>
       <Cristal>
         {[0, 1, 2, 3].map((i) => (
           <Esqueleto key={i} />
@@ -593,12 +585,15 @@ const styles = StyleSheet.create({
   heroCifra: { gap: 6 },
   acciones: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
   centrado: { textAlign: "center", maxWidth: 320 },
-  zona: { gap: 10 },
-  fueraDelBorde: { marginHorizontal: -HUECO.pantalla },
-  fichas: { gap: 10, paddingHorizontal: HUECO.pantalla, flexDirection: "row" },
-  ficha: { width: 168, borderRadius: RADIO.tarjeta },
-  fichaCristal: { gap: 2, minHeight: 96, flexGrow: 1 },
-  cifra: { fontVariant: ["tabular-nums"], marginTop: "auto", paddingTop: 6 },
+  cuenta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 48,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  cifra: { fontVariant: ["tabular-nums"] },
   mesCab: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   barra: { height: 10, borderRadius: 5, overflow: "hidden", marginTop: 4 },
   barraLlena: { height: 10, borderRadius: 5 },

@@ -226,6 +226,36 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
+/** Lo que casi nunca se toca, en una fila que se abre en su sitio (024, como en la web). */
+function Plegado({
+  titulo,
+  abierto = false,
+  children,
+}: {
+  titulo: string;
+  abierto?: boolean;
+  children: ReactNode;
+}) {
+  const t = useTema();
+  const tx = texto(t);
+  const [ver, setVer] = useState(abierto);
+  return (
+    <View style={[styles.plegado, { borderTopColor: t.c.line }]}>
+      <Tocable
+        onPress={() => setVer(!ver)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: ver }}
+        accessibilityLabel={titulo}
+        style={styles.fila}
+      >
+        <Text style={[tx.cuerpo, styles.flex]}>{titulo}</Text>
+        <Text style={tx.sub}>{ver ? "Cerrar" : "Ver"}</Text>
+      </Tocable>
+      {ver && children}
+    </View>
+  );
+}
+
 function Contenido({
   api,
   d,
@@ -276,15 +306,6 @@ function Contenido({
               : ""}
           </Nota>
           {notaDevolucion && <Nota>{notaDevolucion}</Nota>}
-          {offers.rule && d.ruleId && (
-            <LaRegla
-              key={`r-${d.ruleId}-${version}`}
-              api={api}
-              ruleId={d.ruleId}
-              categorias={categorias}
-              hecho={hecho}
-            />
-          )}
           {offers.changeCategory && (
             <CambiarCategoria
               key={`c-${version}`}
@@ -296,27 +317,42 @@ function Contenido({
           )}
         </Bloque>
       )}
+      {offers.rule && d.ruleId && (
+        <Plegado titulo={ENTRY_TEXTS.sections.rule}>
+          <LaRegla
+            key={`r-${d.ruleId}-${version}`}
+            api={api}
+            ruleId={d.ruleId}
+            categorias={categorias}
+            hecho={hecho}
+          />
+        </Plegado>
+      )}
       {(offers.link || offers.refunds || offers.pendingTransfer || d.type === "TRANSFER") && (
-        <Bloque titulo={ENTRY_TEXTS.sections.link}>
+        <Plegado
+          titulo={ENTRY_TEXTS.sections.link}
+          // Con algo que contestar, ya atado o siendo un traspaso, a la vista.
+          abierto={offers.pendingTransfer || offers.refunds || d.type === "TRANSFER"}
+        >
           <Atar key={`a-${version}`} api={api} d={d} cuenta={cuenta} hecho={hecho} />
-        </Bloque>
+        </Plegado>
       )}
       {(offers.exclude || offers.include) && (
-        <Bloque titulo={ENTRY_TEXTS.sections.analysis}>
+        <Plegado titulo={ENTRY_TEXTS.sections.analysis} abierto={offers.include}>
           <Analisis key={`f-${version}`} api={api} d={d} hecho={hecho} />
-        </Bloque>
+        </Plegado>
       )}
       {offers.bill && (
-        <Bloque titulo={ENTRY_TEXTS.sections.bill}>
+        <Plegado titulo={ENTRY_TEXTS.sections.bill}>
           <ConvertirEnRecibo api={api} entryId={d.id} onChanged={hecho} />
-        </Bloque>
+        </Plegado>
       )}
       {d.sourceEvents.length > 0 && (
-        <Bloque titulo={ENTRY_TEXTS.sections.raw}>
+        <Plegado titulo={ENTRY_TEXTS.sections.raw}>
           {d.sourceEvents.map((ev) => (
             <Nota key={ev.id}>{maskText(ev.rawText)}</Nota>
           ))}
-        </Bloque>
+        </Plegado>
       )}
     </View>
   );
@@ -837,6 +873,7 @@ const styles = StyleSheet.create({
   contenido: { gap: 12 },
   bloque: { gap: 8 },
   seccion: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  plegado: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 4, gap: 8 },
   acciones: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   periodos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },

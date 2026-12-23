@@ -11,7 +11,6 @@ import {
   type ReviewEntryResponse,
   type ReviewLoanItem,
   type ReviewMonth,
-  ReviewRateResponse,
   ReviewResponse,
   type TransferResponse,
   type UncategorizedGroup,
@@ -27,10 +26,11 @@ import {
   undoLoanItem,
 } from "../api";
 import { Aviso, Cristal, Esqueleto } from "../cristal";
-import { currentMonth, formatMonth } from "../format";
+import { formatMonth } from "../format";
 import { Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
 import { ClaudeProposals } from "./review/ClaudeProposals";
+import { Decisiones } from "./review/Decision";
 import { FundSection } from "./review/FundSection";
 import { LoansSection } from "./review/LoanItem";
 import { MatchesSection } from "./review/MatchesSection";
@@ -42,30 +42,6 @@ import type { Act, Hecho } from "./review/tipos";
 import { UncategorizedSection } from "./review/UncategorizedSection";
 
 export { ClaudeProposals, HiddenContentNotice, ProposalNote };
-
-/**
- * «Octubre de 2026: el 12 % necesitó tu ayuda» (encargo 001, H8): el mes elegido o, con «Todos», el actual.
- * Si la estadística no llega o no trae ese mes, no sale nada: no es lo importante de la pantalla.
- */
-function ReviewRateLine({ month, version }: { month: string; version: number }) {
-  const api = useApi();
-  const rate = useLoad(
-    () => api.get("/api/stats/review-rate", ReviewRateResponse, { months: "12" }),
-    `review-rate:${version}`,
-  );
-  const shown = month || currentMonth();
-  const row = rate.data?.find((m) => m.month === shown);
-  if (!row) return null;
-  const name = formatMonth(shown);
-  const label = name.charAt(0).toUpperCase() + name.slice(1);
-  return (
-    <p className="muted small" data-testid="review-rate">
-      {row.total === 0
-        ? `${label}: sin movimientos del banco`
-        : `${label}: el ${Math.round(row.rateBp / 100)} % necesitó tu ayuda`}
-    </p>
-  );
-}
 
 /** Selector de mes de la cola. El mes elegido sigue en la lista, con (0), aunque ya no tenga nada. */
 function MonthSelect({
@@ -104,7 +80,7 @@ type Contado = { month: string; months: ReviewMonth[]; total: number };
 /**
  * «Por decidir» (023): lo que era la pantalla Revisión, como una zona arriba de Movimientos. Es una
  * línea con cuántas cosas esperan (cada comercio y cada transferencia una vez, el mismo número del
- * menú); al abrirla salen todas en su sitio. Sin nada que decidir no ocupa sitio.
+ * menú); al abrirla sale una fila por decisión, y cada una abre su hoja (024). Sin nada que decidir no ocupa sitio.
  */
 export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
   const api = useApi();
@@ -130,12 +106,14 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
   // Lo último que se hizo de un toque: el aviso ofrece «Deshacer» (préstamos y, desde el 023, las
   // categorías y los grupos).
   const [undo, setUndo] = useState<{ run: () => Promise<unknown> } | null>(null);
+  /** La decisión abierta en su hoja (024). */
+  const [abierta, abrir] = useState<string | null>(null);
   const closeMessage = useCallback(() => {
     setMessage(null);
     setUndo(null);
   }, []);
   const [error, setError] = useState<string | null>(null);
-  // Cada acción hecha cambia el % del mes: la línea se vuelve a pedir.
+  // Cada acción hecha puede cambiar las propuestas de Claude: se vuelven a pedir.
   const [version, setVersion] = useState(0);
   // Lo que cambia aquí o en la hoja de un movimiento: la zona, la lista y el menú, a la vez.
   useEffect(() => {
@@ -173,7 +151,7 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
     const name = cats.data?.categories.find((c) => c.id === categoryId)?.name ?? "la categoría";
     return {
       texto: r.rule
-        ? `Apuntado en ${name}: «${comercio}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount} movimientos más categorizados.`
+        ? `Apuntado en ${name}: «${comercio}». Regla ${r.ruleCreated ? "creada" : "actualizada"}; ${r.appliedCount === 1 ? "1 movimiento más categorizado" : `${r.appliedCount} movimientos más categorizados`}.`
         : `Apuntado en ${name}. No hay comercio con el que crear una regla.`,
       undo: r.undo,
     };
@@ -259,12 +237,6 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
   const lista = (
     <>
       <HiddenContentNotice />
-      <ClaudeProposals
-        version={version}
-        busy={busy}
-        categories={cats.data?.categories ?? []}
-        act={act}
-      />
       <Status s={review}>
         {({
           uncategorized,
@@ -311,54 +283,64 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
                 {budgetNotice}
                 {/* Sin mes, lo que queda es lo del asistente, que ya sale arriba. */}
                 {month && (
-                  <Cristal>
-                    <Empty>
-                      No queda nada por decidir en {formatMonth(month)}.
-                      {months.length > 0 && " Queda en otros meses: elige otro o «Todos»."}
-                    </Empty>
-                  </Cristal>
+                  <Empty>
+                    No queda nada por decidir en {formatMonth(month)}.
+                    {months.length > 0 && " Queda en otros meses: elige otro o «Todos»."}
+                  </Empty>
                 )}
               </>
             );
           return (
             <>
               {budgetNotice}
-              {/* La limpieza va primero: es lo que más hay (014). */}
-              {uncategorized.length > 0 && (
-                <UncategorizedSection
-                  uncategorized={uncategorized}
-                  categories={cats.data?.categories ?? []}
-                  busy={busy}
-                  act={act}
-                  correct={correct}
-                  accept={accept}
-                />
-              )}
-              {proposedMatches.length > 0 && (
-                <MatchesSection matches={proposedMatches} busy={busy} post={post} />
-              )}
-              {fund.length > 0 && <FundSection fund={fund} busy={busy} act={act} />}
-              {loans.length > 0 && <LoansSection loans={loans} busy={busy} resolve={resolveLoan} />}
-              {notifications.length > 0 && (
-                <NotificationsSection notifications={notifications} busy={busy} post={post} />
-              )}
-              {pending.length > 0 && <PendingSection pending={pending} busy={busy} post={post} />}
-              {proposed.length > 0 && (
-                <TransfersSection proposed={proposed} busy={busy} post={post} />
-              )}
+              <ul className="decisiones">
+                {/* Las propuestas van primero: es lo que más hay y lo más rápido (014). */}
+                {uncategorized.length > 0 && (
+                  <UncategorizedSection
+                    uncategorized={uncategorized}
+                    categories={cats.data?.categories ?? []}
+                    busy={busy}
+                    act={act}
+                    correct={correct}
+                    accept={accept}
+                  />
+                )}
+                {proposedMatches.length > 0 && (
+                  <MatchesSection matches={proposedMatches} busy={busy} post={post} />
+                )}
+                {fund.length > 0 && <FundSection fund={fund} busy={busy} act={act} />}
+                {loans.length > 0 && (
+                  <LoansSection loans={loans} busy={busy} resolve={resolveLoan} />
+                )}
+                {notifications.length > 0 && (
+                  <NotificationsSection notifications={notifications} busy={busy} post={post} />
+                )}
+                {pending.length > 0 && <PendingSection pending={pending} busy={busy} post={post} />}
+                {proposed.length > 0 && (
+                  <TransfersSection proposed={proposed} busy={busy} post={post} />
+                )}
+              </ul>
             </>
           );
         }}
       </Status>
+      <ul className="decisiones">
+        <ClaudeProposals
+          version={version}
+          busy={busy}
+          categories={cats.data?.categories ?? []}
+          act={act}
+        />
+      </ul>
     </>
   );
   // Cerrada o sin nada, un fallo de la cola no se cuenta aquí: la lista de abajo ya dirá el suyo.
   if (total === 0 && open && review.error) return <Status s={review}>{() => null}</Status>;
 
-  // Los avisos van siempre en el mismo sitio: al resolver lo último, «Deshacer» no pierde el foco.
+  // Con una decisión abierta, los avisos van en su hoja (el foco no sale de ella); si no, aquí.
   return (
     <>
-      {avisos}
+      {abierta === null && avisos}
       {total > 0 && (
         <section className="decidir" aria-label={DECIDE_TITLE}>
           <Cristal className="decidir-cab">
@@ -385,13 +367,12 @@ export function PorDecidir({ open, onOpen }: { open: boolean; onOpen: (open: boo
                   value={month}
                   onChange={setMonth}
                 />
-                <ReviewRateLine month={month} version={version} />
               </div>
             )}
+            <div id="decidir-lista" className="decidir-lista" hidden={!open}>
+              {open && <Decisiones value={{ abierta, abrir, avisos }}>{lista}</Decisiones>}
+            </div>
           </Cristal>
-          <div id="decidir-lista" className="decidir-lista" hidden={!open}>
-            {open && lista}
-          </div>
         </section>
       )}
     </>

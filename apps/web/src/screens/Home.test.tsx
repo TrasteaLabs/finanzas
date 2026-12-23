@@ -373,7 +373,7 @@ describe("Home: la burbuja de avisos (013)", () => {
   });
 });
 
-describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, cuentas y patrimonio", () => {
+describe("Inicio en tres zonas (024): saldo con sus cuentas, gasto del mes y próximos recibos", () => {
   const months = [
     "2025-12",
     "2026-01",
@@ -515,44 +515,17 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     );
     expect(screen.getByTestId("ficha-MONTH").getAttribute("href")).toBe("#/mes");
     expect(screen.getByTestId("ficha-MONTH").textContent).toContain("Lo que más pesa: Comida");
+    // La gráfica de 12 meses está en el detalle del mes, y el patrimonio, en su pantalla (024).
+    expect(screen.queryByTestId("gasto-anual")).toBeNull();
+    expect(screen.queryByText("Patrimonio neto")).toBeNull();
+    // Las cuentas van en la tarjeta del saldo que suman.
+    const saldo = screen.getByRole("region", { name: "Saldo total" });
+    expect(within(saldo).getAllByTestId("ficha-cuenta")).toHaveLength(2);
     // Sin avisos importantes no hay franja.
     expect(screen.queryByTestId("franja-aviso")).toBeNull();
   });
 
-  it("la gráfica del año: leyenda, meses sin datos, desglose al pasar y clic al detalle del mes", async () => {
-    const user = userEvent.setup();
-    const { api } = fakeApi(routes());
-    renderWithApi(<Home now={NOW} />, api);
-    const anual = await screen.findByTestId("gasto-anual");
-    expect(
-      within(anual)
-        .getAllByRole("listitem")
-        .map((l) => l.textContent)
-        .slice(0, 3),
-    ).toEqual(["Casa", "Suscripciones", "Sin categoría"]);
-    // Antes de septiembre no hay barra que pulsar: no es un cero.
-    const barras = within(anual).getAllByRole("button");
-    expect(barras).toHaveLength(3);
-    const nov = within(anual).getByRole("button", { name: /^noviembre de 2026/ });
-    expect(nov.getAttribute("aria-label")).toContain("Casa");
-    await user.hover(nov);
-    const tip = await within(anual).findByTestId("anual-tip");
-    expect(tip.textContent).toContain("Suscripciones");
-    await user.unhover(nov);
-    expect(within(anual).queryByTestId("anual-tip")).toBeNull();
-    // Con el teclado, igual.
-    const oct = within(anual).getByRole("button", { name: /^octubre de 2026/ });
-    oct.focus();
-    expect((await within(anual).findByTestId("anual-tip")).textContent).toContain("Sin categoría");
-    await user.click(oct);
-    expect(window.location.hash).toBe("#/mes?mes=2026-10");
-    // Una tabla para el lector repite las cifras.
-    expect(
-      within(anual).getByRole("table", { name: "Gasto de cada mes por categoría" }),
-    ).toBeTruthy();
-  });
-
-  it("los recibos: retrasados y pendientes primero, sin los parados; «Ver todos» a Recibos", async () => {
+  it("los próximos recibos: solo lo que falta, el retrasado primero; «Ver todos» a Recibos", async () => {
     const { api } = fakeApi(routes());
     renderWithApi(<Home now={NOW} />, api);
     const tabla = await screen.findByTestId("recibos-inicio");
@@ -561,10 +534,8 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(filas.map((f) => within(f).getByRole("rowheader").textContent)).toEqual([
       "GGimnasio inventado",
       "SStreaming inventadoSuscripción",
-      "LLuz inventada",
     ]);
     expect(filas[0]?.textContent).toContain("Retrasado");
-    expect(filas[2]?.textContent).toContain("Pagado");
     expect(within(tabla).getByRole("link", { name: "Ver todos" }).getAttribute("href")).toBe(
       "#/recibos",
     );
@@ -588,15 +559,6 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(await screen.findByText(/Aún no hay recibos/)).toBeTruthy();
   });
 
-  it("el patrimonio en tres líneas, que lleva a Patrimonio", async () => {
-    const { api } = fakeApi(routes());
-    renderWithApi(<Home now={NOW} />, api);
-    const pat = await screen.findByRole("link", { name: /^Patrimonio neto/ });
-    expect(pat.getAttribute("href")).toBe("#/patrimonio");
-    expect(pat.textContent).toContain("Tengo");
-    expect(pat.textContent).toContain("Debo");
-  });
-
   it("un aviso importante sale en una franja, y «Ver» abre la hoja de avisos", async () => {
     const user = userEvent.setup();
     const alerts = {
@@ -613,13 +575,5 @@ describe("Inicio de escritorio (014): gasto del mes, del año, recibos, saldo, c
     expect(franja.textContent).toContain("Recibo 1");
     await user.click(within(franja).getByRole("button", { name: "Ver" }));
     expect(await screen.findByRole("dialog", { name: "Avisos" })).toBeTruthy();
-  });
-
-  it("sin gasto en el año: la gráfica lo dice con una frase", async () => {
-    const { api } = fakeApi(
-      routes({ spending: { ...spending, year: { months, firstMonth: null, series: [] } } }),
-    );
-    renderWithApi(<Home now={NOW} />, api);
-    expect(await screen.findByText(/Aún no hay gastos que enseñar/)).toBeTruthy();
   });
 });

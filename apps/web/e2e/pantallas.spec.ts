@@ -91,9 +91,14 @@ for (const modo of MODOS) {
 
     // «Por decidir», abierto en la misma pantalla.
     await page.getByRole("button", { name: /Por decidir/ }).click();
-    await expect(page.getByTestId("group").first()).toBeVisible();
+    const decision = page.locator(".decision-abrir").first();
+    await expect(decision).toBeVisible();
     await sinFallosDeAxe(page, "por decidir");
     await captura(page, `por-decidir-${modo.name}`);
+    await decision.click();
+    await expect(page.getByTestId("group").first()).toBeVisible();
+    await sinFallosDeAxe(page, "una decisión en su hoja");
+    await page.keyboard.press("Escape");
 
     // Categorías y reglas.
     await page.goto("/#/categorias");

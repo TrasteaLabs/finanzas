@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fakeApi, renderWithApi } from "../testUtils";
 import { Import } from "./Import";
@@ -45,8 +45,8 @@ describe("Importar", () => {
     });
     const rep = await screen.findByTestId("report");
     expect(rep.textContent).toContain("8 nuevos");
-    expect(rep.textContent).toContain("1 duplicados");
-    expect(rep.textContent).toContain("1 ignorados");
+    expect(rep.textContent).toContain("1 ya estaba");
+    expect(rep.textContent).toContain("1 ignorado");
     expect(rep.textContent).toContain("Un movimiento con importe 0");
     const form = calls.find((c) => c.key === "POST /api/imports")?.body as FormData;
     expect(form.get("accountId")).toBe("myinvestor");
@@ -115,5 +115,61 @@ describe("lo de antes del inicio (encargo 018)", () => {
       "MyInvestor cuenta: 12 movimientos de antes del 1 de noviembre de 2026 no se han traído porque ya están dentro del saldo de inicio.",
     );
     expect(screen.queryByText(/⚠/)).toBeNull();
+  });
+});
+
+describe("mientras sube y al terminar (encargo 024)", () => {
+  it("dos ficheros seguidos son una sola petición, y se dice que está subiendo", async () => {
+    const { api, calls } = fakeApi({
+      "GET /api/accounts": accounts,
+      "POST /api/imports": () => new Promise(() => {}),
+    });
+    const { container } = renderWithApi(<Import />, api);
+    const zone = container.querySelector(".drop") as HTMLElement;
+    const drop = () => fireEvent.drop(zone, { dataTransfer: { files: [file()] } });
+    // En el mismo lote de React: el estado aún no se ha pintado, bloquea el `ref`.
+    act(() => {
+      drop();
+      drop();
+    });
+    drop();
+    expect(calls.filter((c) => c.key === "POST /api/imports")).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toContain("Subiendo movs.csv");
+    expect((screen.getByLabelText("Fichero del extracto") as HTMLInputElement).disabled).toBe(true);
+  });
+
+  const subir = async (routes: Record<string, unknown>) => {
+    const f = fakeApi({ "GET /api/accounts": accounts, ...routes });
+    renderWithApi(<Import />, f.api);
+    fireEvent.change(screen.getByLabelText("Fichero del extracto"), {
+      target: { files: [file()] },
+    });
+    await screen.findByTestId("report");
+    return f;
+  };
+
+  it("«Ver los nuevos», «Decidir N» con la cola y los traspasos enlazados", async () => {
+    await subir({
+      "POST /api/imports": report(8, 1, true),
+      "GET /api/review": { total: 5, decisions: 9 },
+    });
+    expect(screen.getByRole("link", { name: "Ver los nuevos" }).getAttribute("href")).toBe(
+      "#/movimientos?cuenta=myinvestor",
+    );
+    expect((await screen.findByRole("link", { name: "Decidir 5" })).getAttribute("href")).toBe(
+      "#/movimientos?decidir=1",
+    );
+    expect(
+      screen.getByRole("link", { name: "2 posibles traspasos por confirmar" }).getAttribute("href"),
+    ).toBe("#/movimientos?decidir=1");
+  });
+
+  it("sin nada nuevo ni por decidir, no ofrece ningún paso", async () => {
+    const { calls } = await subir({
+      "POST /api/imports": { ...report(0, 10, false), transfersProposed: 0 },
+      "GET /api/review": { total: 0, decisions: 0 },
+    });
+    await waitFor(() => expect(calls.some((c) => c.key === "GET /api/review")).toBe(true));
+    expect(screen.queryByRole("link", { name: /Ver los nuevos|Decidir|traspaso/ })).toBeNull();
   });
 });

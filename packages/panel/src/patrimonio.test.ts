@@ -8,6 +8,7 @@ import {
   homeShareText,
   myDebt,
   NO_PREVIOUS,
+  valueChange,
 } from "./patrimonio";
 import { subTengo } from "./vivienda";
 
@@ -20,6 +21,19 @@ describe("la comparación con el cierre", () => {
     expect(compareClose(10_000, 10_049, "2026-10-31")).toBe("igual que el 31 oct");
     expect(compareClose(10_000, null, "2026-10-31")).toBe(NO_PREVIOUS);
     expect(compareClose(10_000, null, null)).toBeNull();
+  });
+
+  it("un valor a mano se compara con el anterior de su historial, que es el segundo", () => {
+    const history = [
+      { valueCents: 30_000, asOf: "2026-10-01" },
+      { valueCents: 10_000, asOf: "2025-03-14" },
+      { valueCents: 90_000, asOf: "2024-01-01" },
+    ];
+    expect(valueChange({ valueCents: 30_000, history })).toBe(
+      `${e(20_000)} más que el 14 mar 2025`,
+    );
+    expect(valueChange({ valueCents: 30_000, history: history.slice(0, 1) })).toBeNull();
+    expect(valueChange({ valueCents: null, history })).toBeNull();
   });
 
   it("el neto usa su fecha; un servidor de antes no la manda y vale la de siempre", () => {

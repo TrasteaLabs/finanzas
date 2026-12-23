@@ -69,6 +69,8 @@ const styles = StyleSheet.create({
     minHeight: PILDORA_ALTO.normal,
     borderRadius: RADIO.pildora,
     paddingHorizontal: 16,
+    // Para cuando el texto ocupa dos líneas: con una, manda el alto mínimo.
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

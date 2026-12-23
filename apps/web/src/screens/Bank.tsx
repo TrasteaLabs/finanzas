@@ -31,7 +31,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { useApi } from "../ApiContext";
 import { useSinServidor } from "../conexion";
-import { Banda, Cristal, Pildora } from "../cristal";
+import { Banda, Cristal, Hoja, Pildora } from "../cristal";
 import { formatDate } from "../format";
 import { Cabecera, Empty, Status } from "../ui";
 import { useLoad } from "../useLoad";
@@ -157,6 +157,7 @@ export function Bank({
   const sinServidor = useSinServidor();
   const s = useLoad(() => api.get("/api/bank/status", BankStatusSchema), "bank");
   const { busy, error, act } = useAccion();
+  const [anadiendo, setAnadiendo] = useState(false);
 
   const renew = (c: BankConnection) =>
     act(async () => {
@@ -242,7 +243,20 @@ export function Bank({
               ))}
             </section>
             {d.configured ? (
-              <AnadirBanco conexiones={d.connections} open={open} onReturned={s.reload} />
+              <p>
+                <Pildora
+                  variante={d.connections.length === 0 ? "prim" : "sec"}
+                  aria-haspopup="dialog"
+                  onClick={() => setAnadiendo(true)}
+                >
+                  Añadir un banco
+                </Pildora>
+              </p>
+            ) : null}
+            {anadiendo && d.configured ? (
+              <Hoja titulo="Añadir un banco" onClose={() => setAnadiendo(false)}>
+                <AnadirBanco enHoja conexiones={d.connections} open={open} onReturned={s.reload} />
+              </Hoja>
             ) : null}
             <section className="zona" aria-labelledby="bancos-sync">
               <h3 className="zona-t" id="bancos-sync">
@@ -300,13 +314,16 @@ export function Bank({
                       </thead>
                       <tbody>
                         {d.recentRuns.map((r) => (
-                          <tr
-                            key={r.id}
-                            title={r.error ?? r.accounts.find((a) => a.error)?.error ?? ""}
-                          >
+                          <tr key={r.id}>
                             <td>{time(r.startedAt)}</td>
                             <td>{TRIGGER_LABEL[r.trigger]}</td>
-                            <td>{RESULT_LABEL[r.result]}</td>
+                            <td>
+                              {RESULT_LABEL[r.result]}
+                              {/* El motivo, escrito: con el dedo no hay «al pasar el ratón» (024). */}
+                              <span className="motivo">
+                                {r.error ?? r.accounts.find((a) => a.error)?.error}
+                              </span>
+                            </td>
                             <td className="num">
                               {r.accounts.reduce((n, a) => n + a.newCount, 0)}
                             </td>
@@ -526,12 +543,16 @@ export function AnadirBanco({
   conexiones,
   open,
   onReturned,
+  enHoja = false,
 }: {
   conexiones: readonly BankConnection[];
   open: (url: string) => void;
   onReturned: () => void;
+  /** Dentro de una hoja (024): sin título ni tarjetas, que ya los pone la hoja. */
+  enHoja?: boolean;
 }) {
   const api = useApi();
+  const Caja = enHoja ? "div" : Cristal;
   const [pais, setPais] = useState("ES");
   const lista = useLoad(
     () => api.get("/api/bank/aspsps", BankAspspsResponse, { country: pais }),
@@ -565,15 +586,17 @@ export function AnadirBanco({
     });
 
   return (
-    <section className="zona anadir-banco" aria-labelledby={ids.titulo}>
-      <h3 className="zona-t" id={ids.titulo}>
-        Añadir un banco
-      </h3>
+    <section className="zona anadir-banco" aria-labelledby={enHoja ? undefined : ids.titulo}>
+      {enHoja ? null : (
+        <h3 className="zona-t" id={ids.titulo}>
+          Añadir un banco
+        </h3>
+      )}
       <p className="muted">
         La lista es la de Enable Banking. Si tu banco no está, sus movimientos entran subiendo el
         extracto en <a href="#/importar">Importar</a>.
       </p>
-      <Cristal className="buscador-bancos">
+      <Caja className="buscador-bancos">
         <div className="fila-campos">
           <label>
             País
@@ -645,9 +668,9 @@ export function AnadirBanco({
             </>
           )}
         </Status>
-      </Cristal>
+      </Caja>
       {elegido ? (
-        <Cristal className="conectar-banco">
+        <Caja className="conectar-banco">
           <div ref={detalle}>
             <h4 tabIndex={-1}>Conectar {elegido.name}</h4>
             {ya.length > 0 ? <p>{TEXTOS_BANCOS.yaConectado(ya)}</p> : null}
@@ -693,7 +716,7 @@ export function AnadirBanco({
               </p>
             ) : null}
           </div>
-        </Cristal>
+        </Caja>
       ) : null}
     </section>
   );

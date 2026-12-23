@@ -12,6 +12,7 @@ import {
   monthTitle,
   shortDate,
   spoken,
+  YEAR_CHART_TITLE,
 } from "@finanzas/panel";
 import type { MonthDetailResponse } from "@finanzas/schema/api";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ import {
   Cristal,
   Esqueleto,
   EstadoCentro,
+  GraficaApilada,
   HUECO,
   Pildora,
   RADIO,
@@ -85,7 +87,7 @@ export function useMes(api: DetalleMesApi, mes: string) {
  * El detalle del mes en el móvil (015, el `#/mes` de la web del 014): «¿en qué se me ha ido?». El
  * selector de mes (los 12 de la gráfica), la cifra con lo normal (la misma que «Gasto de <mes>» de
  * Inicio), las categorías de mayor a menor con su barra y, al tocar una, se abre en su sitio con sus
- * detalles, comercios y movimientos (lo devuelto, a la vista). Entra por el eje X; «Atrás» de
+ * detalles, comercios y movimientos (lo devuelto, a la vista). Debajo, los 12 meses (024). Entra por el eje X; «Atrás» de
  * Android y «Volver a Inicio» vuelven.
  */
 export function MesScreen({
@@ -229,6 +231,12 @@ export function MesScreen({
               ))
             )}
           </Cristal>
+          {v.year && (
+            <Cristal titulo={YEAR_CHART_TITLE}>
+              {v.year.averageNote && <Text style={tx.pie}>{v.year.averageNote}</Text>}
+              <GraficaApilada chart={v.year} mes={mes} onMes={ir} />
+            </Cristal>
+          )}
           {v.excluded.length > 0 && (
             <Cristal titulo={ENTRY_TEXTS.excludedMark}>
               <Text style={tx.pie}>{ENTRY_TEXTS.excludedList}</Text>
@@ -319,6 +327,7 @@ function Categoria({
 }) {
   const t = useTema();
   const tx = texto(t);
+  const relleno = row.categoryId === null ? t.c.ink3 : t.c.bar;
   const pct = (x: number) => `${Math.min(1, Math.max(0, x)) * 100}%` as const;
   return (
     <View style={[styles.categoria, { borderTopColor: t.c.line }]}>
@@ -343,12 +352,16 @@ function Categoria({
           <View
             style={[
               styles.relleno,
-              {
-                width: pct(row.part),
-                backgroundColor: row.categoryId === null ? t.c.ink3 : t.c.bar,
-              },
+              { width: row.cut ? "86%" : pct(row.part), backgroundColor: relleno },
             ]}
           />
+          {/* Se sale de la escala: la barra va llena y con un corte (024). */}
+          {row.cut && (
+            <View
+              style={[styles.relleno, styles.trasElCorte, { backgroundColor: relleno }]}
+              testID="barra-cortada"
+            />
+          )}
           {row.mark !== null && (
             <View style={[styles.marca, { left: pct(row.mark), backgroundColor: t.c.ink }]} />
           )}
@@ -502,6 +515,7 @@ const styles = StyleSheet.create({
   punto: { width: 10, height: 10, borderRadius: 5 },
   pista: { height: 8, borderRadius: 4, overflow: "hidden" },
   relleno: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 4 },
+  trasElCorte: { left: "88%", right: 0 },
   marca: { position: "absolute", top: 0, bottom: 0, width: 2, marginLeft: -1 },
   abierta: { gap: 12, paddingBottom: 12 },
   bloque: { gap: 4 },

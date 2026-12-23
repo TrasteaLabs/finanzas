@@ -447,7 +447,6 @@ export const loanTexts = {
   homeSwitch: "Esta deuda es de la vivienda",
   homeSwitchHelp: "La tarjeta de la vivienda en Patrimonio enseñará cuánto es ya tuyo.",
   homeLink: "Ver la vivienda",
-  loanLink: "Ver la hipoteca",
   calc: (app: number, you: number) =>
     `la app calculaba ${formatCents(app)}; tú dices ${formatCents(you)}`,
 } as const;
@@ -672,6 +671,9 @@ export function groupDetail(group: PanelGroupData, today: string): GroupDetailVi
 
 type PanelAccountData = PanelData["accounts"][number];
 
+/** El plan de ahorro (`PIAS_ACCOUNT_ID` del servidor): su valor no es el precio de un fondo. */
+const PLAN_ACCOUNT_ID = "bbva-pias";
+
 /**
  * La ficha de una cuenta (013): nombre, de dónde llega y cuándo, y el valor con el que cuenta en el
  * saldo total (así la suma de las fichas es el total). Sin `inTotalCents` (servidor anterior), el
@@ -688,7 +690,8 @@ function accountChip(
   if (a.marketValueCents != null) {
     return {
       ...head,
-      sub: "a precio del fondo",
+      // El plan de ahorro trae el último valor apuntado, no un precio (024).
+      sub: a.accountId === PLAN_ACCOUNT_ID ? "al último valor apuntado" : "a precio del fondo",
       value: formatCents(a.inTotalCents ?? a.marketValueCents),
     };
   }

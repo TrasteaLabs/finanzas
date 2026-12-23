@@ -14,6 +14,7 @@ import {
   freeLines,
   freeSummary,
   noBillsMonthText,
+  proposalsText,
   showsFree,
   statusLine,
 } from "./bills";
@@ -206,6 +207,8 @@ describe("sin conexión (011, H10)", () => {
 describe("el mes sin recibos", () => {
   it("con cuotas de préstamo no dice que no hay recibos", () => {
     expect(noBillsMonthText(0)).toBe(BILL_TEXTS.noBillsMonth);
+    expect(proposalsText(1)).toBe("1 posible recibo nuevo");
+    expect(proposalsText(2)).toBe("2 posibles recibos nuevos");
     expect(noBillsMonthText(2)).toBe(BILL_TEXTS.onlyLoansMonth);
     expect(noBillsMonthText(2)).not.toMatch(/Todavía no tienes recibos/);
   });

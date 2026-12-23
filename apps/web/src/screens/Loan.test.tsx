@@ -91,6 +91,12 @@ beforeEach(() => {
   window.location.hash = "";
 });
 
+/** Lo que va en hojas (024) se abre con su botón. */
+async function abrir(boton: string, titulo = boton): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: boton }));
+  return screen.getByRole("dialog", { name: titulo });
+}
+
 describe("ayudas de la ficha", () => {
   it("el tipo se escribe sin ceros de más", () => {
     expect(formatRate(23_500)).toBe("2,35 %");
@@ -181,17 +187,15 @@ describe("Loan: la ficha", () => {
     );
   });
 
-  it("el cuadro marca «Pagado» con su icono y la próxima con «Próxima»; tocar una fecha abre su detalle", async () => {
+  it("«Todas las cuotas» abre su hoja: «Pagada», «Próxima» y el reparto de cada una", async () => {
     const { api } = fakeApi(routes());
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "Todas las cuotas" });
-    expect(screen.getAllByText("Pagado")).toHaveLength(2);
-    expect(screen.getAllByText("Próxima")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "30/11/2026" }));
-    const dialog = screen.getByRole("dialog", { name: "Cuota 3" });
-    expect(within(dialog).getByText("Capital (baja tu deuda)")).toBeTruthy();
-    expect(within(dialog).getByText("Próxima")).toBeTruthy();
-    expect(within(dialog).getByText(`3.300,00${NB}€`)).toBeTruthy();
+    const dialog = await abrir("Todas las cuotas");
+    expect(within(dialog).getAllByText("Pagada")).toHaveLength(2);
+    const next = within(dialog).getByText("Próxima").closest("li") as HTMLElement;
+    expect(next.textContent).toContain("30/11/2026");
+    expect(next.textContent).toMatch(/capital 900,00\s€ · intereses 100,00\s€/);
+    expect(within(next).getByText(`quedan 3.300,00${NB}€`)).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -205,15 +209,15 @@ describe("Loan: la ficha", () => {
     );
     const { api } = fakeApi(routes({ "GET /api/loans/hipoteca": detail({ rows: many }) }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "Todas las cuotas" });
-    expect(screen.getByText("Y 52 cuotas más.")).toBeTruthy();
-    const before = screen.getAllByRole("row").length;
+    await abrir("Todas las cuotas");
+    expect(screen.getByText("Faltan 52.")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(48);
     fireEvent.click(screen.getByRole("button", { name: "Mostrar las 100 cuotas" }));
-    expect(screen.getAllByRole("row").length).toBeGreaterThan(before);
-    expect(screen.queryByText(/cuotas más\./)).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(100);
+    expect(screen.queryByText(/^Faltan/)).toBeNull();
   });
 
-  it("una cuota de un préstamo sin intereses no lleva columna de intereses y dice «sin intereses»", async () => {
+  it("una cuota de un préstamo sin intereses no lleva intereses y dice «sin intereses»", async () => {
     const free = detail({
       rateE6: 0,
       interestPaidCents: 0,
@@ -222,8 +226,9 @@ describe("Loan: la ficha", () => {
     });
     const { api } = fakeApi(routes({ "GET /api/loans/hipoteca": free }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "Todas las cuotas" });
-    expect(screen.queryByRole("columnheader", { name: "Intereses" })).toBeNull();
+    const dialog = await abrir("Todas las cuotas");
+    expect(dialog.textContent).toContain("capital 900,00");
+    expect(dialog.textContent).not.toContain("intereses");
     expect(screen.getByText("Tipo 0 % sin intereses")).toBeTruthy();
     expect(screen.queryByRole("img", { name: /Quedan/ })).toBeNull();
     expect(screen.queryByText("Intereses pagados")).toBeNull();
@@ -245,7 +250,7 @@ describe("Loan: la ficha", () => {
     const { api } = fakeApi(routes({ "GET /api/loans/hipoteca": none }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
     expect(await screen.findByText(/Aún no me has dicho cuánto queda por pagar/)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "¿Y si amortizo?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "¿Y si amortizo?" })).toBeNull();
     expect(screen.queryByText("Lo que debes")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Poner el saldo pendiente" }));
     expect(screen.getByRole("dialog", { name: "Ajustar el saldo" })).toBeTruthy();
@@ -265,8 +270,9 @@ describe("Loan: la ficha", () => {
     expect(screen.getByText("Pagado el 05/11/2026")).toBeTruthy();
     expect(screen.getByRole("progressbar", { name: /^Devuelto el 100/ })).toBeTruthy();
     expect(screen.getByText(/ya no aparece en Debo/)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "¿Y si amortizo?" })).toBeNull();
-    expect(screen.getAllByText("Pagado")).toHaveLength(6);
+    expect(screen.queryByRole("button", { name: "¿Y si amortizo?" })).toBeNull();
+    const dialog = await abrir("Todas las cuotas");
+    expect(within(dialog).getAllByText("Pagada")).toHaveLength(6);
   });
 
   it("un error del servidor se enseña con «Reintentar»", async () => {
@@ -284,7 +290,7 @@ describe("Loan: el simulador", () => {
     const user = userEvent.setup();
     const { api, calls } = fakeApi(routes({ "POST /api/loans/hipoteca/simulate": sim() }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await screen.findByRole("heading", { name: "¿Y si amortizo?" });
+    await abrir("¿Y si amortizo?");
     expect(screen.getByText("Escribe un importe para ver qué pasaría.")).toBeTruthy();
     expect(screen.getByText("Solo es un cálculo: no apunto nada.")).toBeTruthy();
     expect(calls.some((c) => c.key.includes("simulate"))).toBe(false);
@@ -305,7 +311,8 @@ describe("Loan: el simulador", () => {
     const user = userEvent.setup();
     const { api, calls } = fakeApi(routes({ "POST /api/loans/hipoteca/simulate": sim() }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    await user.type(await screen.findByLabelText("Importe a amortizar (€)"), "1000");
+    await abrir("¿Y si amortizo?");
+    await user.type(screen.getByLabelText("Importe a amortizar (€)"), "1000");
     await screen.findByText(/Te ahorras/);
     const bajar = screen.getByRole("radio", { name: "Bajar la cuota" });
     bajar.focus();
@@ -332,7 +339,8 @@ describe("Loan: el simulador", () => {
       }),
     );
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    const field = await screen.findByLabelText("Importe a amortizar (€)");
+    await abrir("¿Y si amortizo?");
+    const field = screen.getByLabelText("Importe a amortizar (€)");
     await user.type(field, "mucho");
     expect((await screen.findByRole("alert")).textContent).toMatch(/Escribe un importe/);
     expect(calls.some((c) => c.key.includes("simulate"))).toBe(false);
@@ -346,7 +354,8 @@ describe("Loan: el simulador", () => {
     let answer: unknown = sim({ feeCents: 0 });
     const { api } = fakeApi(routes({ "POST /api/loans/hipoteca/simulate": () => answer }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    const field = await screen.findByLabelText("Importe a amortizar (€)");
+    await abrir("¿Y si amortizo?");
+    const field = screen.getByLabelText("Importe a amortizar (€)");
     await user.type(field, "1000");
     await screen.findByText(/Te ahorras/);
     expect(screen.queryByText(/Comisión por amortizar/)).toBeNull();
@@ -374,8 +383,8 @@ describe("Loan: los paneles «Cambiar el tipo» y «Ajustar el saldo»", () => {
       }),
     );
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    fireEvent.click(await screen.findByRole("button", { name: "Cambiar el tipo" }));
-    const dialog = screen.getByRole("dialog", { name: "Cambiar el tipo" });
+    await abrir("Configurar");
+    const dialog = await abrir("Cambiar el tipo");
     await user.type(within(dialog).getByLabelText("Tipo nuevo (%)"), "1,9");
     await user.click(within(dialog).getByRole("button", { name: "Ver la cuota nueva" }));
     await within(dialog).findByText(/Lo anterior no cambia/);
@@ -404,8 +413,8 @@ describe("Loan: los paneles «Cambiar el tipo» y «Ajustar el saldo»", () => {
     };
     const { api } = fakeApi(routes({ "POST /api/loans/hipoteca/rate": () => answer }));
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    fireEvent.click(await screen.findByRole("button", { name: "Cambiar el tipo" }));
-    const dialog = screen.getByRole("dialog", { name: "Cambiar el tipo" });
+    await abrir("Configurar");
+    const dialog = await abrir("Cambiar el tipo");
     await user.click(within(dialog).getByRole("button", { name: "Ver la cuota nueva" }));
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Escribe el tipo/);
     await user.type(within(dialog).getByLabelText("Tipo nuevo (%)"), "2");
@@ -433,8 +442,7 @@ describe("Loan: los paneles «Cambiar el tipo» y «Ajustar el saldo»", () => {
       }),
     );
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    fireEvent.click(await screen.findByRole("button", { name: "Ajustar el saldo" }));
-    const dialog = screen.getByRole("dialog", { name: "Ajustar el saldo" });
+    const dialog = await abrir("Actualizar", "Ajustar el saldo");
     await user.type(within(dialog).getByLabelText("Lo que te queda por pagar (€)"), "4.150");
     await user.click(within(dialog).getByRole("button", { name: "Comparar" }));
     await within(dialog).findByText(/la app calculaba 4\.200,00.€; tú dices 4\.150,00.€/);
@@ -464,8 +472,7 @@ describe("Loan: los paneles «Cambiar el tipo» y «Ajustar el saldo»", () => {
       }),
     );
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    fireEvent.click(await screen.findByRole("button", { name: "Ajustar el saldo" }));
-    const dialog = screen.getByRole("dialog", { name: "Ajustar el saldo" });
+    const dialog = await abrir("Actualizar", "Ajustar el saldo");
     await user.click(within(dialog).getByRole("button", { name: "Comparar" }));
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Escribe cuánto/);
     await user.type(within(dialog).getByLabelText("Lo que te queda por pagar (€)"), "4200");
@@ -495,7 +502,8 @@ describe("Loan: la deuda de la vivienda (P9)", () => {
       }),
     );
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    const toggle = await screen.findByRole("switch", { name: "Esta deuda es de la vivienda" });
+    await abrir("Configurar");
+    const toggle = screen.getByRole("switch", { name: "Esta deuda es de la vivienda" });
     expect((toggle as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByRole("link", { name: "Ver la vivienda" })).toBeNull();
     toggle.focus();
@@ -507,14 +515,13 @@ describe("Loan: la deuda de la vivienda (P9)", () => {
       }),
     );
     expect(await screen.findByText(/Apuntado: esta deuda es de la vivienda/)).toBeTruthy();
-    await waitFor(() =>
-      expect(
-        (screen.getByRole("switch", { name: "Esta deuda es de la vivienda" }) as HTMLInputElement)
-          .checked,
-      ).toBe(true),
-    );
-    const link = screen.getByRole("link", { name: "Ver la vivienda" });
+    const link = await screen.findByRole("link", { name: "Ver la vivienda" });
     expect(link.getAttribute("href")).toBe("#/vivienda");
+    await abrir("Configurar");
+    expect(
+      (screen.getByRole("switch", { name: "Esta deuda es de la vivienda" }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
   });
 
   it("si el servidor falla lo dice y el interruptor sigue como estaba", async () => {
@@ -523,9 +530,90 @@ describe("Loan: la deuda de la vivienda (P9)", () => {
       routes({ "POST /api/loans/hipoteca/home": new Error("El servidor de casa no contesta.") }),
     );
     renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
-    const toggle = await screen.findByRole("switch", { name: "Esta deuda es de la vivienda" });
+    await abrir("Configurar");
+    const toggle = screen.getByRole("switch", { name: "Esta deuda es de la vivienda" });
     await user.click(toggle);
     expect(await screen.findByText("No he podido guardarlo. Prueba otra vez.")).toBeTruthy();
     expect((toggle as HTMLInputElement).checked).toBe(false);
+  });
+});
+
+describe("Loan: editar un préstamo mal dado de alta (024)", () => {
+  const seen = (over: Record<string, unknown> = {}) => ({
+    before: { nextOn: "2026-11-30", endsOn: "2027-02-26" },
+    after: { nextOn: "2026-11-30", endsOn: "2027-02-26" },
+    matchedPayments: 0,
+    applied: false,
+    ...over,
+  });
+  const con = (answer: (b: { confirm: boolean }) => unknown) =>
+    fakeApi(
+      routes({
+        "GET /api/loans/hipoteca": detail({ conceptPattern: "cuota prestamo" }),
+        "PATCH /api/loans/hipoteca": answer,
+      }),
+    );
+  const enviado = (calls: { key: string; body?: unknown }[]) =>
+    calls.filter((c) => c.key === "PATCH /api/loans/hipoteca").map((c) => c.body);
+
+  it("cambiar solo el nombre lo guarda a la primera y no manda nada más", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = con(() => seen({ applied: true }));
+    renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
+    await abrir("Configurar");
+    const guardar = screen.getByRole("button", { name: "Guardar los datos" });
+    expect((guardar as HTMLButtonElement).disabled).toBe(true);
+    const nombre = screen.getByLabelText("Nombre");
+    await user.clear(nombre);
+    await user.click(guardar);
+    expect(screen.getByRole("alert").textContent).toMatch(/Escribe el nombre/);
+    await user.type(nombre, "Casa");
+    await user.click(guardar);
+    await screen.findByText("Préstamo guardado.");
+    expect(enviado(calls)).toEqual([{ name: "Casa", confirm: true }]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("mover el día de cobro enseña antes qué fechas y cargos cambian; «Guardar así» lo aplica", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = con((b) =>
+      seen({
+        after: { nextOn: "2026-12-05", endsOn: "2027-03-05" },
+        matchedPayments: 2,
+        applied: b.confirm,
+      }),
+    );
+    renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
+    await abrir("Configurar");
+    await user.selectOptions(screen.getByLabelText("Cobro"), "Un día fijo");
+    await user.click(screen.getByRole("button", { name: "Guardar los datos" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/del 1 al 31/);
+    expect(enviado(calls)).toEqual([]);
+    await user.type(screen.getByLabelText("Día de cobro"), "5");
+    await user.click(screen.getByRole("button", { name: "Guardar los datos" }));
+    await screen.findByText(/La próxima cuota pasa del 30\/11\/2026 al 05\/12\/2026\./);
+    expect(screen.getByText(/2 cargos que ya tenías pasan a ser sus cuotas/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Guardar así" }));
+    await screen.findByText("Préstamo guardado.");
+    const due = { rule: "DAY", day: 5 };
+    expect(enviado(calls)).toEqual([
+      { name: "Hipoteca de prueba", due, confirm: false },
+      { name: "Hipoteca de prueba", due, confirm: true },
+    ]);
+  });
+
+  it("si el servidor lo rechaza, el motivo sale en la hoja y no se cierra", async () => {
+    const user = userEvent.setup();
+    const { api } = con(() => new Error("Ese concepto ya es de otro préstamo."));
+    renderWithApi(<Loan id="hipoteca" today={TODAY} />, api);
+    await abrir("Configurar");
+    const concepto = screen.getByLabelText("Texto del concepto que lo identifica");
+    await user.clear(concepto);
+    await user.type(concepto, "otro");
+    await user.click(screen.getByRole("button", { name: "Guardar los datos" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Ese concepto ya es de otro préstamo.",
+    );
+    expect(screen.getByRole("dialog", { name: "Configurar" })).toBeTruthy();
   });
 });

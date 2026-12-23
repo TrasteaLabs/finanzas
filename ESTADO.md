@@ -1,11 +1,11 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-22 (023 entregado).
+Actualizado: 2026-12-23 (024 entregado).
 
 ## Encargo en curso
-023-encontrar-las-cosas · fase: entregado · [entrega](docs/encargos/023-encontrar-las-cosas/entrega.md).
-Segundo de tres que salen de la revisión del 2026-12-22, después del [022](docs/encargos/022-cifras-que-cuadran/entrega.md). Sigue el [024 · Pantallas más ligeras](docs/encargos/024-pantallas-mas-ligeras/plan.md), con el plan ya escrito.
-El servidor de casa y la app del móvil siguen en el 021 (desde el 2026-12-14): el 022 y el 023 están sin desplegar. El servidor va antes que la app.
+024-pantallas-mas-ligeras · fase: entregado
+[Entrega](docs/encargos/024-pantallas-mas-ligeras/entrega.md); vuelta atrás, la etiqueta `antes-024`. Con él se cierran los tres de la revisión del 2026-12-22 ([022](docs/encargos/022-cifras-que-cuadran/entrega.md), [023](docs/encargos/023-encontrar-las-cosas/entrega.md) y este).
+El servidor de casa y la app del móvil siguen en el 021 (desde el 2026-12-14): 022, 023 y 024 están sin desplegar. El servidor va antes que la app.
 Los encargos anteriores al 018 no son públicos.
 
 ## Qué hay hecho
@@ -17,18 +17,19 @@ Los encargos anteriores al 018 no son públicos.
 - Bancos, vivienda y Ajustes (021): cualquier banco de la lista de Enable Banking, dos del mismo banco y cuentas sin pareja que se asocian a mano; la vivienda puede actualizarse sola cada trimestre con el índice del INE de su comunidad; Ajustes es una portada en tres grupos con una página por entrada.
 - Cifras que cuadran (022): cada cifra grande tiene su «De dónde sale» (fechas, qué cuenta, qué no y la suma), en web y móvil; un solo cálculo del gasto, del periodo y de «lo normal» para la app, los widgets y el asistente; cierres valorados con la vara de su fecha; tu parte de la vivienda y de los préstamos.
 - Encontrar las cosas (023): el mismo menú en web y móvil (Inicio, Movimientos, Recibos, Patrimonio, Ajustes); «Por decidir» arriba de Movimientos; lista con buscador y filtros en el móvil; de cada cifra a sus movimientos; «Atrás» siempre vuelve; «Deshacer» al poner categoría y al quitar un recibo.
+- Pantallas más ligeras (024): una cifra, hasta tres zonas y lo secundario en hojas, en web y móvil; cambiar un recibo y, desde la web, editar un préstamo (nombre, concepto y día de cobro); Ajustes guarda al tocar; Importar dice qué hacer después.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [sofá] ¿Despliego el 022 y el 023 juntos en el servidor de casa, con copia antes? · Sí / No · recomiendo Sí · 023 · 2026-12-22
-- [oppo] ¿Instalo la app del 023 en el móvil y le doy una pasada, una vez desplegado el servidor? · Sí / No · recomiendo Sí · 023 · 2026-12-22
+- [sofá] ¿Despliego el 022, el 023 y el 024 juntos en el servidor de casa, con copia antes? · Sí / No · recomiendo Sí · 024 · 2026-12-23
+- [oppo] ¿Instalo la app del 024 en el móvil y le doy una pasada, una vez desplegado el servidor? · Sí / No · recomiendo Sí · 024 · 2026-12-23
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
 
 ## Pendiente
 - Encargo por hacer: llevar los gastos compartidos con otra persona (una cuenta a medias). Se lanza con «quiero…». El asistente dentro de la app, descartado: sigue solo en el chat de Claude.
 - Enable Banking: la prueba de 14 días sincronizando sola se dio por buena el 2026-12-06; para cerrarla, el extracto con 0 nuevos y la renovación del permiso.
-- Para más adelante (023): textos que no concuerdan con el uno («1 grupos») y dos detalles de la web estrecha en Ajustes (encajan en el 024). Detalle en su entrega.
-- Para más adelante (022): la web estrecha en Recibos y Patrimonio (encaja en el 024); los recibos cobrados muy tarde o con un cambio grande no se enlazan. Detalle en su entrega.
+- Para más adelante (024): editar un préstamo desde el móvil, una ficha del fondo en el móvil y quitar código que ya no se usa. Detalle en su entrega.
+- Para más adelante (022): los recibos cobrados muy tarde o con un cambio grande no se enlazan. Detalle en su entrega.
 - Para más adelante (021): una cuenta asociada sin IBAN no enseña el nombre que le da el banco. Detalle en su entrega.
 - Para más adelante (020): en las hojas nativas del móvil, con el teclado abierto, el primer toque solo lo cierra; los recibos y la exportación siguen contando lo que está fuera del análisis. Detalle en su entrega.
 - Para más adelante (019): en Inicio, un error del servidor sale como «El servidor de casa no contesta»; la detección por formato puede dar el extracto de una cuenta sin alta a la única del mismo banco; foco tras «Archivar» una cuenta. Detalle en su entrega.

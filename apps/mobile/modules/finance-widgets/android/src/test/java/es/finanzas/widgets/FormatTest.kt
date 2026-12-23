@@ -15,6 +15,10 @@ private val NOVEMBER = month("2026-11", 30)
 class MoneyTest {
   @Test
   fun `formatea como formatCents`() {
+    assertEquals("1.223 €", Money.euros(122250))
+    assertEquals("1.222 €", Money.euros(122249))
+    assertEquals("-3 €", Money.euros(-250))
+    assertEquals("0 €", Money.euros(-49))
     assertEquals("0,00 €", Money.format(0))
     assertEquals("0,01 €", Money.format(1))
     assertEquals("0,99 €", Money.format(99))
@@ -132,10 +136,10 @@ class SummariesTest {
   @Test
   fun `texto de gasto con media y en camino`() {
     val view = Views.spend(Snapshot(Summaries.spend(panel, listOf(draft(-5000), draft(-3500), draft(-1))), 0), ok, now, tz)
-    assertEquals("Gasto de noviembre", view.title)
+    assertEquals("Gasto de nov", view.title)
     assertEquals("del 1 al 30 nov", view.range)
     assertEquals("1.234,56 €", view.main)
-    assertEquals("Lo normal: 1.500,00 €", view.normal)
+    assertEquals("Lo normal: 1.500 €", view.normal)
     assertEquals("82 % de lo normal", view.percent)
     assertEquals("+ 85,01 € en camino", view.inTransit)
   }
@@ -181,8 +185,8 @@ class SummariesTest {
 
   @Test
   fun `el mes de la instantanea da nombre al titulo`() {
-    assertEquals("Gasto de octubre", Views.spend(Snapshot(SpendData(month("2026-10", 31), 1, 1, 0, 0), 0), ok, now, tz).title)
-    assertEquals("Gasto de diciembre", Views.spend(Snapshot(SpendData(month("2026-12", 31), 1, 1, 0, 0), 0), ok, now, tz).title)
+    assertEquals("Gasto de oct", Views.spend(Snapshot(SpendData(month("2026-10", 31), 1, 1, 0, 0), 0), ok, now, tz).title)
+    assertEquals("Gasto de dic", Views.spend(Snapshot(SpendData(month("2026-12", 31), 1, 1, 0, 0), 0), ok, now, tz).title)
   }
 
   @Test

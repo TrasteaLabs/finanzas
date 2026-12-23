@@ -359,12 +359,13 @@ export function Entries() {
               )}
             </Cristal>
           ) : (
-            <div className={pidiendo ? `dias ${pidiendo}` : "dias"}>
+            <Cristal className={pidiendo ? `dias ${pidiendo}` : "dias"}>
               {entryDays(entries).map((day) => (
-                <Cristal as="section" key={day.date} className="dia" aria-label={dayName(day.date)}>
+                <section key={day.date} aria-label={dayName(day.date)}>
                   <h3 className="dia-cab">
                     <span>{dayName(day.date)}</span>
-                    {day.total !== null && (
+                    {/* Con un solo movimiento, su total ya está en la fila (024). */}
+                    {day.total !== null && day.entries.length > 1 && (
                       <span className="dia-total">
                         <Money cents={day.total} movimiento />
                       </span>
@@ -405,7 +406,7 @@ export function Entries() {
                       </li>
                     ))}
                   </ul>
-                </Cristal>
+                </section>
               ))}
               {next !== null && (
                 <Pildora disabled={busy} onClick={() => void lista.more()}>
@@ -417,7 +418,7 @@ export function Entries() {
                   {error}
                 </p>
               )}
-            </div>
+            </Cristal>
           )
         }
       </Status>

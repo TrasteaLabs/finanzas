@@ -12,21 +12,22 @@ import {
   ALERT_TEXTS,
   capText,
   dayName,
+  type EntradaAjustes,
   type EntradaAjustesId,
   estadoAvisos,
   estadoBancos,
   estadoCuentas,
-  estadoPrivacidad,
   explainCap,
   GOAL_TEXTS,
   GRUPOS_AJUSTES,
   parseMoney,
   SELLO,
+  SIN_CONEXION_ESCRIBIR,
   versionTexto,
 } from "@finanzas/panel";
 import { AlertSettings, DEFAULT_ALERT_SETTINGS } from "@finanzas/schema";
 import { AccountsResponse, BankStatusResponse } from "@finanzas/schema/api";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useApi } from "../ApiContext";
 import {
   ApiRequestError,
@@ -37,6 +38,7 @@ import {
   putAlertSettings,
   setPayday,
 } from "../api";
+import { useSinServidor } from "../conexion";
 import { Icono, Pildora } from "../cristal";
 import { Explica } from "../explica";
 import { usePrivacy } from "../privacy";
@@ -150,10 +152,12 @@ function validate(f: Form): { ok: AlertSettings } | { errors: Record<string, str
 export function InterruptorAviso({
   label,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (on: boolean) => void;
 }) {
   return (
@@ -161,6 +165,8 @@ export function InterruptorAviso({
       type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
+      title={disabled ? SIN_CONEXION_ESCRIBIR : undefined}
       className={checked ? "interruptor t on" : "interruptor t"}
       onClick={() => onChange(!checked)}
     >
@@ -208,24 +214,37 @@ export function Grupo({
   titulo,
   texto,
   onReset,
+  vaciar = false,
+  escribe = false,
+  dentro = false,
   children,
 }: {
   titulo: string;
   texto?: string;
   onReset: () => void;
+  /** El botón vacía en vez de volver al valor por defecto (024). */
+  vaciar?: boolean;
+  /** El botón guarda: sin conexión, apagado. */
+  escribe?: boolean;
+  /** Apartado de una tarjeta compartida: sin cristal propio (024). */
+  dentro?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="cristal tarjeta ajuste-grupo" aria-label={titulo}>
+    <section
+      className={dentro ? "ajuste-grupo ajuste-apartado" : "cristal tarjeta ajuste-grupo"}
+      aria-label={titulo}
+    >
       <div className="t-cab">
         <h3>{titulo}</h3>
         <Pildora
           variante="sec"
           mini
-          aria-label={`Volver al valor por defecto: ${titulo}`}
+          escribe={escribe}
+          aria-label={vaciar ? "Vaciar" : `Volver al valor por defecto: ${titulo}`}
           onClick={onReset}
         >
-          Volver al valor por defecto
+          {vaciar ? "Vaciar" : "Volver al valor por defecto"}
         </Pildora>
       </div>
       {texto && <p className="pie">{texto}</p>}
@@ -234,185 +253,282 @@ export function Grupo({
   );
 }
 
+/** Lo que se guarda al tocar (interruptores y lista) y lo que se escribe (al salir del campo). */
+const TEXT_KEYS = [
+  "from",
+  "to",
+  "maxPerDay",
+  "idleEuros",
+  "idleDays",
+  "netStepEuros",
+  "loanPcts",
+  "weeklyFrom",
+] as const satisfies readonly (keyof Form)[];
+
+const same = (a: AlertSettings, b: AlertSettings) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Los ajustes de entrada, con la misma forma que los que salen de validar. */
+function normalized(initial: AlertSettings): AlertSettings {
+  const v = validate(toForm(initial));
+  return "ok" in v ? v.ok : initial;
+}
+
+type Zona = "que" | "cuando" | "parado" | "hitos" | "semana";
+
+/** Guarda al tocar (024): un envío cada vez y siempre el último estado válido. */
 function Editor({ initial }: { initial: AlertSettings }) {
   const api = useApi();
+  const sinServidor = useSinServidor();
   const [form, setForm] = useState<Form>(() => toForm(initial));
+  const formRef = useRef(form);
+  /** Lo último que el servidor ha aceptado, y lo que se quiere que tenga. */
+  const saved = useRef(normalized(initial));
+  const target = useRef(saved.current);
+  /** Campos escritos que aún no se han podido guardar. */
+  const pending = useRef(new Set<keyof Form>());
+  const sending = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
-    setForm((f) => ({ ...f, [k]: v }));
-    setState("idle");
-  };
-  const reset = (keys: (keyof Form)[]) => {
-    const d = toForm(DEFAULT_ALERT_SETTINGS);
-    setForm((f) => ({ ...f, ...Object.fromEntries(keys.map((k) => [k, d[k]])) }));
-    setErrors({});
-    setProblem(null);
-    setState("idle");
+  const [done, setDone] = useState(false);
+  const [zona, setZona] = useState<Zona | null>(null);
+
+  const write = (patch: Partial<Form>) => {
+    formRef.current = { ...formRef.current, ...patch };
+    setForm(formRef.current);
   };
 
-  async function save() {
-    const v = validate(form);
-    if ("errors" in v) {
-      setErrors(v.errors);
-      setProblem("Revisa los campos marcados.");
-      setState("idle");
-      return;
-    }
-    setErrors({});
-    setProblem(null);
-    setState("saving");
+  async function flush() {
+    if (sending.current) return;
+    sending.current = true;
     try {
-      await putAlertSettings(api, v.ok);
-      setState("saved");
-    } catch (e) {
-      setState("idle");
-      if (e instanceof ApiRequestError && e.fields) {
-        setErrors(e.fields);
-        setProblem("Revisa los campos marcados.");
-      } else {
-        setProblem(e instanceof Error ? e.message : String(e));
+      while (!same(target.current, saved.current)) {
+        const next = target.current;
+        await putAlertSettings(api, next);
+        saved.current = next;
       }
+      setDone(true);
+    } catch (e) {
+      // Lo que se toca vuelve a lo guardado; lo escrito se queda para corregirlo.
+      const back = toForm(saved.current);
+      target.current = saved.current;
+      write({ enabled: back.enabled, weekday: back.weekday });
+      const fields = e instanceof ApiRequestError ? e.fields : undefined;
+      pending.current = new Set(
+        fields ? [] : TEXT_KEYS.filter((k) => formRef.current[k] !== back[k]),
+      );
+      setErrors(fields ?? {});
+      setProblem(
+        fields ? "Revisa los campos marcados." : e instanceof Error ? e.message : String(e),
+      );
+    } finally {
+      sending.current = false;
     }
   }
 
+  function commit(donde: Zona, keys: readonly (keyof Form)[]) {
+    const build = (ks: Iterable<keyof Form>) => {
+      const f = toForm(target.current);
+      for (const k of ks) Object.assign(f, { [k]: formRef.current[k] });
+      return validate(f);
+    };
+    setZona(donde);
+    setDone(false);
+    setProblem(null);
+    const all = new Set([...pending.current, ...keys]);
+    const v = build(all);
+    let next: AlertSettings;
+    if ("ok" in v) {
+      next = v.ok;
+      pending.current = new Set();
+      setErrors({});
+    } else {
+      setErrors(v.errors);
+      pending.current = all;
+      // Un campo a medias no impide guardar lo demás.
+      const alone = build(keys);
+      if ("errors" in alone) {
+        setProblem("Revisa los campos marcados.");
+        return;
+      }
+      next = alone.ok;
+      for (const k of keys) pending.current.delete(k);
+    }
+    if (same(next, target.current)) return;
+    target.current = next;
+    void flush();
+  }
+
+  const touch = (donde: Zona, patch: Partial<Form>) => {
+    write(patch);
+    commit(donde, Object.keys(patch) as (keyof Form)[]);
+  };
+  const reset = (donde: Zona, keys: (keyof Form)[]) => {
+    const d = toForm(DEFAULT_ALERT_SETTINGS);
+    touch(donde, Object.fromEntries(keys.map((k) => [k, d[k]])));
+  };
+
   const input = (
     p: { id: string; invalid: boolean; describedBy: string | undefined },
-    value: string,
-    onChange: (v: string) => void,
+    donde: Zona,
+    key: (typeof TEXT_KEYS)[number],
     extra: Record<string, string | number> = {},
   ) => (
     <input
       id={p.id}
       className="entrada"
-      value={value}
+      value={form[key]}
+      disabled={sinServidor}
+      title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
       aria-invalid={p.invalid || undefined}
       aria-describedby={p.describedBy}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => write({ [key]: e.target.value })}
+      onBlur={() => commit(donde, [key])}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit(donde, [key]);
+      }}
       {...extra}
     />
   );
 
-  return (
-    <div className="ajustes-lista">
-      <Grupo
-        titulo="Qué te aviso"
-        texto="Apaga lo que no quieras ver. Los avisos importantes pueden sonar en el móvil; el resto solo se ve en la app."
-        onReset={() => reset(["enabled"])}
-      >
-        <div className="interruptores">
-          {TYPE_ORDER.map((k) => (
-            <InterruptorAviso
-              key={k}
-              label={ALERT_TEXTS.settingNames[k]}
-              checked={form.enabled[k]}
-              onChange={(on) => set("enabled", { ...form.enabled, [k]: on })}
-            />
-          ))}
-        </div>
-      </Grupo>
-
-      <Grupo
-        titulo="Cuándo te aviso"
-        texto="Las notificaciones del móvil solo salen dentro de esta ventana, y como mucho las que digas al día."
-        onReset={() => reset(["from", "to", "maxPerDay"])}
-      >
-        <div className="campos">
-          <Campo label="Desde" error={errors["window.from"]}>
-            {(p) => input(p, form.from, (v) => set("from", v), { type: "time" })}
-          </Campo>
-          <Campo label="Hasta" error={errors["window.to"]}>
-            {(p) => input(p, form.to, (v) => set("to", v), { type: "time" })}
-          </Campo>
-          <Campo label="Máximo al día (1 a 5)" error={errors.maxPerDay}>
-            {(p) => input(p, form.maxPerDay, (v) => set("maxPerDay", v), { inputMode: "numeric" })}
-          </Campo>
-        </div>
-      </Grupo>
-
-      <Grupo
-        titulo="Dinero parado"
-        texto="Te aviso si una cuenta lleva todo ese tiempo con más de este importe sin moverse."
-        onReset={() => reset(["idleEuros", "idleDays"])}
-      >
-        <div className="campos">
-          <Campo label="Importe mínimo (€)" error={errors["idle.minCents"]}>
-            {(p) => input(p, form.idleEuros, (v) => set("idleEuros", v), { inputMode: "decimal" })}
-          </Campo>
-          <Campo label="Días sin moverse (7 a 365)" error={errors["idle.days"]}>
-            {(p) => input(p, form.idleDays, (v) => set("idleDays", v), { inputMode: "numeric" })}
-          </Campo>
-        </div>
-      </Grupo>
-
-      <Grupo
-        titulo="Hitos"
-        texto="Te lo cuento la primera vez que tu patrimonio supera cada paso y cuando pagas cada porcentaje de un préstamo."
-        onReset={() => reset(["netStepEuros", "loanPcts"])}
-      >
-        <div className="campos">
-          <Campo label="Paso del patrimonio neto (€)" error={errors["milestones.netStepCents"]}>
-            {(p) =>
-              input(p, form.netStepEuros, (v) => set("netStepEuros", v), { inputMode: "decimal" })
-            }
-          </Campo>
-          <Campo
-            label="Porcentajes de préstamo"
-            ayuda="Separados por comas, por ejemplo 25, 50, 75, 100."
-            error={errors["milestones.loanPcts"]}
-          >
-            {(p) => input(p, form.loanPcts, (v) => set("loanPcts", v))}
-          </Campo>
-        </div>
-      </Grupo>
-
-      <Grupo
-        titulo="Resumen de la semana"
-        texto="Un resumen con plantilla, sin IA. La hora tiene que caer dentro de la ventana."
-        onReset={() => reset(["weekday", "weeklyFrom"])}
-      >
-        <div className="campos">
-          <Campo label="Día" error={errors["weekly.weekday"]}>
-            {(p) => (
-              <select
-                id={p.id}
-                className="entrada"
-                value={form.weekday}
-                aria-invalid={p.invalid || undefined}
-                aria-describedby={p.describedBy}
-                onChange={(e) => set("weekday", e.target.value)}
-              >
-                {WEEKDAYS.map((d, i) => (
-                  <option key={d} value={String(i + 1)}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Campo>
-          <Campo label="Hora" error={errors["weekly.from"]}>
-            {(p) => input(p, form.weeklyFrom, (v) => set("weeklyFrom", v), { type: "time" })}
-          </Campo>
-        </div>
-      </Grupo>
-
+  const estado = (donde: Zona) =>
+    zona === donde &&
+    (done || problem !== null) && (
       <div className="ajustes-guardar">
-        <Pildora variante="prim" escribe disabled={state === "saving"} onClick={save}>
-          Guardar
-        </Pildora>
-        {state === "saved" && <span role="status">Guardado</span>}
+        {done && <span role="status">Guardado</span>}
         {problem && (
           <span role="alert" className="campo-error">
             {problem}
           </span>
         )}
       </div>
+    );
+
+  return (
+    <div className="ajustes-lista">
+      <div className="cristal tarjeta ajustes-junta">
+        <Grupo
+          dentro
+          escribe
+          titulo="Qué te aviso"
+          texto="Apaga lo que no quieras ver. Los avisos importantes pueden sonar en el móvil; el resto solo se ve en la app."
+          onReset={() => reset("que", ["enabled"])}
+        >
+          <div className="interruptores">
+            {TYPE_ORDER.map((k) => (
+              <InterruptorAviso
+                key={k}
+                label={ALERT_TEXTS.settingNames[k]}
+                checked={form.enabled[k]}
+                disabled={sinServidor}
+                onChange={(on) =>
+                  touch("que", { enabled: { ...formRef.current.enabled, [k]: on } })
+                }
+              />
+            ))}
+          </div>
+          {estado("que")}
+        </Grupo>
+
+        <Grupo
+          dentro
+          escribe
+          titulo="Cuándo te aviso"
+          texto="Las notificaciones del móvil solo salen dentro de esta ventana, y como mucho las que digas al día."
+          onReset={() => reset("cuando", ["from", "to", "maxPerDay"])}
+        >
+          <div className="campos">
+            <Campo label="Desde" error={errors["window.from"]}>
+              {(p) => input(p, "cuando", "from", { type: "time" })}
+            </Campo>
+            <Campo label="Hasta" error={errors["window.to"]}>
+              {(p) => input(p, "cuando", "to", { type: "time" })}
+            </Campo>
+            <Campo label="Máximo al día (1 a 5)" error={errors.maxPerDay}>
+              {(p) => input(p, "cuando", "maxPerDay", { inputMode: "numeric" })}
+            </Campo>
+          </div>
+          {estado("cuando")}
+        </Grupo>
+
+        <Grupo
+          dentro
+          escribe
+          titulo="Dinero parado"
+          texto="Te aviso si una cuenta lleva todo ese tiempo con más de este importe sin moverse."
+          onReset={() => reset("parado", ["idleEuros", "idleDays"])}
+        >
+          <div className="campos">
+            <Campo label="Importe mínimo (€)" error={errors["idle.minCents"]}>
+              {(p) => input(p, "parado", "idleEuros", { inputMode: "decimal" })}
+            </Campo>
+            <Campo label="Días sin moverse (7 a 365)" error={errors["idle.days"]}>
+              {(p) => input(p, "parado", "idleDays", { inputMode: "numeric" })}
+            </Campo>
+          </div>
+          {estado("parado")}
+        </Grupo>
+
+        <Grupo
+          dentro
+          escribe
+          titulo="Hitos"
+          texto="Te lo cuento la primera vez que tu patrimonio supera cada paso y cuando pagas cada porcentaje de un préstamo."
+          onReset={() => reset("hitos", ["netStepEuros", "loanPcts"])}
+        >
+          <div className="campos">
+            <Campo label="Paso del patrimonio neto (€)" error={errors["milestones.netStepCents"]}>
+              {(p) => input(p, "hitos", "netStepEuros", { inputMode: "decimal" })}
+            </Campo>
+            <Campo
+              label="Porcentajes de préstamo"
+              ayuda="Separados por comas, por ejemplo 25, 50, 75, 100."
+              error={errors["milestones.loanPcts"]}
+            >
+              {(p) => input(p, "hitos", "loanPcts")}
+            </Campo>
+          </div>
+          {estado("hitos")}
+        </Grupo>
+
+        <Grupo
+          dentro
+          escribe
+          titulo="Resumen de la semana"
+          texto="Un resumen con plantilla, sin IA. La hora tiene que caer dentro de la ventana."
+          onReset={() => reset("semana", ["weekday", "weeklyFrom"])}
+        >
+          <div className="campos">
+            <Campo label="Día" error={errors["weekly.weekday"]}>
+              {(p) => (
+                <select
+                  id={p.id}
+                  className="entrada"
+                  value={form.weekday}
+                  disabled={sinServidor}
+                  title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+                  aria-invalid={p.invalid || undefined}
+                  aria-describedby={p.describedBy}
+                  onChange={(e) => touch("semana", { weekday: e.target.value })}
+                >
+                  {WEEKDAYS.map((d, i) => (
+                    <option key={d} value={String(i + 1)}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Campo>
+            <Campo label="Hora" error={errors["weekly.from"]}>
+              {(p) => input(p, "semana", "weeklyFrom", { type: "time" })}
+            </Campo>
+          </div>
+          {estado("semana")}
+        </Grupo>
+      </div>
     </div>
   );
 }
 
-/** «Privacidad»: el modo privado de este navegador (el mismo ojo de Inicio). */
 /** «Techo de gasto del mes» (encargo 010, P3; H14). */
 function TechoGrupo() {
   const api = useApi();
@@ -441,30 +557,40 @@ function TechoGrupo() {
   );
 }
 
-function Privacidad() {
+/** «Modo privado» en la portada: una fila con su interruptor, sin página (024). */
+function ModoPrivado({ entrada }: { entrada: EntradaAjustes }) {
   const { hidden, toggle } = usePrivacy();
   return (
-    <section className="cristal tarjeta ajuste-grupo" aria-label="Modo privado">
-      <div className="t-cab">
-        <h3>Modo privado</h3>
-      </div>
-      <p className="pie">
-        Tapa los importes de todas las pantallas; se recuerda en este navegador.
-      </p>
-      <InterruptorAviso label="Modo privado" checked={hidden} onChange={toggle} />
-    </section>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={hidden}
+      className={
+        hidden ? "fila-d interruptor fila-privado t on" : "fila-d interruptor fila-privado t"
+      }
+      onClick={toggle}
+    >
+      <span className="ico">
+        <Icono name={entrada.icono} />
+      </span>
+      <span>
+        <span className="n">{entrada.titulo}</span>
+        <span className="s">{entrada.texto}</span>
+      </span>
+      <span className="int-e">{hidden ? ALERT_TEXTS.on : ALERT_TEXTS.off}</span>
+      <span className="int-p" aria-hidden="true" />
+    </button>
   );
 }
 
-/** Adónde lleva cada entrada de la portada. */
-export const HREF_AJUSTES: Record<EntradaAjustesId, string> = {
+/** Adónde lleva cada entrada de la portada («Modo privado» no lleva a ningún sitio). */
+export const HREF_AJUSTES: Record<Exclude<EntradaAjustesId, "privacidad">, string> = {
   cuentas: "#/ajustes/cuentas",
   bancos: "#/banco",
   importar: "#/importar",
   categorias: "#/categorias",
   plan: "#/ajustes/plan",
   avisos: "#/ajustes/avisos",
-  privacidad: "#/ajustes/privacidad",
   asistente: "#/ajustes/asistente",
 };
 
@@ -485,14 +611,11 @@ function useTitulo(titulo: string) {
  */
 function useEstados(): Partial<Record<EntradaAjustesId, string>> {
   const api = useApi();
-  const { hidden } = usePrivacy();
   const cuentas = useLoad(() => api.get("/api/accounts", AccountsResponse), "aj-cuentas");
   const bancos = useLoad(() => api.get("/api/bank/status", BankStatusResponse), "aj-bancos");
 
   const avisos = useLoad(() => getAlertSettings(api), "aj-avisos");
-  const estados: Partial<Record<EntradaAjustesId, string>> = {
-    privacidad: estadoPrivacidad(hidden),
-  };
+  const estados: Partial<Record<EntradaAjustesId, string>> = {};
   if (cuentas.data) estados.cuentas = estadoCuentas(cuentas.data.accounts.length);
   if (bancos.data) {
     estados.bancos = bancos.data.configured
@@ -520,22 +643,26 @@ export function Settings() {
             className="cristal tarjeta ajuste-grupo datos portada-ajustes"
             aria-labelledby={`aj-grupo-${i}`}
           >
-            {g.entradas.map((e) => (
-              <a key={e.id} className="fila-d dato-enlace t" href={HREF_AJUSTES[e.id]}>
-                <span className="ico">
-                  <Icono name={e.icono} />
-                </span>
-                <span>
-                  <span className="n">{e.titulo}</span>
-                  <span className="s">{e.texto}</span>
-                  {estados[e.id] !== undefined && (
-                    <span className="s estado" data-testid={`estado-${e.id}`}>
-                      {estados[e.id]}
-                    </span>
-                  )}
-                </span>
-              </a>
-            ))}
+            {g.entradas.map((e) =>
+              e.id === "privacidad" ? (
+                <ModoPrivado key={e.id} entrada={e} />
+              ) : (
+                <a key={e.id} className="fila-d dato-enlace t" href={HREF_AJUSTES[e.id]}>
+                  <span className="ico">
+                    <Icono name={e.icono} />
+                  </span>
+                  <span>
+                    <span className="n">{e.titulo}</span>
+                    <span className="s">{e.texto}</span>
+                    {estados[e.id] !== undefined && (
+                      <span className="s estado" data-testid={`estado-${e.id}`}>
+                        {estados[e.id]}
+                      </span>
+                    )}
+                  </span>
+                </a>
+              ),
+            )}
           </nav>
         </div>
       ))}
@@ -661,15 +788,6 @@ export function AjustesAvisos() {
       <Status s={s} filas={5}>
         {(d) => <Editor initial={d} />}
       </Status>
-    </PaginaAjustes>
-  );
-}
-
-/** `#/ajustes/privacidad`: el modo privado de este navegador. */
-export function AjustesPrivacidad() {
-  return (
-    <PaginaAjustes titulo="Privacidad">
-      <Privacidad />
     </PaginaAjustes>
   );
 }

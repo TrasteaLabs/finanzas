@@ -163,6 +163,138 @@ export function saveLoan(db: Db, loan: LoanRow, tiers: readonly FeeTier[]): void
   });
 }
 
+/**
+ * Guarda el nombre, el concepto y el día de cobro (024). La cuenta de deuda y la categoría que se
+ * crearon con el préstamo llevan su nombre: si siguen llamándose igual, cambian con él.
+ */
+export function updateLoan(db: Db, loan: LoanRow, oldName: string): void {
+  const t = loan.terms;
+  db.prepare(
+    `UPDATE loans SET name = ?, concept_pattern = ?, first_due_on = ?, due_rule = ?, due_day = ?
+     WHERE id = ?`,
+  ).run(loan.name, loan.conceptPattern, t.firstDueOn, t.dueRule, t.dueDay, loan.id);
+  if (loan.name === oldName) return;
+  db.prepare("UPDATE accounts SET name = ? WHERE id = ? AND name = ?").run(
+    loan.name,
+    loan.accountId,
+    oldName,
+  );
+  db.prepare("UPDATE categories SET name = ? WHERE id = ? AND name = ?").run(
+    loan.name,
+    loan.categoryId,
+    oldName,
+  );
+}
+
+/** Las cuotas ya reconocidas, con el día en que se cobraron. */
+export function installmentPayments(
+  db: Db,
+  loanId: string,
+): Array<{ installment: number; on: string }> {
+  return db
+    .prepare(
+      `SELECT p.installment AS installment, COALESCE(e.settled_date, substr(e.occurred_at, 1, 10)) AS "on"
+       FROM loan_payments p JOIN journal_entries e ON e.id = p.entry_id
+       WHERE p.loan_id = ? AND p.kind = 'INSTALLMENT' AND p.installment IS NOT NULL`,
+    )
+    .all(loanId) as Array<{ installment: number; on: string }>;
+}
+
+const dayBefore = (iso: string) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * La fecha de un saldo puesto o de una amortización cuando las cuotas pasan de `before` a `after`.
+ * El cuadro los coloca por fecha entre dos cuotas: si la suya los dejaría entre otras dos (y una
+ * cuota se descontaría dos veces), pasa a la más cercana que los deja en su sitio.
+ *
+ * El sitio lo dicen los cargos reconocidos: va tras la última cuota cobrada hasta ese día y antes de
+ * la primera cobrada después. Las fechas viejas no valen, que pueden ser justo lo que se corrige;
+ * solo cuentan cuando no hay ningún cargo.
+ */
+export function keepPlace(
+  on: string,
+  before: readonly string[],
+  after: readonly string[],
+  payments: ReadonlyArray<{ installment: number; on: string }> = [],
+): string {
+  // Cuántas cuotas van antes: al menos `min` y, si se sabe, como mucho `max`.
+  let min = before.filter((d) => d <= on).length;
+  let max: number | undefined = min;
+  if (payments.length > 0) {
+    const paid = payments.filter((p) => p.on <= on).map((p) => p.installment);
+    const later = payments.filter((p) => p.on > on).map((p) => p.installment);
+    max = later.length > 0 ? Math.min(...later) - 1 : undefined;
+    // Sin cargos de antes, el historial empieza después: las cuotas anteriores ya iban dentro.
+    min = paid.length > 0 ? Math.max(...paid) : (max as number);
+  }
+  const from = after[min - 1];
+  const to = max === undefined ? undefined : after[max];
+  if (from !== undefined && on < from) return from;
+  if (to !== undefined && on >= to) return dayBefore(to);
+  return on;
+}
+
+/**
+ * Las fechas de las cuotas pasan de `before` a `after` (mismo orden) en lo ya apuntado: los pagos,
+ * los cambios de tipo, los saldos puestos y las amortizaciones que cambiarían de sitio
+ * (`keepPlace`) y los avisos resueltos de «no ha llegado». Los que seguían abiertos se quitan:
+ * quien llama vuelve a buscarlos con las fechas nuevas.
+ */
+export function moveDueDates(
+  db: Db,
+  loanId: string,
+  before: readonly string[],
+  after: readonly string[],
+): void {
+  db.prepare(
+    "DELETE FROM loan_review_items WHERE loan_id = ? AND kind = 'MISSED' AND status = 'OPEN'",
+  ).run(loanId);
+  const items = db
+    .prepare("SELECT id, due_on FROM loan_review_items WHERE loan_id = ? AND kind = 'MISSED'")
+    .all(loanId) as Array<{ id: string; due_on: string }>;
+  const moveItem = db.prepare("UPDATE loan_review_items SET due_on = ? WHERE id = ?");
+  for (const item of items) {
+    const on = after[before.indexOf(item.due_on)];
+    if (on !== undefined) moveItem.run(on, item.id);
+  }
+  const movePayment = db.prepare(
+    "UPDATE loan_payments SET due_on = ? WHERE loan_id = ? AND kind = 'INSTALLMENT' AND installment = ?",
+  );
+  const moveRate = db.prepare(
+    "UPDATE loan_events SET effective_on = ? WHERE loan_id = ? AND kind = 'RATE_CHANGE' AND installment = ?",
+  );
+  after.forEach((on, i) => {
+    movePayment.run(on, loanId, i + 1);
+    moveRate.run(on, loanId, i + 1);
+  });
+  const dated = db
+    .prepare(
+      "SELECT rowid AS row, effective_on AS day FROM loan_events WHERE loan_id = ? AND kind <> 'RATE_CHANGE'",
+    )
+    .all(loanId) as Array<{ row: number; day: string }>;
+  const payments = installmentPayments(db, loanId);
+  const moveEvent = db.prepare("UPDATE loan_events SET effective_on = ? WHERE rowid = ?");
+  const placed = dated
+    .map((e) => ({ ...e, on: keepPlace(e.day, before, after, payments) }))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.row - b.row);
+  for (const e of placed) if (e.on !== e.day) moveEvent.run(e.on, e.row);
+
+  // Dos que eran de días distintos pueden acabar el mismo día, y ahí manda el orden de apuntado: si
+  // va al revés que sus fechas de antes, se reordenan (o una amortización se restaría dos veces).
+  const swapped = placed.some((e, i) => {
+    const prev = placed[i - 1];
+    return prev !== undefined && prev.on === e.on && prev.row > e.row;
+  });
+  if (!swapped) return;
+  const renumber = db.prepare("UPDATE loan_events SET rowid = ? WHERE rowid = ?");
+  const rows = placed.map((e) => e.row).sort((a, b) => a - b);
+  for (const e of placed) renumber.run(-e.row, e.row);
+  placed.forEach((e, i) => {
+    renumber.run(rows[i] as number, -e.row);
+  });
+}
+
 /** Da el préstamo por pagado el día `closedOn`, o lo reabre con `null`. */
 export function closeLoan(db: Db, id: string, closedOn: string | null): void {
   db.prepare("UPDATE loans SET closed_on = ? WHERE id = ?").run(closedOn, id);

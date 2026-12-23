@@ -2,6 +2,7 @@
 import { formatCents, formatEuros } from "@finanzas/panel";
 import type { MonthDetailResponse } from "@finanzas/schema/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, renderWithApi } from "../testUtils";
 import { Mes } from "./Mes";
@@ -62,6 +63,27 @@ const detail = (over: Partial<MonthDetailResponse> = {}): MonthDetailResponse =>
   ],
   ...over,
 });
+
+/** La gráfica de 12 meses: antes de septiembre no hay datos. */
+const MONTHS = [
+  "2025-12",
+  ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`),
+];
+const serie = (categoryId: string | null, name: string, last3: number[]) => ({
+  categoryId,
+  name,
+  color: null,
+  cents: [...MONTHS.slice(0, 9).map(() => 0), ...last3],
+});
+const YEAR = {
+  months: MONTHS,
+  firstMonth: "2026-09",
+  series: [
+    serie("casa", "Casa", [50000, 60000, 120000]),
+    serie("suscripciones", "Suscripciones", [0, 0, 56840]),
+    serie(null, "Sin categoría", [0, 4000, 0]),
+  ],
+};
 
 const ROUTES = {
   "GET /api/categories": { categories: [] },
@@ -166,6 +188,63 @@ describe("Mes: «¿en qué se me ha ido?» (014)", () => {
     );
     fireEvent.click(within(item).getByRole("button", { name: /CENA INVENTADA/ }));
     expect(await screen.findByTestId("hoja-movimiento")).toBeTruthy();
+  });
+
+  it("la gráfica de 12 meses (024, antes en Inicio): leyenda, meses sin datos, desglose al pasar y clic al detalle del mes", async () => {
+    const user = userEvent.setup();
+    const { api } = fakeApi({ ...ROUTES, "GET /api/reports/month": detail({ year: YEAR }) });
+    renderWithApi(<Mes />, api);
+    const anual = await screen.findByTestId("gasto-anual");
+    expect(
+      within(anual)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent)
+        .slice(0, 3),
+    ).toEqual(["Casa", "Suscripciones", "Sin categoría"]);
+    // Antes de septiembre no hay barra que pulsar: no es un cero.
+    const barras = within(anual).getAllByRole("button");
+    expect(barras).toHaveLength(3);
+    const nov = within(anual).getByRole("button", { name: /^noviembre de 2026/ });
+    expect(nov.getAttribute("aria-label")).toContain("Casa");
+    // El mes que se está viendo, marcado.
+    expect(nov.getAttribute("aria-current")).toBe("true");
+    await user.hover(nov);
+    const tip = await within(anual).findByTestId("anual-tip");
+    expect(tip.textContent).toContain("Suscripciones");
+    await user.unhover(nov);
+    expect(within(anual).queryByTestId("anual-tip")).toBeNull();
+    // Con el teclado, igual.
+    const oct = within(anual).getByRole("button", { name: /^octubre de 2026/ });
+    oct.focus();
+    expect((await within(anual).findByTestId("anual-tip")).textContent).toContain("Sin categoría");
+    await user.click(oct);
+    expect(window.location.hash).toBe("#/mes?mes=2026-10");
+    // Una tabla para el lector repite las cifras.
+    expect(
+      within(anual).getByRole("table", { name: "Gasto de cada mes por categoría" }),
+    ).toBeTruthy();
+  });
+
+  it("sin gasto en los 12 meses, la gráfica lo dice con una frase", async () => {
+    const year = { ...YEAR, firstMonth: null, series: [] };
+    const { api } = fakeApi({ ...ROUTES, "GET /api/reports/month": detail({ year }) });
+    renderWithApi(<Mes />, api);
+    expect(await screen.findByText(/Aún no hay gastos que enseñar/)).toBeTruthy();
+  });
+
+  it("una categoría desmedida sale con la barra cortada, y las demás se leen (024)", async () => {
+    const [comida, sin] = detail().categories;
+    if (!comida || !sin) throw new Error("faltan categorías");
+    const categories = [
+      { ...comida, totalCents: 90000 },
+      { ...sin, totalCents: 20000 },
+    ];
+    const { api } = fakeApi({ ...ROUTES, "GET /api/reports/month": detail({ categories }) });
+    renderWithApi(<Mes />, api);
+    const [una, otra] = await screen.findAllByTestId("mes-categoria");
+    expect(una?.querySelector(".mc-barra.cortada")).toBeTruthy();
+    expect(otra?.querySelector(".mc-barra.cortada")).toBeNull();
+    expect(otra?.querySelector<HTMLElement>(".mc-barra i")?.style.width).toBe("100%");
   });
 
   it("un mes sin gastos lo dice con palabras", async () => {

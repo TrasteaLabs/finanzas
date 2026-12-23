@@ -3,7 +3,7 @@ import type { LoanDetail, SimulateResult } from "@finanzas/schema";
 import { useEffect, useState } from "react";
 import { useApi } from "../../ApiContext";
 import { simulateLoan } from "../../api";
-import { Banda, Cristal, Icono } from "../../cristal";
+import { Banda, Icono } from "../../cristal";
 import { formatDate } from "../../format";
 
 /** Dos opciones excluyentes; la elegida lleva check y está marcada (no solo color). */
@@ -32,7 +32,7 @@ function SelectorDos({
   );
 }
 
-/** «¿Y si amortizo X?»: solo calcula, no apunta nada (H10). */
+/** «¿Y si amortizo X?», en su hoja: solo calcula, no apunta nada (H10). */
 export function Simulador({ detail, today }: { detail: LoanDetail; today: string }) {
   const api = useApi();
   const next = detail.rows.find((r) => r.next)?.dueOn ?? today;
@@ -65,10 +65,7 @@ export function Simulador({ detail, today }: { detail: LoanDetail; today: string
   }, [api, detail.id, cents, on, mode]);
 
   return (
-    <Cristal as="section" aria-labelledby="sim-t" className="simulador">
-      <div className="t-cab">
-        <h3 id="sim-t">¿Y si amortizo?</h3>
-      </div>
+    <div className="simulador">
       <div className="filters">
         <label>
           Importe a amortizar (€)
@@ -142,6 +139,6 @@ export function Simulador({ detail, today }: { detail: LoanDetail; today: string
         </div>
       )}
       <p className="muted small">{TEXTS.onlyCalc}</p>
-    </Cristal>
+    </div>
   );
 }

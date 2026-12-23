@@ -15,6 +15,7 @@ import {
   NetWorthResponse,
   NotificationResponse,
   type NotifiedBody,
+  type PatchBillRequest,
   Period,
   PlanResponse,
   RecomputeResult,
@@ -70,6 +71,9 @@ export function createPanelClient(config: ClientConfig) {
     getBillProposals: () => call("GET", "/api/bills/proposals", BillProposal.array()),
     /** Añade un recibo desde una propuesta o un movimiento. */
     createBill: (body: CreateBillRequest) => call("POST", "/api/bills", BillDetail, { body }),
+    /** Cambia su nombre o su periodo, o lo para y lo reactiva (024). */
+    patchBill: (id: string, body: PatchBillRequest) =>
+      call("PATCH", `/api/bills/${encodeURIComponent(id)}`, BillDetail, { body }),
     /** Quita un recibo; con `dismiss`, «No es un recibo» (no vuelve a proponerse). */
     deleteBill: (id: string, dismiss = false) =>
       call("DELETE", `/api/bills/${encodeURIComponent(id)}`, RemoveBillResponse, {

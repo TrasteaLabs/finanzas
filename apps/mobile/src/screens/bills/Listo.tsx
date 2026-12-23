@@ -10,6 +10,7 @@ import {
   inBillTab,
   monthTitle,
   noBillsMonthText,
+  proposalsText,
   showsFree,
   spoken,
 } from "@finanzas/panel";
@@ -17,10 +18,10 @@ import type { BillRow, BillsMonth } from "@finanzas/schema";
 import { useState } from "react";
 import { View } from "react-native";
 import {
-  Banda,
   Cifra,
   Cristal,
   EstadoCentro,
+  Hoja,
   LineaDatos,
   Pildora,
   Texto as Text,
@@ -32,7 +33,7 @@ import { CifraTocable, HojaExplica } from "../../explica";
 import type { BillsApi } from "../BillsScreen";
 import { BarraPagado } from "../WorthScreen";
 import { styles } from "./estilos";
-import { Agenda, Grupo } from "./Filas";
+import { Agenda, FilaRecibo, Grupo } from "./Filas";
 import { HojaLibre } from "./HojaLibre";
 import { HojaPropuestas } from "./HojaPropuestas";
 import { HojaRecibo } from "./HojaRecibo";
@@ -44,6 +45,7 @@ type Abierta =
   | { kind: "free" }
   | { kind: "left" }
   | { kind: "proposals" }
+  | { kind: "agenda" }
   | null;
 
 export function Listo({
@@ -70,7 +72,7 @@ export function Listo({
 }) {
   const t = useTema();
   const tx = texto(t);
-  const [vista, setVista] = useState<"lista" | "agenda">("lista");
+  const [verParados, setVerParados] = useState(false);
   const [abierta, setAbierta] = useState<Abierta>(null);
   const abrir = (row: BillRow) => setAbierta({ kind: "bill", row });
   const [pestana, setPestana] = useState<BillTab>(ver);
@@ -106,20 +108,7 @@ export function Listo({
           </Text>
           <Pildora label="›" mini accessibilityLabel="Mes siguiente" onPress={() => onMes(1)} />
         </View>
-        <View style={styles.mes}>
-          <Pildora
-            label="Lista"
-            mini
-            elegida={vista === "lista"}
-            onPress={() => setVista("lista")}
-          />
-          <Pildora
-            label="Agenda"
-            mini
-            elegida={vista === "agenda"}
-            onPress={() => setVista("agenda")}
-          />
-        </View>
+        {!poco && <Pildora label="Agenda" mini onPress={() => setAbierta({ kind: "agenda" })} />}
       </View>
       {poco ? (
         <Cristal>
@@ -129,21 +118,6 @@ export function Listo({
         </Cristal>
       ) : (
         <>
-          <View style={styles.pestanas} testID="pestanas-recibos">
-            <View style={styles.pildoras}>
-              {pestanas.map((p) => (
-                <Pildora
-                  key={p.tab}
-                  label={`${p.label} ${p.count}`}
-                  mini
-                  elegida={pestana === p.tab}
-                  accessibilityLabel={`${p.label}: ${p.count}, ${p.monthly}`}
-                  onPress={() => setPestana(p.tab)}
-                />
-              ))}
-            </View>
-            <Text style={tx.sub}>{elegida.monthly}</Text>
-          </View>
           <Cristal halo>
             {/* La cifra de la pantalla, en cristal con su halo (013); sin desenfoque fuera de Inicio. */}
             <CifraTocable
@@ -156,53 +130,46 @@ export function Listo({
             >
               <Cifra cents={elegida.leftCents} />
               <BarraPagado pct={elegida.pct} frase={elegida.paidLabel} />
-              <LineaDatos tramos={[billsRange(m.month), elegida.what]} />
+              <LineaDatos tramos={[billsRange(m.month), elegida.what, elegida.monthly]} />
             </CifraTocable>
+            {showsFree(m) && (
+              <Tocable
+                onPress={() => setAbierta({ kind: "free" })}
+                accessibilityLabel={spoken(`${BILL_TEXTS.free}. ${libre}`)}
+                style={[styles.libre, { borderTopColor: t.c.line }]}
+              >
+                <View style={styles.rotulo}>
+                  <Text style={tx.cuerpo}>{BILL_TEXTS.free}</Text>
+                  <Text style={tx.fuerte}>
+                    {m.free
+                      ? m.free.freeCents < 0
+                        ? `Te faltan ${formatCents(-m.free.freeCents)}`
+                        : formatCents(m.free.freeCents)
+                      : "—"}
+                  </Text>
+                </View>
+                <Text style={tx.pie}>
+                  {m.payday
+                    ? `hasta el ${dayName(m.payday.on)} (estimada)${m.payday.late ? " · se retrasa" : ""}`
+                    : BILL_TEXTS.noPayday}
+                </Text>
+              </Tocable>
+            )}
           </Cristal>
-          {showsFree(m) && (
-            <Tocable
-              onPress={() => setAbierta({ kind: "free" })}
-              accessibilityLabel={spoken(`${BILL_TEXTS.free}. ${libre}`)}
-              style={[styles.libre, { backgroundColor: t.c.chip }]}
-            >
-              <Text style={tx.sub}>{BILL_TEXTS.free}</Text>
-              <Text style={tx.pantalla}>
-                {m.free
-                  ? m.free.freeCents < 0
-                    ? `Te faltan ${formatCents(-m.free.freeCents)}`
-                    : formatCents(m.free.freeCents)
-                  : "—"}
-              </Text>
-              <Text style={tx.sub}>
-                {m.payday
-                  ? `hasta el ${dayName(m.payday.on)} (estimada)${m.payday.late ? " · se retrasa" : ""}`
-                  : BILL_TEXTS.noPayday}
-              </Text>
-              {m.free?.accountName && (
-                <Text style={tx.sub}>Mira solo {m.free.accountName}, donde cobras.</Text>
-              )}
-            </Tocable>
-          )}
-          {m.proposalsCount > 0 && (
-            <Banda
-              texto={
-                m.proposalsCount === 1
-                  ? "1 posible recibo nuevo"
-                  : `${m.proposalsCount} posibles recibos nuevos`
-              }
-            >
+          <View style={styles.pildoras} testID="pestanas-recibos">
+            {pestanas.map((p) => (
               <Pildora
-                label="Revisar"
+                key={p.tab}
+                label={`${p.label} ${p.count}`}
                 mini
-                variante="prim"
-                onPress={() => setAbierta({ kind: "proposals" })}
+                elegida={pestana === p.tab}
+                accessibilityLabel={`${p.label}: ${p.count}, ${p.monthly}`}
+                onPress={() => setPestana(p.tab)}
               />
-            </Banda>
-          )}
-          {vista === "agenda" ? (
-            <Agenda m={m} rows={[...todas, ...m.upcoming].filter(deja)} onOpen={abrir} />
-          ) : (
-            <>
+            ))}
+          </View>
+          <Cristal>
+            <View style={styles.grupos}>
               <Grupo
                 titulo={BILL_TEXTS.status.LATE}
                 sub={`Queda ${formatCents(suma(tarde))}`}
@@ -222,13 +189,7 @@ export function Listo({
                 onOpen={abrir}
               />
               {recibos.length === 0 && pestana === "ALL" && (
-                <Cristal>
-                  <EstadoCentro icono="inbox">
-                    <Text style={[tx.sub, styles.centrado]}>
-                      {noBillsMonthText(m.loans.length)}
-                    </Text>
-                  </EstadoCentro>
-                </Cristal>
+                <Text style={tx.sub}>{noBillsMonthText(m.loans.length)}</Text>
               )}
               <Grupo
                 titulo={BILL_TEXTS.loans}
@@ -242,13 +203,32 @@ export function Listo({
                 rows={m.own.filter(deja)}
                 onOpen={abrir}
               />
-              <Grupo
-                titulo={`${BILL_TEXTS.stopped} y que no tocan este mes`}
-                rows={parados}
-                onOpen={abrir}
-              />
-            </>
-          )}
+              {parados.length > 0 && (
+                <View style={styles.grupo}>
+                  <Pildora
+                    label={
+                      verParados ? "Ocultar los parados" : `Ver los parados (${parados.length})`
+                    }
+                    mini
+                    accessibilityLabel={`${verParados ? "Ocultar" : "Ver"} los parados y los que no tocan este mes: ${parados.length}`}
+                    onPress={() => setVerParados(!verParados)}
+                    style={styles.izquierda}
+                  />
+                  {verParados &&
+                    parados.map((r) => <FilaRecibo key={r.id} row={r} onPress={() => abrir(r)} />)}
+                </View>
+              )}
+            </View>
+          </Cristal>
+          <View style={styles.mas}>
+            {m.proposalsCount > 0 && (
+              <View style={styles.rotulo}>
+                <Text style={tx.sub}>{proposalsText(m.proposalsCount)}</Text>
+                <Pildora label="Revisar" mini onPress={() => setAbierta({ kind: "proposals" })} />
+              </View>
+            )}
+            <Text style={tx.pie}>{BILL_TEXTS.addHint}</Text>
+          </View>
         </>
       )}
       {abierta?.kind === "bill" && (
@@ -256,6 +236,7 @@ export function Listo({
           row={abierta.row}
           api={api}
           onQuitado={(undo) => onQuitado(abierta.row.name, undo)}
+          onCambiado={recargar}
           onClose={() => setAbierta(null)}
           onFicha={onFicha}
         />
@@ -266,6 +247,11 @@ export function Listo({
           onIr={(t) => (t.kind === "loan" ? () => onFicha(t.id) : null)}
           onClose={() => setAbierta(null)}
         />
+      )}
+      {abierta?.kind === "agenda" && (
+        <Hoja titulo="Agenda" onClose={() => setAbierta(null)}>
+          <Agenda m={m} rows={[...todas, ...m.upcoming].filter(deja)} onOpen={abrir} />
+        </Hoja>
       )}
       {abierta?.kind === "free" && <HojaLibre m={m} onClose={() => setAbierta(null)} />}
       {abierta?.kind === "proposals" && (

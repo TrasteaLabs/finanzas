@@ -81,6 +81,7 @@ describe("Investment", () => {
     renderWithApi(<Investment today={TODAY} />, api);
     await screen.findByText("Aún no hay ninguna aportación programada.");
     expect(screen.getByText("Aún no hay ninguna compra prevista.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Configurar" }));
     expect(screen.getByRole("button", { name: "Programar" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pausar" })).toBeNull();
     expect(screen.getByText(/Aún no hay precio del fondo/)).toBeTruthy();
@@ -94,6 +95,7 @@ describe("Investment", () => {
     });
     renderWithApi(<Investment today={TODAY} />, api);
     await screen.findByText("Aún no hay ninguna aportación programada.");
+    await user.click(screen.getByRole("button", { name: "Configurar" }));
     await user.type(screen.getByLabelText("Importe (€)"), "50,5");
     await user.selectOptions(screen.getByLabelText("Cada"), "viernes");
     await user.tab();
@@ -112,6 +114,7 @@ describe("Investment", () => {
     });
     renderWithApi(<Investment today={TODAY} />, api);
     await screen.findByText("Aún no hay ninguna aportación programada.");
+    await user.click(screen.getByRole("button", { name: "Configurar" }));
     await user.type(screen.getByLabelText("Importe (€)"), "7.500");
     await user.click(screen.getByRole("button", { name: "Programar" }));
     await screen.findByText("Aportación guardada.");
@@ -124,6 +127,7 @@ describe("Investment", () => {
     const { api, calls } = fakeApi({ "GET /api/fund": fund({ rule: null, planned: [] }) });
     renderWithApi(<Investment today={TODAY} />, api);
     await screen.findByText("Aún no hay ninguna aportación programada.");
+    await user.click(screen.getByRole("button", { name: "Configurar" }));
     await user.type(screen.getByLabelText("Importe (€)"), "mucho");
     await user.click(screen.getByRole("button", { name: "Programar" }));
     expect((await screen.findByRole("alert")).textContent).toContain("importe válido");
@@ -146,6 +150,7 @@ describe("Investment", () => {
     });
     renderWithApi(<Investment today={TODAY} />, api);
     await screen.findByText(/Aportación de 50,00.€ cada lunes\./);
+    await user.click(screen.getByRole("button", { name: "Configurar" }));
     expect((screen.getByLabelText("Importe (€)") as HTMLInputElement).value).toBe("50,00");
     expect((screen.getByLabelText("Cada") as HTMLSelectElement).value).toBe("1");
 
@@ -157,8 +162,10 @@ describe("Investment", () => {
       weekday: 3,
     });
 
+    await user.click(screen.getByRole("button", { name: "Configurar" }));
     await user.click(screen.getByRole("button", { name: "Pausar" }));
     await screen.findByText(/cada lunes: pausada\./);
+    await user.click(screen.getByRole("button", { name: "Configurar" }));
     await user.click(screen.getByRole("button", { name: "Reanudar" }));
     await screen.findByText("Aportación reanudada.");
     expect(calls.filter((c) => c.key === "POST /api/fund/rule/pause").map((c) => c.body)).toEqual([
@@ -215,7 +222,7 @@ describe("Investment", () => {
       }),
     });
     renderWithApi(<Investment today={TODAY} />, api);
-    await screen.findByText("Mis participaciones");
+    await user.click(await screen.findByRole("button", { name: "Actualizar" }));
     await user.type(screen.getByLabelText("Participaciones"), "695,513");
     await user.click(screen.getByRole("button", { name: "Ver la diferencia" }));
 
@@ -248,7 +255,7 @@ describe("Investment", () => {
       },
     });
     renderWithApi(<Investment today={TODAY} />, api);
-    await screen.findByText("Mis participaciones");
+    await user.click(await screen.findByRole("button", { name: "Actualizar" }));
     await user.type(screen.getByLabelText("Participaciones"), "701");
     await user.click(screen.getByRole("button", { name: "Ver la diferencia" }));
     expect((await screen.findByTestId("ajuste")).textContent).toContain("diferencia: +1,000");
@@ -284,7 +291,7 @@ describe("Investment", () => {
       }),
     });
     renderWithApi(<Investment today={TODAY} />, api);
-    await screen.findByText("Mis participaciones");
+    await user.click(await screen.findByRole("button", { name: "Actualizar" }));
     await user.type(screen.getByLabelText("Participaciones"), "695,513");
     await user.type(screen.getByLabelText("Invertido (€, opcional)"), "1450,50");
     await user.click(screen.getByRole("button", { name: "Ver la diferencia" }));
@@ -308,6 +315,8 @@ describe("Investment", () => {
       investedCents: 145_050,
       confirm: true,
     });
+    // La hoja se cierra al guardar y, al volver, no queda nada escrito.
+    await user.click(screen.getByRole("button", { name: "Actualizar" }));
     expect((screen.getByLabelText("Invertido (€, opcional)") as HTMLInputElement).value).toBe("");
   });
 
@@ -323,7 +332,7 @@ describe("Investment", () => {
       },
     });
     renderWithApi(<Investment today={TODAY} />, api);
-    await screen.findByText("Mis participaciones");
+    await user.click(await screen.findByRole("button", { name: "Actualizar" }));
     await user.type(screen.getByLabelText("Participaciones"), "701");
     await user.click(screen.getByRole("button", { name: "Ver la diferencia" }));
     expect((await screen.findByTestId("ajuste")).textContent).not.toContain("Aportado");
@@ -349,7 +358,7 @@ describe("Investment", () => {
       },
     });
     renderWithApi(<Investment today={TODAY} />, api);
-    await screen.findByText("Mis participaciones");
+    await user.click(await screen.findByRole("button", { name: "Actualizar" }));
     await user.type(screen.getByLabelText("Participaciones"), "1");
     await user.type(screen.getByLabelText("Invertido (€, opcional)"), "mucho");
     await user.click(screen.getByRole("button", { name: "Ver la diferencia" }));
@@ -369,7 +378,7 @@ describe("Investment", () => {
     const user = userEvent.setup();
     const { api, calls } = fakeApi({ "GET /api/fund": fund() });
     renderWithApi(<Investment today={TODAY} />, api);
-    await screen.findByText("Mis participaciones");
+    await user.click(await screen.findByRole("button", { name: "Actualizar" }));
     await user.type(screen.getByLabelText("Participaciones"), "muchas");
     await user.click(screen.getByRole("button", { name: "Ver la diferencia" }));
     expect((await screen.findByRole("alert")).textContent).toContain("como un número");
@@ -386,7 +395,8 @@ describe("Investment", () => {
       ),
     });
     renderWithApi(<Investment today={TODAY} />, api);
-    await user.click(await screen.findByRole("button", { name: "Pausar" }));
+    await user.click(await screen.findByRole("button", { name: "Configurar" }));
+    await user.click(screen.getByRole("button", { name: "Pausar" }));
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toBe("No hay ninguna aportación programada."),
     );

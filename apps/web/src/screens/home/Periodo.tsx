@@ -93,7 +93,8 @@ export function MesEmpieza({
         disabled={saving || settings.data === null || sinServidor}
         title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
       >
-        <legend>El mes empieza</legend>
+        {/* El título ya lo dice la tarjeta o la hoja: aquí, solo para el lector (024). */}
+        <legend className="sr-only">El mes empieza</legend>
         {OPTIONS.map((o) => (
           <label key={o.value} className="opcion">
             <input

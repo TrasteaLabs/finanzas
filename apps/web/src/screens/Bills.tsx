@@ -10,8 +10,8 @@ import {
   inBillTab,
   monthTitle,
   noBillsMonthText,
+  proposalsText,
   shiftMonth,
-  shortDate,
   showsFree,
 } from "@finanzas/panel";
 import type { BillRow, BillsMonth, Category } from "@finanzas/schema";
@@ -19,16 +19,7 @@ import { CategoriesResponse } from "@finanzas/schema/api";
 import { useCallback, useState } from "react";
 import { useApi } from "../ApiContext";
 import { getBills, undoAction } from "../api";
-import {
-  Aviso,
-  Banda,
-  Cifra,
-  Cristal,
-  Esqueleto,
-  EstadoCentro,
-  LineaDatos,
-  Pildora,
-} from "../cristal";
+import { Aviso, Cifra, Cristal, Esqueleto, EstadoCentro, LineaDatos, Pildora } from "../cristal";
 import { Explica } from "../explica";
 import { Cabecera } from "../ui";
 import { useLoad } from "../useLoad";
@@ -41,13 +32,6 @@ import { BarraPagado } from "./Worth";
 
 /** Meses de historial que hacen falta para que se vea qué se repite (H1). */
 const MIN_MONTHS = 3;
-
-const madridTime = (iso: string): string =>
-  new Intl.DateTimeFormat("es-ES", {
-    timeZone: "Europe/Madrid",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
 
 type Open = { kind: "bill"; row: BillRow } | { kind: "free" } | { kind: "proposals" } | null;
 
@@ -67,7 +51,7 @@ function Grupo({
 }) {
   if (rows.length === 0) return null;
   return (
-    <Cristal as="section" aria-label={titulo} className="grupo-r">
+    <section aria-label={titulo} className="grupo-r">
       <div className="g-cab">
         <h3>{titulo}</h3>
         {sub && <span className="bm">{sub}</span>}
@@ -78,7 +62,7 @@ function Grupo({
           <FilaRecibo key={r.id} row={r} onOpen={onOpen} />
         ))}
       </div>
-    </Cristal>
+    </section>
   );
 }
 
@@ -90,51 +74,28 @@ const total = (rows: readonly BillRow[], f: (r: BillRow) => boolean) =>
       0,
     );
 
-/** La tarjeta «Libre hasta la nómina»: la cifra o, si falta algo, qué falta y el siguiente paso. */
-function LibreCard({ m, onOpen }: { m: BillsMonth; onOpen: () => void }) {
+/** «Libre hasta la nómina» en una línea (024): la cifra o, si falta algo, qué falta. Abre su hoja. */
+function LineaLibre({ m, onOpen }: { m: BillsMonth; onOpen: () => void }) {
   const { free, payday } = m;
-  let cuerpo: React.ReactNode;
-  if (!payday) {
-    cuerpo = (
-      <>
-        <p className="l-sub">{BILL_TEXTS.noPayday}</p>
-        <span className="pildora t prim mini">Elegir mi nómina</span>
-      </>
-    );
-  } else if (!free) {
-    cuerpo = (
-      <>
-        <p className="l-sub">{BILL_TEXTS.noBalance}</p>
-        <span className="l-sub">Cobras el {dayName(payday.on)} (estimada).</span>
-      </>
-    );
-  } else {
-    cuerpo = (
-      <>
-        <span className="l-cifra">
-          {free.freeCents < 0
-            ? `Te faltan ${formatCents(-free.freeCents)}`
-            : formatCents(free.freeCents)}
-        </span>
-        <span className="l-sub">
-          {payday.late
-            ? `La nómina se retrasa: esperaba cobrar el ${dayName(payday.on)}`
-            : `${free.freeCents < 0 ? "hasta" : "hasta que cobres"} el ${dayName(payday.on)} (estimada)`}
-          {" · "}
-          {free.count === 1 ? "1 pago pendiente" : `${free.count} pagos pendientes`}
-        </span>
-        {free.accountName && (
-          <span className="l-sub">Mira solo {free.accountName}, donde cobras.</span>
-        )}
-      </>
-    );
+  let cifra: string | null = null;
+  let sub: string;
+  if (!payday) sub = BILL_TEXTS.noPayday;
+  else if (!free) sub = BILL_TEXTS.noBalance;
+  else {
+    cifra =
+      free.freeCents < 0
+        ? `Te faltan ${formatCents(-free.freeCents)}`
+        : formatCents(free.freeCents);
+    sub = payday.late
+      ? `La nómina se retrasa: esperaba cobrar el ${dayName(payday.on)}`
+      : `hasta el ${dayName(payday.on)} (estimada)`;
   }
   return (
-    <button type="button" className="cristal tarjeta libre t" onClick={onOpen}>
-      <span className="t-cab">
-        <h3>{BILL_TEXTS.free}</h3>
-      </span>
-      {cuerpo}
+    <button type="button" className="libre t" onClick={onOpen}>
+      <span className="l-n">{BILL_TEXTS.free}</span>
+      {cifra && <span className="l-cifra">{cifra}</span>}
+      <span className="l-sub">{sub}</span>
+      {!payday && <span className="l-ir">Elegir mi nómina</span>}
     </button>
   );
 }
@@ -187,10 +148,6 @@ function Ready({
   const pending = bills.filter((r) => r.status === "PENDING");
   const paid = bills.filter((r) => r.status === "PAID");
   const idle = bills.filter((r) => r.status === "STOPPED" || r.status === "NOT_THIS_MONTH");
-  const next = all
-    .filter(keep)
-    .filter((r) => r.status === "PENDING" || r.status === "LATE")
-    .sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""))[0];
   const tooLittle = m.historyMonths < MIN_MONTHS && all.length === 0;
   const calendarRows = [...all, ...m.upcoming].filter(keep);
   const close = () => {
@@ -229,38 +186,7 @@ function Ready({
             ›
           </Pildora>
         </div>
-        <div className="seg" role="toolbar" aria-label="Vista">
-          <button type="button" aria-pressed={view === "lista"} onClick={() => setView("lista")}>
-            Lista
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === "calendario"}
-            onClick={() => setView("calendario")}
-          >
-            Calendario
-          </button>
-        </div>
       </div>
-      {!tooLittle && (
-        <div className="pestanas-rec">
-          <div className="seg" role="toolbar" aria-label="Qué recibos">
-            {tabs.map((t) => (
-              <button
-                key={t.tab}
-                type="button"
-                aria-pressed={tab === t.tab}
-                onClick={() => setTab(t.tab)}
-              >
-                {t.label} <span className="n">{t.count}</span>
-              </button>
-            ))}
-          </div>
-          <p className="al-mes" data-testid="recibos-al-mes">
-            {shown.monthly}
-          </p>
-        </div>
-      )}
       {tooLittle ? (
         <Cristal>
           <EstadoCentro
@@ -290,27 +216,44 @@ function Ready({
                 tramos={[
                   billsRange(m.month),
                   shown.what,
-                  next?.dueOn ? `el próximo, el ${shortDate(next.dueOn)}` : null,
-                  m.dataAt ? `datos de las ${madridTime(m.dataAt)}` : null,
+                  <span key="mes" data-testid="recibos-al-mes">
+                    {shown.monthly}
+                  </span>,
                 ]}
               />
+              {showsFree(m) && <LineaLibre m={m} onOpen={() => setOpen({ kind: "free" })} />}
             </div>
           </Cristal>
-          {showsFree(m) && <LibreCard m={m} onOpen={() => setOpen({ kind: "free" })} />}
-          {m.proposalsCount > 0 && (
-            <Banda
-              icono="info"
-              accion={
-                <Pildora variante="prim" mini onClick={() => setOpen({ kind: "proposals" })}>
-                  Revisar
-                </Pildora>
-              }
-            >
-              {m.proposalsCount === 1
-                ? "1 posible recibo nuevo"
-                : `${m.proposalsCount} posibles recibos nuevos`}
-            </Banda>
-          )}
+          <div className="pestanas-rec">
+            <div className="seg" role="toolbar" aria-label="Qué recibos">
+              {tabs.map((t) => (
+                <button
+                  key={t.tab}
+                  type="button"
+                  aria-pressed={tab === t.tab}
+                  onClick={() => setTab(t.tab)}
+                >
+                  {t.label} <span className="n">{t.count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="seg" role="toolbar" aria-label="Vista">
+              <button
+                type="button"
+                aria-pressed={view === "lista"}
+                onClick={() => setView("lista")}
+              >
+                Lista
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "calendario"}
+                onClick={() => setView("calendario")}
+              >
+                Calendario
+              </button>
+            </div>
+          </div>
           {view === "calendario" ? (
             <Cristal as="section" aria-label="Calendario">
               <Calendar
@@ -323,7 +266,7 @@ function Ready({
               />
             </Cristal>
           ) : (
-            <>
+            <Cristal as="div" className="lista-rec">
               <Grupo
                 titulo={BILL_TEXTS.status.LATE}
                 sub={`Queda ${formatCents(total(late, () => true))}`}
@@ -343,16 +286,14 @@ function Ready({
                 onOpen={openRow}
               />
               {m.bills.length === 0 ? (
-                <Cristal>
-                  <EstadoCentro icono="inbox">{noBillsMonthText(m.loans.length)}</EstadoCentro>
-                </Cristal>
+                <p className="vacio-txt">{noBillsMonthText(m.loans.length)}</p>
               ) : (
                 bills.length === 0 &&
                 tab !== "LOANS" && <p className="vacio-txt">Ninguno en {shown.label} este mes.</p>
               )}
               <Grupo
                 titulo={BILL_TEXTS.loans}
-                sub={BILL_TEXTS.loanNote}
+                nota={BILL_TEXTS.loanNote}
                 rows={m.loans.filter(keep)}
                 onOpen={openRow}
               />
@@ -363,19 +304,28 @@ function Ready({
                 onOpen={openRow}
               />
               {idle.length > 0 && (
-                <Cristal as="section">
-                  <details className="plegado">
-                    <summary>
-                      {BILL_TEXTS.stopped} y que no tocan este mes ({idle.length})
-                    </summary>
-                    {idle.map((r) => (
-                      <FilaRecibo key={r.id} row={r} onOpen={openRow} />
-                    ))}
-                  </details>
-                </Cristal>
+                <details className="plegado">
+                  <summary>
+                    {BILL_TEXTS.stopped} y que no tocan este mes ({idle.length})
+                  </summary>
+                  {idle.map((r) => (
+                    <FilaRecibo key={r.id} row={r} onOpen={openRow} />
+                  ))}
+                </details>
               )}
-            </>
+            </Cristal>
           )}
+          <div className="mas-rec">
+            {m.proposalsCount > 0 && (
+              <p>
+                {proposalsText(m.proposalsCount)}{" "}
+                <Pildora mini onClick={() => setOpen({ kind: "proposals" })}>
+                  Revisar
+                </Pildora>
+              </p>
+            )}
+            <p className="muted small">{BILL_TEXTS.addHint}</p>
+          </div>
         </>
       )}
       {open?.kind === "bill" && (
@@ -409,8 +359,8 @@ function Ready({
 }
 
 /**
- * Recibos (encargo 007, P3; variante A): lo que queda por pagar del mes con su barra «Pagado»,
- * «Libre hasta la nómina», los posibles recibos y la lista (o el calendario). Todo se calcula en
+ * Recibos (encargo 007, P3; 024): lo que queda por pagar del mes con su barra «Pagado» y una línea
+ * de «Libre hasta la nómina»; debajo, la lista (o el calendario) y los posibles recibos. Todo se calcula en
  * el servidor al leer; nada de aquí escribe un asiento.
  */
 export function Bills() {

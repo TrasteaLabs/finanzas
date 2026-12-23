@@ -1,13 +1,14 @@
-import { exactTransferCount, REVIEW_TEXTS, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { exactTransferCount, maskText, REVIEW_TEXTS, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import {
   ConfirmExactTransfersResponse,
   type TransferProposal,
   TransferResponse,
 } from "@finanzas/schema/api";
 import { useSinServidor } from "../../conexion";
-import { Cristal, Pildora } from "../../cristal";
+import { Pildora } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
+import { Decision, nombres } from "./Decision";
 import type { Post } from "./tipos";
 
 /** «Transferencias propuestas»: entre cuentas propias; confirmadas no cuentan como gasto ni ingreso. */
@@ -23,8 +24,11 @@ export function TransfersSection({
   const sinServidor = useSinServidor();
   const exact = exactTransferCount(proposed);
   return (
-    <Cristal>
-      <h3>Transferencias propuestas</h3>
+    <Decision
+      clave="transferencias"
+      titulo={`¿Traspasos entre tus cuentas? (${proposed.length})`}
+      sub={nombres(proposed.map((t) => maskText(t.outgoing.description)))}
+    >
       {exact > 0 && (
         <div className="acc">
           <Pildora
@@ -87,6 +91,6 @@ export function TransfersSection({
           </li>
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

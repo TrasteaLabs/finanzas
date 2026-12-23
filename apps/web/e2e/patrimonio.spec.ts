@@ -68,10 +68,8 @@ test("Patrimonio y la ficha de un préstamo, con teclado (H9, H13, H15)", async 
 
   const debo = page.getByRole("heading", { name: "Debo" }).locator("xpath=ancestor::section[1]");
   await expect(debo).toContainText("−");
-  await expect(debo.getByRole("button", { name: /Hipoteca de prueba/ })).toBeVisible();
-  await expect(debo.getByRole("button", { name: /Reforma de prueba/ })).toContainText(
-    "tu parte: 50",
-  );
+  await expect(debo.getByRole("link", { name: /Hipoteca de prueba/ })).toBeVisible();
+  await expect(debo.getByRole("link", { name: /Reforma de prueba/ })).toContainText("tu parte: 50");
   await expect(debo.getByRole("progressbar").first()).toHaveAttribute("aria-valuenow", "0");
   const inv = page
     .getByRole("heading", { name: /^Inversiones/ })
@@ -98,8 +96,8 @@ test("Patrimonio y la ficha de un préstamo, con teclado (H9, H13, H15)", async 
   await expect(explica).toHaveCount(0);
   await expect(porque).toBeFocused();
 
-  // La tarjeta de la hipoteca se abre con el teclado y lleva a su ficha.
-  const tarjeta = debo.getByRole("button", { name: /Hipoteca de prueba/ });
+  // La fila de la hipoteca se abre con el teclado y lleva a su ficha.
+  const tarjeta = debo.getByRole("link", { name: /Hipoteca de prueba/ });
   await tarjeta.focus();
   await expect(tarjeta).toBeFocused();
   await page.keyboard.press("Enter");
@@ -108,18 +106,29 @@ test("Patrimonio y la ficha de un préstamo, con teclado (H9, H13, H15)", async 
   await expect(page.getByText("Lo que debes", { exact: true })).toBeVisible();
   await expect(page.getByText(/Quedan 300 cuotas/).first()).toBeVisible();
   await expect(page.getByRole("img", { name: /Quedan .* hasta .* de 20/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Todas las cuotas" })).toBeVisible();
-  await expect(page.getByText("Próxima", { exact: true }).first()).toBeVisible();
   await quieta(page);
   await sinFallosDeAxe(page, "ficha del préstamo");
   await page.screenshot({ path: resolve(CAPTURAS, "ficha.png"), fullPage: true });
+
+  // Las cuotas, en su hoja (024): Esc la cierra y el foco vuelve a su botón.
+  const cuotas = page.getByRole("button", { name: "Todas las cuotas" });
+  await cuotas.focus();
+  await page.keyboard.press("Enter");
+  const hoja = page.getByRole("dialog", { name: "Todas las cuotas" });
+  await expect(hoja.getByText("Próxima", { exact: true })).toBeVisible();
+  await quieta(page);
+  await sinFallosDeAxe(page, "hoja de las cuotas");
+  await page.keyboard.press("Escape");
+  await expect(hoja).toHaveCount(0);
+  await expect(cuotas).toBeFocused();
 });
 
 test("El simulador calcula con el teclado y no apunta nada (H10, H16)", async ({ page }) => {
   mkdirSync(CAPTURAS, { recursive: true });
   await entrar(page);
   await page.goto("/#/prestamo/hipoteca-de-prueba");
-  await expect(page.getByRole("heading", { name: "¿Y si amortizo?" })).toBeVisible();
+  await page.getByRole("button", { name: "¿Y si amortizo?" }).click();
+  await expect(page.getByRole("dialog", { name: "¿Y si amortizo?" })).toBeVisible();
   const antes = await api<{ entries: unknown[] }>(page, "/api/entries?limit=200");
   const importe = page.getByLabel("Importe a amortizar (€)");
 
@@ -151,7 +160,6 @@ test("El simulador calcula con el teclado y no apunta nada (H10, H16)", async ({
   await expect(page.getByText("Solo es un cálculo: no apunto nada.")).toBeVisible();
   await quieta(page);
   await sinFallosDeAxe(page, "simulador");
-  await page.getByRole("heading", { name: "¿Y si amortizo?" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: resolve(CAPTURAS, "simulador.png") });
 
   // Calcular no apunta nada: ni asientos ni nada en el libro.
@@ -197,25 +205,25 @@ test("La vivienda enseña lo que ya es tuyo al vincular la hipoteca, con teclado
     .locator("xpath=ancestor::section[1]");
   await expect(tengo).toContainText("Marca cuál de tus deudas es la hipoteca de la vivienda");
 
-  // En la ficha, el interruptor se mueve con el teclado.
+  // En «Configurar» de la ficha, el interruptor se mueve con el teclado.
   await page.goto("/#/prestamo/hipoteca-de-prueba");
+  await page.getByRole("button", { name: "Configurar" }).click();
   const interruptor = page.getByRole("switch", { name: "Esta deuda es de la vivienda" });
   await interruptor.focus();
   await expect(interruptor).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(interruptor).toBeChecked();
   await expect(page.getByText("Apuntado: esta deuda es de la vivienda.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver la vivienda" })).toBeVisible();
   await quieta(page);
   await sinFallosDeAxe(page, "ficha con la vivienda vinculada");
 
-  // El neto no se mueve por vincularla; la vivienda enseña lo que queda y lo que ya es tuyo.
+  // El neto no se mueve por vincularla; la vivienda enseña lo que ya es tuyo, sin repetir la deuda.
   await page.getByRole("link", { name: "Ver la vivienda" }).click();
   await expect(page).toHaveURL(/#\/vivienda$/);
   await page.getByRole("link", { name: "Volver a Patrimonio" }).click();
   await expect(page).toHaveURL(/#\/patrimonio$/);
   const vivienda = page.locator(".fila-tengo", { hasText: "Vivienda" });
-  await expect(vivienda).toContainText("Queda de hipoteca");
+  await expect(vivienda).not.toContainText("Queda de hipoteca");
   await expect(vivienda).toContainText("Ya es tuyo");
   await expect(vivienda.getByRole("progressbar", { name: /^ya es tuyo el \d+\s%$/ })).toBeVisible();
   await expect(vivienda.getByText(/^ya es tuyo el \d+\s%$/)).toBeVisible();
@@ -228,13 +236,31 @@ test("La vivienda enseña lo que ya es tuyo al vincular la hipoteca, con teclado
   await sinFallosDeAxe(page, "Patrimonio con la vivienda vinculada");
   await page.screenshot({ path: resolve(CAPTURAS, "vivienda.png") });
 
-  // Y de la vivienda a la ficha de la hipoteca.
-  await vivienda.getByRole("link", { name: /Ver la hipoteca/ }).click();
-  await expect(page).toHaveURL(/#\/prestamo\/hipoteca-de-prueba$/);
-
   // Deja el estado como estaba.
+  await page.goto("/#/prestamo/hipoteca-de-prueba");
+  await page.getByRole("button", { name: "Configurar" }).click();
   const otra = page.getByRole("switch", { name: "Esta deuda es de la vivienda" });
   await otra.focus();
+  await expect(otra).toBeChecked();
   await page.keyboard.press("Space");
-  await expect(otra).not.toBeChecked();
+  await expect(page.getByText("Esta deuda ya no es de la vivienda.")).toBeVisible();
+});
+
+test("Configurar un préstamo mal dado de alta: el día de cobro se ve antes de guardarlo (024)", async ({
+  page,
+}) => {
+  await entrar(page);
+  await page.goto("/#/prestamo/reforma-de-prueba");
+  await page.getByRole("button", { name: "Configurar" }).click();
+  const hoja = page.getByRole("dialog", { name: "Configurar" });
+  await hoja.getByLabel("Cobro").selectOption({ label: "Un día fijo" });
+  await hoja.getByLabel("Día de cobro").fill("12");
+  await hoja.getByRole("button", { name: "Guardar los datos" }).click();
+  await expect(hoja.getByText(/La próxima cuota pasa del/)).toBeVisible();
+  await quieta(page);
+  await sinFallosDeAxe(page, "hoja de configurar");
+  // Sin confirmar no cambia nada.
+  await hoja.getByRole("button", { name: "Cancelar" }).click();
+  await page.keyboard.press("Escape");
+  await expect(hoja).toHaveCount(0);
 });

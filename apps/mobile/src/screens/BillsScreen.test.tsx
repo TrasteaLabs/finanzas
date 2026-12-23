@@ -59,6 +59,7 @@ function api(over: Partial<Record<keyof BillsApi, unknown>> = {}) {
     getBill: vi.fn(async () => ok(hojaRecibo())),
     getBillProposals: vi.fn(async () => ok([propuestaRecibo()])),
     createBill: vi.fn(async () => ok(hojaRecibo())),
+    patchBill: vi.fn(async () => ok(hojaRecibo())),
     deleteBill: vi.fn(async () => ok({ ok: true as const })),
     dismissProposal: vi.fn(async () => ok({ ok: true as const })),
     undismissProposal: vi.fn(async () => ok({ ok: true as const })),
@@ -220,6 +221,9 @@ describe("Recibos en el móvil (007, P5): la lista", () => {
     expect(hasPart("Préstamos")).toHaveLength(2);
     expect(hasText("Las cuotas se gestionan en Patrimonio.")).toHaveLength(1);
     expect(hasText("No es gasto: es dinero que pasa a otra cuenta tuya.")).toHaveLength(1);
+    // Los parados, plegados (024).
+    expect(screen.queryByLabelText(/Gimnasio viejo: Parado/)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/^Ver los parados.*: 1$/));
     expect(screen.getByLabelText(/Gimnasio viejo: Parado/)).toBeTruthy();
   });
 
@@ -373,8 +377,11 @@ describe("Recibos en el móvil: la agenda (H7)", () => {
     expect(plain(screen.getByTestId("dia-2026-11-30").textContent)).toContain("cobras (estimada)");
     expect(screen.getByTestId("dia-2026-11-26").textContent).toContain("Movitel telecom");
     expect(hasPart("Cargos en 3 días en noviembre")).toHaveLength(1);
-    // Se vuelve a la lista.
-    fireEvent.click(screen.getByText("Lista"));
+    // Es una hoja (024): la lista sigue detrás, y tocar un recibo abre el suyo.
+    fireEvent.click(
+      screen.getByTestId("dia-2026-11-26").querySelector('[aria-label^="Movitel"]') as HTMLElement,
+    );
+    expect(await screen.findByText("No es un recibo")).toBeTruthy();
     expect(screen.queryByTestId("dia-2026-11-15")).toBeNull();
   });
 });
@@ -425,6 +432,33 @@ describe("Recibos en el móvil: las hojas", () => {
     }
     expect(undo).toHaveBeenCalledWith("u1");
     expect(await screen.findByText("Ya no se puede.")).toBeTruthy();
+  });
+
+  it("«Cambiar» manda solo lo que cambia y «Parar recibo» lo para; recargan el mes (024)", async () => {
+    const { a } = pintar();
+    await screen.findByText("Queda por pagar");
+    fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
+    fireEvent.click(await screen.findByText("Cambiar"));
+    const nombre = screen.getByLabelText("Nombre del recibo");
+    fireEvent.change(nombre, { target: { value: " " } });
+    fireEvent.click(screen.getByText("Guardar"));
+    expect(screen.getByText("Escribe un nombre.")).toBeTruthy();
+    fireEvent.change(nombre, { target: { value: "Móvil" } });
+    fireEvent.click(screen.getByText("Guardar"));
+    await waitFor(() => expect(a.patchBill).toHaveBeenCalledWith("tel", { name: "Móvil" }));
+    await waitFor(() => expect(a.getBills).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText("No es un recibo")).toBeNull());
+    fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
+    fireEvent.click(await screen.findByText("Parar recibo"));
+    await waitFor(() => expect(a.patchBill).toHaveBeenLastCalledWith("tel", { paused: true }));
+  });
+
+  it("si no se puede cambiar, el motivo sale en la hoja", async () => {
+    pintar(api({ patchBill: async () => mal("No va.") }));
+    await screen.findByText("Queda por pagar");
+    fireEvent.click(screen.getByLabelText(/Movitel telecom: Pendiente/));
+    fireEvent.click(await screen.findByText("Parar recibo"));
+    expect(await screen.findByText("No va.")).toBeTruthy();
   });
 
   it("un fallo al quitar se enseña y no cierra la hoja", async () => {

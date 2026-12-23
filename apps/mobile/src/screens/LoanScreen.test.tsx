@@ -169,16 +169,37 @@ describe("LoanScreen: la ficha en el móvil (H9, H15)", () => {
     expect(hasPart("se hace en la web del PC").length).toBeGreaterThan(0);
   });
 
-  it("el cuadro marca «Pagado» y «Próxima»; tocar una fila abre su detalle en la hoja", async () => {
+  it("«Todas las cuotas» no está en la ficha: abre su hoja, con «Pagada», «Próxima» y lo que queda", async () => {
     pintar();
+    await waitFor(() => hasText("Lo que debes"));
+    expect(screen.queryByLabelText(/^Cuota 3,/)).toBeNull();
+    fireEvent.click(screen.getByText("Todas las cuotas"));
     await waitFor(() => screen.getByLabelText(/^Cuota 3,/));
-    expect(hasText("Pagado").length).toBe(2);
+    expect(hasText("Pagada").length).toBe(2);
     expect(hasText("Próxima").length).toBe(1);
-    fireEvent.click(screen.getByLabelText(/^Cuota 3,/));
-    await waitFor(() => hasText("Cuota 3"));
-    expect(hasText("Capital (baja tu deuda)").length).toBeGreaterThan(0);
-    expect(hasText("Intereses (lo que cuesta)").length).toBeGreaterThan(0);
-    expect(hasText("Te queda por pagar").length).toBeGreaterThan(0);
+    expect(hasPart("quedan 3.300,00 €").length).toBe(1);
+  });
+
+  it("una hipoteca larga empieza cerca de la próxima y se alarga por tandas", async () => {
+    const base = (fichaPrestamo() as D).rows[0] as Record<string, unknown>;
+    const rows = Array.from({ length: 120 }, (_, i) => ({
+      ...base,
+      n: i + 1,
+      paid: i < 10,
+      next: i === 10,
+    }));
+    pintar(fichaPrestamo({ rows }) as D);
+    fireEvent.click(await screen.findByText("Todas las cuotas"));
+    await waitFor(() => screen.getByLabelText(/^Cuota 11,/));
+    expect(screen.queryByLabelText(/^Cuota 8,/)).toBeNull();
+    expect(screen.getAllByLabelText(/^Cuota \d+,/)).toHaveLength(48);
+    fireEvent.click(screen.getByText("Ver las 8 anteriores"));
+    expect(screen.getByLabelText(/^Cuota 1,/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Ver más cuotas"));
+    expect(hasText("Quedan 16 más.").length).toBe(1);
+    fireEvent.click(screen.getByText("Ver más cuotas"));
+    expect(screen.getByLabelText(/^Cuota 120,/)).toBeTruthy();
+    expect(screen.queryByText("Ver más cuotas")).toBeNull();
   });
 
   it("un préstamo sin intereses no enseña intereses ni gráfica y dice «sin intereses»", async () => {
@@ -192,9 +213,9 @@ describe("LoanScreen: la ficha en el móvil (H9, H15)", () => {
     await waitFor(() => hasText("Tipo 0 % sin intereses"));
     expect(screen.queryByTestId("grafica-capital-intereses")).toBeNull();
     expect(screen.queryByText("Intereses pagados")).toBeNull();
-    fireEvent.click(screen.getByLabelText(/^Cuota 3,/));
-    await waitFor(() => hasText("Cuota 3"));
-    expect(screen.queryByText("Intereses (lo que cuesta)")).toBeNull();
+    fireEvent.click(screen.getByText("Todas las cuotas"));
+    await waitFor(() => screen.getByLabelText(/^Cuota 3,/));
+    expect(screen.queryByText(/ · intereses/)).toBeNull();
   });
 
   it("préstamo compartido: «tu parte» y el aviso de la devolución pendiente con su nombre", async () => {
@@ -208,19 +229,15 @@ describe("LoanScreen: la ficha en el móvil (H9, H15)", () => {
     expect(hasText("Marta aún no ha pasado su parte de noviembre").length).toBeGreaterThan(0);
   });
 
-  it("la deuda de la vivienda (P9): lo dice, que se cambia en la web y enlaza a la vivienda", async () => {
+  it("solo la deuda de la vivienda enlaza a ella (024)", async () => {
     const { onBack, onOpenWorth } = pintar(fichaPrestamo({ securesHome: true }) as D);
-    await waitFor(() => hasText("Esta deuda es de la vivienda"));
-    expect(hasText("Sí").length).toBeGreaterThan(0);
-    expect(hasPart("Marcarla o quitarla se hace en la web del PC.").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText("Ver la vivienda"));
+    fireEvent.click(await screen.findByText("Ver la vivienda"));
     expect(onOpenWorth).toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
     cleanup();
     pintar(fichaPrestamo() as D);
-    await waitFor(() => hasText("Esta deuda es de la vivienda"));
-    expect(hasText("No").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Ver la vivienda")).toBeNull();
+    await waitFor(() => hasText("Lo que debes"));
+    expect(screen.queryByText(/vivienda/i)).toBeNull();
   });
 
   it("sin saldo puesto: lo dice, que se pone en la web, y no hay simulador ni «0 €»", async () => {
@@ -286,7 +303,7 @@ describe("LoanScreen: la ficha en el móvil (H9, H15)", () => {
   });
 });
 
-describe("LoanScreen: el simulador plegado (H10)", () => {
+describe("LoanScreen: el simulador, en su hoja (H10)", () => {
   const abrir = async (simular?: (r: unknown) => Promise<Result<never>>) => {
     const c = pintar(fichaPrestamo() as D, simular);
     await waitFor(() => screen.getByText("¿Y si amortizo?"));
@@ -297,7 +314,7 @@ describe("LoanScreen: el simulador plegado (H10)", () => {
   const escribir = (campo: HTMLElement, valor: string) =>
     fireEvent.change(campo, { target: { value: valor } });
 
-  it("empieza plegado; al abrirlo pide un importe y no calcula hasta tenerlo", async () => {
+  it("al abrirlo pide un importe y no calcula hasta tenerlo", async () => {
     const { sim } = await abrir();
     expect(hasText("Escribe un importe para ver qué pasaría.").length).toBeGreaterThan(0);
     expect(hasText("Solo es un cálculo: no apunto nada.").length).toBeGreaterThan(0);

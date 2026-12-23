@@ -1,9 +1,9 @@
 import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { ReviewEntryResponse, type ReviewMatch } from "@finanzas/schema/api";
 import { useSinServidor } from "../../conexion";
-import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
+import { Decision, nombres } from "./Decision";
 import type { Post } from "./tipos";
 
 /** «¿Es el mismo pago?»: coincidencias entre el móvil y el banco. */
@@ -18,8 +18,11 @@ export function MatchesSection({
 }) {
   const sinServidor = useSinServidor();
   return (
-    <Cristal>
-      <h3>¿Es el mismo pago? ({matches.length})</h3>
+    <Decision
+      clave="mismo-pago"
+      titulo={`¿Es el mismo pago? (${matches.length})`}
+      sub={nombres(matches.map((m) => maskText(m.bank.description)))}
+    >
       <ul className="groups">
         {matches.map((m: ReviewMatch) => (
           <li key={m.id} className="group" data-testid="match">
@@ -63,6 +66,6 @@ export function MatchesSection({
           </li>
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

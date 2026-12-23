@@ -48,6 +48,28 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
+/** Lo que casi nunca se toca, en una fila que se abre en su sitio (024). */
+function Plegado({
+  titulo,
+  abierto = false,
+  children,
+}: {
+  titulo: string;
+  abierto?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className="hm-bloque" aria-label={titulo}>
+      <details open={abierto}>
+        <summary>
+          <h3>{titulo}</h3>
+        </summary>
+        <div className="hm-dentro">{children}</div>
+      </details>
+    </section>
+  );
+}
+
 /** Cambiar la categoría: «solo este» o «todos los de este comercio», diciendo cuántos antes. */
 function CambiarCategoria({
   d,
@@ -631,14 +653,6 @@ export function EntrySheet({
                   : ""}
               </p>
               {refundNote && <p className="hm-nota">{refundNote}</p>}
-              {offers.rule && d.ruleId && (
-                <LaRegla
-                  ruleId={d.ruleId}
-                  categories={categories}
-                  onDone={done}
-                  key={`${d.ruleId}-${version}`}
-                />
-              )}
               {offers.changeCategory && (
                 <CambiarCategoria
                   d={d}
@@ -649,29 +663,43 @@ export function EntrySheet({
               )}
             </Bloque>
           )}
+          {offers.rule && d.ruleId && (
+            <Plegado titulo={ENTRY_TEXTS.sections.rule}>
+              <LaRegla
+                ruleId={d.ruleId}
+                categories={categories}
+                onDone={done}
+                key={`${d.ruleId}-${version}`}
+              />
+            </Plegado>
+          )}
           {(offers.link || offers.refunds || offers.pendingTransfer || d.type === "TRANSFER") && (
-            <Bloque titulo={ENTRY_TEXTS.sections.link}>
+            <Plegado
+              titulo={ENTRY_TEXTS.sections.link}
+              // Con algo que contestar, algo ya atado o sin categoría que enseñar, a la vista.
+              abierto={offers.pendingTransfer || offers.refunds || d.type === "TRANSFER"}
+            >
               <Atar d={d} accountName={accountName} onDone={done} key={`a-${version}`} />
-            </Bloque>
+            </Plegado>
           )}
           {(offers.exclude || offers.include) && (
-            <Bloque titulo={ENTRY_TEXTS.sections.analysis}>
+            <Plegado titulo={ENTRY_TEXTS.sections.analysis} abierto={offers.include}>
               <Analisis d={d} onDone={done} key={`f-${version}`} />
-            </Bloque>
+            </Plegado>
           )}
           {offers.bill && (
-            <Bloque titulo={ENTRY_TEXTS.sections.bill}>
+            <Plegado titulo={ENTRY_TEXTS.sections.bill}>
               <ConvertirEnRecibo entryId={d.id} />
-            </Bloque>
+            </Plegado>
           )}
           {d.sourceEvents.length > 0 && (
-            <Bloque titulo={ENTRY_TEXTS.sections.raw}>
+            <Plegado titulo={ENTRY_TEXTS.sections.raw}>
               {d.sourceEvents.map((ev) => (
                 <p key={ev.id} className="hm-nota">
                   <code>{maskText(ev.rawText)}</code>
                 </p>
               ))}
-            </Bloque>
+            </Plegado>
           )}
           {error && (
             <p role="alert" className="error">

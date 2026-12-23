@@ -71,6 +71,20 @@ Construcción: Opus, esfuerzo medio. Una sesión; si tras el bloque 1 lo visto e
 
 Al cerrar: `VERSION_APP` a 024, `DESIGN.md` (Inicio, plantilla de fichas), `ESTADO.md`.
 
+## Visto en el móvil
+
+Repaso del bloque 1: la app del 023 en un emulador de 360 × 792 dp, en oscuro, con los dos servidores de datos inventados. No añade tanto como para partir el encargo; cada cosa va en el bloque de su pantalla.
+
+- **Barra de pestañas** (bloque 2): «Movimientos» sale «Movimient…».
+- **Inicio** (bloque 2): la gráfica de 12 meses ocupa más de una pantalla, repite el desglose del mes y corta «may» en «m…»; las cuentas quedan al final, sueltas de su saldo.
+- **Widgets** (bloque 2): en el de gasto, «Gasto de nov…» y «Lo normal: 1.222,7…» salen cortados a 2 × 2; en la lista de widgets se cortan los dos nombres.
+- **Patrimonio** (bloque 3): la nota de la cuenta sin cuadrar se corta («esto tras 4 …»); la hipoteca sale en «Inversiones y vivienda» y otra vez en «Debo», con una caja dentro de otra; el fondo solo abre «De dónde sale».
+- **Ficha del préstamo** (bloque 3): cinco zonas y, debajo, todas las cuotas seguidas (cientos de filas).
+- **Recibos** (bloque 4): cuatro filas de mandos antes de la primera cifra, dos cifras grandes, y «Este mes solo tienes cuotas» en una caja alta. La hoja de un recibo solo deja decir «No es un recibo», y con todos los cargos iguales dibuja una raya. En el recorrido no se ha cortado ningún nombre ni estado, pero los datos inventados no traen nombres largos: se prueba con uno al tocar `Filas.tsx`.
+- **Movimientos** (bloque 5): una caja por día con el total repetido cuando solo hay uno; la hoja del movimiento abre con la regla, atar, análisis y recibo a la vez, y «Recibo» queda debajo de la barra del sistema.
+- **«Por decidir»** (bloque 5): cada grupo ocupa una pantalla, con tres movimientos de muestra y tres botones.
+- **El mes y el techo** (bloque 6): «El mes empieza» sale dos veces y «Usar la media…» queda apretado en dos líneas.
+
 ## Cómo se comprueba
 - `pnpm check` y `pnpm ci:local` en verde.
 - Tests nuevos: editar préstamo y recibo; guardar al tocar en Avisos; el bloqueo de Importar; los de accesibilidad y contraste siguen pasando.

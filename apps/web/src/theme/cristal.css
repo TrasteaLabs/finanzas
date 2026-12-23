@@ -468,6 +468,10 @@ button.item {
     margin-left: 0;
     padding: 16px 16px 96px;
   }
+  /* Una hoja abierta va por encima de la tira de arriba: si no, le tapa el título y la ✕. */
+  .vista:has(.hoja) {
+    z-index: 4;
+  }
 }
 
 /* ---------- Piezas ---------- */
@@ -529,6 +533,7 @@ button.item {
   font-weight: var(--w-labelLarge);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   white-space: nowrap;
   flex: none;
@@ -553,12 +558,10 @@ button.item {
  * pseudo-elemento transparente amplía 4 px arriba y abajo lo que se toca (32 → 40).
  */
 .pildora.mini,
-.pagado-fila,
 button.enlace {
   position: relative;
 }
 .pildora.mini::after,
-.pagado-fila::after,
 button.enlace::after {
   content: "";
   position: absolute;
@@ -955,6 +958,16 @@ button.enlace::after {
   will-change: transform;
   animation: avisoEntra 0.15s var(--curva-entrada);
 }
+/* Dentro de una hoja, en su ancho y siempre a la vista (024): pegado arriba o abajo, según dónde vaya. */
+.hoja .toast {
+  position: sticky;
+  left: auto;
+  bottom: 0;
+  top: 0;
+  transform: none;
+  max-width: none;
+  animation-name: funde;
+}
 /* Salida del aviso de M3: un fundido de 75 ms (Aviso.tsx lo espera antes de quitarlo). */
 .toast.sale {
   opacity: 0;
@@ -1313,7 +1326,6 @@ button.prestamo {
 .pagados {
   grid-column: 1 / -1;
 }
-.pagado-fila,
 button.enlace {
   height: auto;
   padding: 0;
@@ -1330,35 +1342,126 @@ button.enlace {
 .p-alta {
   margin-top: 12px;
 }
-.fila-tengo .v {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: flex-end;
-}
-.vivienda-suya {
-  grid-column: 1 / -1;
+/* Las filas de Patrimonio (024): un préstamo o la vivienda llevan debajo su barra y su texto. */
+.fila-prestamo > .fila-pie,
+.fila-tengo > .fila-pie {
   display: grid;
-  gap: 8px;
-  padding-top: 8px;
-}
-.vivienda-suya .v-partes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: 6px;
   margin: 0;
 }
-.vivienda-suya .v-partes dt {
+.fila-prestamo > .fila-pie {
+  grid-column: 2 / -1;
+}
+.fila-tengo > .fila-pie {
+  padding: 0 0 12px 44px;
+}
+.fila-tengo + .fila-tengo {
+  border-top: 1px solid var(--line);
+}
+.fila-prestamo .v .s {
+  font-weight: var(--w-bodyMedium);
+}
+.fila-d .s.fila-pie {
+  white-space: normal;
+}
+.enlace-v {
+  text-decoration: underline;
+}
+.suyo {
+  margin: 0;
   font-size: var(--t-bodyMedium);
-  color: var(--ink-2);
+  line-height: var(--l-bodyMedium);
 }
-.vivienda-suya .v-partes dd {
-  margin: 0;
+.suyo b {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.vivienda-suya .muted {
+.pagados {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+/* Las fichas de Patrimonio (024): sus botones, sus hojas por zonas y su historial. */
+.ficha-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.hoja-zona {
+  display: grid;
+  gap: 10px;
+}
+.hoja-zona + .hoja-zona {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.hoja-zona > h3,
+.hoja-zona > p {
   margin: 0;
+}
+.hoja-zona > h3 {
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
+  font-weight: var(--w-titleMedium);
+}
+.hoja-zona > .pildora {
+  justify-self: start;
+}
+.hoja .filters > label {
+  flex: 1 1 100%;
+}
+.hoja-zona form:not(.filters) {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.hoja-zona form > .filters {
+  width: 100%;
+}
+.hoja-zona form > p,
+.hoja-zona form.filters {
+  margin: 0;
+}
+.lista-historial {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.lista-historial li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.lista-historial li + li {
+  border-top: 1px solid var(--line);
+}
+.lista-historial .n,
+.lista-historial .s {
+  display: block;
+}
+.lista-historial .n {
+  font-variant-numeric: tabular-nums;
+}
+.lista-historial .n .estado {
+  margin-left: 10px;
+  font-size: var(--t-bodyMedium);
+}
+.lista-historial .s {
+  font-size: var(--t-bodyMedium);
+  line-height: var(--l-bodyMedium);
+  color: var(--ink-2);
+}
+.lista-historial .v {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lista-historial .proxima .n,
+.lista-historial .proxima .v {
+  font-weight: 600;
 }
 .interruptor {
   display: flex;
@@ -1371,6 +1474,10 @@ button.enlace {
   width: 20px;
   height: 20px;
   flex: none;
+}
+/* Con casilla dentro (las fichas): la casilla y su palabra, juntas. */
+label.interruptor {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .t-cab .h-total {
   display: inline-flex;
@@ -1417,20 +1524,6 @@ button.enlace {
   border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
-.detalle-cuota {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 16px;
-  margin: 0 0 12px;
-}
-.detalle-cuota dt {
-  color: var(--ink-2);
-}
-.detalle-cuota dd {
-  margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
 .grafica-ci {
   color: var(--bar);
 }
@@ -1450,9 +1543,6 @@ button.enlace {
   height: 8px;
   border-radius: 50%;
   background: var(--canela, currentColor);
-}
-tr.proxima td {
-  font-weight: 600;
 }
 .selector-dos {
   border: 0;
@@ -1823,6 +1913,13 @@ a.fila-d + a.fila-d {
   display: grid;
   gap: 4px;
   align-content: start;
+  /* Un campo de hora no se sale de su columna. */
+  min-width: 0;
+}
+.campo input,
+.campo select {
+  min-width: 0;
+  width: 100%;
 }
 .campo input,
 .campo select {
@@ -1914,66 +2011,53 @@ button.objetivo-fila {
 
 /* Adónde fue el dinero (encargo 010, P4). Nada se entiende solo por color: cada bloque lleva nombre, importe y %. */
 .flujo {
-  margin-top: 16px;
-  /* Con 1920–2560 px la barra se estiraba más de lo que se lee bien: tope y centrada. */
-  max-width: 1200px;
-  margin-inline: auto;
-  justify-self: center;
-  width: 100%;
+  container-type: inline-size;
 }
 .flujo-resumen {
   margin: 0 0 8px;
 }
-.flujo-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 4px 0 12px;
-}
 .flujo-seg,
 .flujo-sw {
-  fill: var(--bar);
-  background: var(--bar);
+  background: var(--c, var(--bar));
 }
-.flujo-seg.k-payroll,
-.flujo-seg.k-income,
-.flujo-sw.k-payroll,
-.flujo-sw.k-income {
-  fill: var(--jade);
+.k-payroll,
+.k-income {
   background: var(--jade);
 }
-.flujo-seg.k-savings_draw,
-.flujo-sw.k-savings_draw {
-  fill: var(--ink-3);
+.k-savings_draw {
   background: var(--ink-3);
 }
-.flujo-seg.k-group.g1,
-.flujo-sw.k-group.g1,
-.flujo-seg.k-group.g3,
-.flujo-sw.k-group.g3,
-.flujo-seg.k-group.g5,
-.flujo-sw.k-group.g5,
-.flujo-seg.k-group.g7,
-.flujo-sw.k-group.g7 {
-  opacity: 0.72;
-}
-.flujo-seg.k-other,
-.flujo-sw.k-other,
-.flujo-seg.k-loans,
-.flujo-sw.k-loans,
-.flujo-seg.k-own,
-.flujo-sw.k-own {
-  opacity: 0.55;
-}
-.flujo-rayas-fondo {
-  fill: var(--track);
-}
-.flujo-rayas {
-  fill: var(--bar);
-}
-.flujo-sw.k-left {
+.k-left {
   background: var(--rayas), var(--track);
-  opacity: 1;
+}
+.flujo-dibujo {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 16px;
+}
+.flujo-barra {
+  display: flex;
+  gap: 2px;
+}
+.flujo-barra > div {
+  flex: 1 1 0;
+  min-width: 3px;
+}
+.flujo-barra span {
+  display: block;
+  height: var(--l-labelMedium);
+  margin-bottom: 4px;
+  overflow: hidden;
+  font-size: var(--t-labelMedium);
+  line-height: var(--l-labelMedium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.flujo-seg {
+  display: block;
+  height: 28px;
+  border-radius: 4px;
 }
 .flujo-lados {
   display: grid;
@@ -2011,26 +2095,6 @@ button.objetivo-fila {
 .flujo-lado .pct {
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-.flujo-tabla {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 8px;
-}
-.flujo-tabla caption {
-  text-align: left;
-  color: var(--ink-2);
-  padding-bottom: 4px;
-}
-.flujo-tabla th,
-.flujo-tabla td {
-  text-align: left;
-  padding: 4px 8px 4px 0;
-  border-bottom: 1px solid var(--line);
-}
-.flujo-tabla td.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .cantidades {
   border: 0;
@@ -2072,23 +2136,23 @@ button.objetivo-fila {
 }
 
 /* ---------- Inicio (013) ---------- */
-/* Una cifra protagonista arriba (el saldo), las cuentas debajo y «cómo va el mes». En el PC ancho,
-   dos columnas como un panel: izquierda ancha (saldo y cuentas) y derecha estrecha (el mes). */
+/* Tres zonas (024): el saldo con sus cuentas, el gasto del mes y los próximos recibos. En ancho, las
+   dos primeras lado a lado y los recibos debajo; en estrecho, una columna. */
 .inicio-rejilla {
   display: grid;
   gap: 24px;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
 }
-.inicio-izq,
-.inicio-der {
-  display: grid;
-  gap: 24px;
+.inicio-rejilla > * {
   min-width: 0;
 }
-@container (min-width: 900px) {
+@container (min-width: 860px) {
   .inicio-rejilla {
-    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inicio-rejilla > .recibos-inicio {
+    grid-column: 1 / -1;
   }
 }
 .hero.tarjeta {
@@ -2361,72 +2425,21 @@ i.serie.sn,
   box-shadow: inset 0 0 0 1px var(--c);
 }
 
-/* La rejilla: en estrecho, una columna en el orden saldo, cuentas, gasto, año, recibos y
-   patrimonio (las columnas se deshacen); en ancho, dos columnas que crecen por separado. */
-.inicio-rejilla .inicio-izq,
-.inicio-rejilla .inicio-der {
-  display: contents;
-}
-.o-saldo {
-  order: 1;
-}
-.o-cuentas {
-  order: 2;
-}
-.o-gasto {
-  order: 3;
-}
-.o-anual {
-  order: 4;
-}
-.o-recibos {
-  order: 5;
-}
-.o-patrimonio {
-  order: 6;
-}
-.inicio-rejilla .o-saldo,
-.inicio-rejilla .o-cuentas,
-.inicio-rejilla .o-gasto,
-.inicio-rejilla .o-anual,
-.inicio-rejilla .o-recibos,
-.inicio-rejilla .o-patrimonio {
-  display: grid;
-  min-width: 0;
-}
-@container (min-width: 1000px) {
-  .inicio-rejilla {
-    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
-  }
-  .inicio-rejilla .inicio-izq,
-  .inicio-rejilla .inicio-der {
-    display: grid;
-    gap: 24px;
-    align-content: start;
-  }
-}
-@container (min-width: 1500px) {
-  .inicio-rejilla {
-    grid-template-columns: minmax(0, 2.2fr) minmax(380px, 1fr);
-  }
-}
-
 /* «Gasto de <mes>» */
 .gasto-mes {
+  align-content: start;
   gap: 14px;
   padding: 20px 22px;
 }
 .gm-cifra {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
 }
 .gm-v {
-  font-size: var(--t-displaySmall);
-  line-height: var(--l-displaySmall);
-  font-weight: 400;
-  letter-spacing: var(--s-display);
+  font-size: var(--t-headlineMedium);
+  line-height: var(--l-headlineMedium);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .gm-normal {
@@ -2444,42 +2457,49 @@ ul.gm-fichas {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.gm-fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gm-fila + .gm-fila {
+  border-top: 1px solid var(--line);
 }
 a.gm-ficha {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  align-content: start;
-  gap: 2px;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 14px 16px;
-  border-radius: 22px;
-  background: var(--chip);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 8px;
+  margin-left: -8px;
+  border-radius: 12px;
   color: inherit;
   text-decoration: none;
 }
 @media (hover: hover) {
   a.gm-ficha:hover {
-    background: var(--track);
+    background: var(--chip);
   }
 }
 .gm-ficha-n {
-  font-size: var(--t-labelLarge);
-  line-height: var(--l-labelLarge);
-  font-weight: var(--w-labelLarge);
-  color: var(--ink-2);
+  font-size: var(--t-titleSmall);
+  line-height: var(--l-titleSmall);
+  font-weight: var(--w-titleSmall);
 }
 .gm-ficha-v {
-  font-size: var(--t-titleLarge);
-  line-height: var(--l-titleLarge);
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: var(--t-titleMedium);
+  line-height: var(--l-titleMedium);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .gm-ficha-s {
-  font-size: var(--t-bodyMedium);
-  line-height: var(--l-bodyMedium);
+  font-size: var(--t-bodySmall);
+  line-height: var(--l-bodySmall);
   color: var(--ink-2);
 }
 .gm-aviso {
@@ -2505,6 +2525,7 @@ a.gm-ficha {
 
 /* «Gasto del año»: barras apiladas en HTML para que los rótulos midan 12 px reales. */
 .anual {
+  container-type: inline-size;
   gap: 14px;
   padding: 20px 22px;
 }
@@ -2638,10 +2659,22 @@ ol.anual-barras > li {
   line-height: var(--l-labelMedium);
   color: var(--ink-2);
 }
+ol.anual-barras > li.visto .anual-col {
+  background: var(--chip);
+}
 ol.anual-barras > li.hoy .anual-mes {
   color: var(--ink);
   font-weight: 700;
   box-shadow: inset 0 -2px 0 var(--cinnamon);
+}
+/* En estrecho no caben los 12 nombres: uno sí y uno no, y las columnas sin hueco para acertar. */
+@container (max-width: 560px) {
+  ol.anual-barras {
+    gap: 0;
+  }
+  ol.anual-barras > li:nth-child(odd):not(.visto) .anual-mes {
+    visibility: hidden;
+  }
 }
 .anual-tip {
   position: absolute;
@@ -2843,9 +2876,9 @@ a.rec-nombre:focus-visible::after {
   }
 }
 
-/* Cuentas en filas y patrimonio */
-.cuentas-inicio {
-  padding: 18px 20px;
+/* Las cuentas, en filas dentro de la tarjeta del saldo */
+.cuentas-inicio h3 {
+  margin: 0 0 4px;
 }
 ul.lista-cuentas {
   list-style: none;
@@ -2888,33 +2921,6 @@ a.fila-cuenta .ficha-v {
   font-size: var(--t-titleMedium);
   line-height: var(--l-titleMedium);
 }
-a.patrimonio-inicio {
-  color: inherit;
-  text-decoration: none;
-  gap: 6px;
-  padding: 18px 20px;
-}
-.pat-neto {
-  font-size: var(--t-headlineSmall);
-  line-height: var(--l-headlineSmall);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.pat-ref {
-  font-size: var(--t-bodyMedium);
-  color: var(--ink-2);
-}
-.pat-fila {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  font-size: var(--t-bodyLarge);
-}
-.pat-fila .v {
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------- «Por decidir», arriba de Movimientos (023) ---------- */
 .decidir,
 .decidir-lista {
@@ -2983,6 +2989,72 @@ a.patrimonio-inicio {
   padding: 0 8px 8px;
 }
 
+/* Una fila por decisión; su detalle, en su hoja (024). */
+.decisiones {
+  display: grid;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.decisiones:empty {
+  display: none;
+}
+.decision {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.decision-abrir {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  align-content: center;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.decision-abrir:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.decision-abrir .n {
+  font-weight: 500;
+}
+.decision-abrir .s {
+  grid-row: 2;
+  color: var(--ink-2);
+  font-size: var(--t-labelMedium);
+  overflow-wrap: anywhere;
+}
+.decision-abrir .v {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  font-variant-numeric: tabular-nums;
+}
+.otra-cosa {
+  flex: 1 1 100%;
+}
+.otra-cosa > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- Movimientos, detalle del mes y hojas editables (014, bloque 6) ---------- */
 /* Filtros en una línea; lo demás, plegado en "Más filtros". */
 .filtros-mov {
@@ -3045,7 +3117,7 @@ a.patrimonio-inicio {
   cursor: pointer;
   color: var(--ink-2);
   font-size: var(--t-labelMedium);
-  min-height: 32px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
 }
@@ -3055,7 +3127,7 @@ a.patrimonio-inicio {
 /* Los días: su fecha y su total; cada fila, comercio, etiqueta, cuenta e importe. */
 .dias {
   display: grid;
-  gap: 16px;
+  gap: 20px;
 }
 .dia-cab {
   display: flex;
@@ -3142,9 +3214,12 @@ a.patrimonio-inicio {
 }
 @media (min-width: 1000px) {
   .fila-mov {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem) 7.5rem;
     grid-template-areas: "n s v";
     align-items: center;
+  }
+  .fila-mov .fm-v {
+    justify-self: end;
   }
 }
 /* La categoría como etiqueta: punto de su color y el nombre en tinta (nunca texto de color). */
@@ -3188,6 +3263,9 @@ a.patrimonio-inicio {
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
+.hm-bloque > .pildora {
+  justify-self: start;
+}
 .hm-bloque:first-child {
   border-top: 0;
   padding-top: 0;
@@ -3196,6 +3274,34 @@ a.patrimonio-inicio {
   margin: 0;
   font-size: var(--t-labelLarge);
   font-weight: 600;
+}
+.hm-bloque summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  cursor: pointer;
+  list-style: none;
+}
+.hm-bloque summary::-webkit-details-marker {
+  display: none;
+}
+.hm-bloque summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border: solid var(--ink-2);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.hm-bloque details[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.hm-dentro {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
 }
 .hm-cat {
   display: flex;
@@ -3340,6 +3446,16 @@ a.patrimonio-inicio {
 .mc-barra i.sin {
   background: var(--ink-3);
 }
+/* Una categoría tan grande que no dejaría leer las demás: llena la barra y lleva un corte (024). */
+.mc-barra.cortada i {
+  -webkit-mask: linear-gradient(
+    105deg,
+    #000 calc(88% - 3px),
+    transparent 0 calc(88% + 3px),
+    #000 0
+  );
+  mask: linear-gradient(105deg, #000 calc(88% - 3px), transparent 0 calc(88% + 3px), #000 0);
+}
 /* La marca de lo normal: una raya fina de tinta sobre la barra. */
 .mc-barra b {
   position: absolute;
@@ -3360,6 +3476,27 @@ a.patrimonio-inicio {
   transform: rotate(45deg);
   transition: transform 160ms var(--curva-estandar, ease);
 }
+.plegar {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plegar .mc-flecha {
+  margin: 0 8px;
+}
+.mc-flecha.abierta,
 .mc.abierta .mc-flecha {
   transform: rotate(-135deg);
 }
@@ -3465,9 +3602,7 @@ a.patrimonio-inicio {
   gap: 8px 16px;
 }
 .pestanas-rec .seg {
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
 }
 .pestanas-rec .seg button {
   white-space: nowrap;
@@ -3477,10 +3612,14 @@ a.patrimonio-inicio {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
-.al-mes {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+.pestanas-rec [aria-pressed="true"] .n {
+  color: inherit;
+}
+@media (max-width: 480px) {
+  .pestanas-rec .seg button {
+    padding-inline: 7px;
+    font-size: var(--t-labelMedium);
+  }
 }
 
 /* ---------- «De dónde sale esta cifra» (022) ---------- */
@@ -3543,9 +3682,6 @@ a.patrimonio-inicio {
   position: absolute;
   top: 12px;
   right: 12px;
-}
-.ex-caja.ficha-chip > .ex-b {
-  background: var(--track);
 }
 .ex-cuerpo {
   display: grid;
@@ -3630,4 +3766,48 @@ a.ex-parte > span:first-child {
 .pat-lado b {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* Avisos en una sola tarjeta, un apartado detrás de otro (024). */
+.ajustes-junta {
+  gap: 24px;
+}
+.ajuste-apartado {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ajuste-apartado + .ajuste-apartado {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+/* «Modo privado» en la portada: fila de Ajustes con su interruptor (024). */
+.portada-ajustes .fila-d.fila-privado {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  margin: 0;
+  padding-inline: 0;
+  border-radius: 12px;
+  border-top: 1px solid var(--line);
+}
+.fila-privado > span {
+  min-width: 0;
+}
+.fila-privado .n,
+.fila-privado .s {
+  display: block;
+}
+/* En el móvil, «Usar la media…» parte línea en vez de salirse (024). */
+.techo-acciones .pildora {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  white-space: normal;
+}
+
+/* Un botón suelto en una tarjeta no se estira (024). */
+.cristal > .pildora {
+  justify-self: start;
+  align-self: flex-start;
 }

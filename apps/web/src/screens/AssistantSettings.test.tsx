@@ -121,14 +121,12 @@ describe("Sección Asistente", () => {
     expect(calls.filter((c) => c.key === "GET /api/assistant/profile")).toHaveLength(2);
   });
 
-  it("«Volver al valor por defecto» vacía el texto (sin guardar hasta pulsar Guardar)", async () => {
+  it("«Vaciar» vacía el texto (sin guardar hasta pulsar Guardar) (024)", async () => {
     const { api, calls } = fakeApi({ "GET /api/assistant/profile": profile("Algo") });
     renderWithApi(<SeccionAsistente />, api);
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: "Volver al valor por defecto: Lo que sabe Claude de ti",
-      }),
-    );
+    const vaciar = await screen.findByRole("button", { name: "Vaciar" });
+    expect(vaciar.textContent).toBe("Vaciar");
+    await userEvent.click(vaciar);
     expect(((await area()) as HTMLTextAreaElement).value).toBe("");
     expect(calls.filter((c) => c.key.startsWith("PUT"))).toHaveLength(0);
   });

@@ -1,6 +1,6 @@
 import type { Explanation, ReadyView } from "@finanzas/panel";
 import { formatCents } from "@finanzas/panel";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Cifra, Cristal, GraficaLinea, LineaDatos } from "../../cristal";
 import { Explica } from "../../explica";
 
@@ -21,7 +21,16 @@ function lastSeen(): number | undefined {
  * El protagonista (013): el saldo total en la tarjeta de cristal con el halo jade, con su línea de
  * datos y, a su lado (debajo en una ventana estrecha), la línea de 12 meses, más baja que antes.
  */
-export function Saldo({ view, explica }: { view: ReadyView; explica: Explanation }) {
+export function Saldo({
+  view,
+  explica,
+  children,
+}: {
+  view: ReadyView;
+  explica: Explanation;
+  /** Las cuentas que lo suman, en la misma tarjeta (024). */
+  children?: ReactNode;
+}) {
   const [from] = useState(lastSeen);
   // Región viva que cambia una sola vez: vacía mientras la cifra viaja y, al llegar, la frase con
   // el valor final y la referencia (012). Los pasos intermedios no se anuncian.
@@ -62,6 +71,7 @@ export function Saldo({ view, explica }: { view: ReadyView; explica: Explanation
           alto={150}
         />
       )}
+      {children}
     </Cristal>
   );
 }

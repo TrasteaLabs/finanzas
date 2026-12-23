@@ -1129,6 +1129,20 @@ export type PanelSpendingSeries = z.infer<typeof PanelSpendingSeries>;
 export const NormalMonth = z.object({ month: Month, cents: Cents });
 export type NormalMonth = z.infer<typeof NormalMonth>;
 
+/** El gasto de los 12 últimos meses por categoría, para la gráfica anual. */
+export const SpendingYear = z.object({
+  months: z.array(Month).length(12),
+  /** El primer mes con movimientos del libro: los de antes salen vacíos, no a cero. */
+  firstMonth: Month.nullable(),
+  /**
+   * El primer mes con datos de casi todos sus días: desde él cuenta la media (022). Opcional: un
+   * servidor de antes no lo manda.
+   */
+  firstWholeMonth: Month.nullable().optional(),
+  series: z.array(PanelSpendingSeries),
+});
+export type SpendingYear = z.infer<typeof SpendingYear>;
+
 /**
  * El gasto del mes y del año para el panel de escritorio (encargo 014). Todo neto de devoluciones
  * y por periodo (el natural o el de nómina, como `incomeExpense`).
@@ -1177,17 +1191,7 @@ export const PanelSpending = z.object({
     .optional(),
   /** Los meses enteros que entran en `normalCents`, con el gasto de cada uno. */
   normalMonths: z.array(NormalMonth).optional(),
-  year: z.object({
-    months: z.array(Month).length(12),
-    /** El primer mes con movimientos del libro: los de antes salen vacíos, no a cero. */
-    firstMonth: Month.nullable(),
-    /**
-     * El primer mes con datos de casi todos sus días: desde él cuenta la media (022). Opcional: un
-     * servidor de antes no lo manda.
-     */
-    firstWholeMonth: Month.nullable().optional(),
-    series: z.array(PanelSpendingSeries),
-  }),
+  year: SpendingYear,
 });
 export type PanelSpending = z.infer<typeof PanelSpending>;
 
@@ -1254,6 +1258,8 @@ export const MonthDetailResponse = z.object({
   incomeCents: Cents,
   /** Solo gasto, de mayor a menor; «Sin categoría» al final. */
   categories: z.array(MonthCategory),
+  /** Los 12 meses de la gráfica, la misma que `PanelSpending.year` (024). Opcional: un servidor de antes no lo manda. */
+  year: SpendingYear.optional(),
   /** Los del periodo fuera del análisis (020), del más reciente al más antiguo. Opcional: un servidor de antes no lo manda. */
   excluded: z.array(MonthExcludedEntry).optional(),
 });

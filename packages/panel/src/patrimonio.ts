@@ -24,6 +24,19 @@ export function compareClose(
   return `${formatEuros(Math.abs(diff))} ${diff < 0 ? "menos" : "más"} que el ${shortDate(date)}`;
 }
 
+/**
+ * «5.000 € más que el 14 mar 2025»: lo que ha cambiado un valor puesto a mano (o estimado) desde el
+ * anterior de su historial, que viene del más nuevo al más viejo. `null` si no hay otro.
+ */
+export function valueChange(v: {
+  valueCents: number | null;
+  history: ReadonlyArray<{ valueCents: number; asOf: string }>;
+}): string | null {
+  const before = v.history[1];
+  if (v.valueCents === null || before === undefined) return null;
+  return `${compareClose(v.valueCents, before.valueCents, before.asOf)} ${before.asOf.slice(0, 4)}`;
+}
+
 /** Lo que se compara del neto: su importe y su cierre. Un servidor de antes no manda la fecha. */
 export function compareNet(
   w: {

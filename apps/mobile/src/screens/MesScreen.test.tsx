@@ -14,7 +14,7 @@ vi.mock("react-native-svg", () => {
   return { default: vacio, Svg: vacio, Path: vacio, Line: vacio, Circle: vacio };
 });
 
-import { detalleMes } from "../home/fixtures";
+import { detalleMes, gasto } from "../home/fixtures";
 import type { Result } from "../http";
 import { type DetalleMesApi, MesScreen, useMes } from "./MesScreen";
 
@@ -74,6 +74,32 @@ describe("el detalle del mes (015)", () => {
     // Otra vez la cierra.
     fireEvent.click(screen.getByLabelText(/^Comida:/));
     expect(screen.queryByTestId("mes-abierta-comida")).toBeNull();
+  });
+
+  it("los 12 meses debajo (024): tocar otro mes pasa a él", async () => {
+    const { year } = gasto();
+    const a = api({
+      "2026-11": detalleMes({ year }),
+      "2026-10": detalleMes({ month: "2026-10", year }),
+    });
+    render(<MesScreen api={a} mes="2026-11" onBack={() => undefined} />);
+    await screen.findByTestId("grafica-anual");
+    fireEvent.click(screen.getByRole("button", { name: /^octubre de 2026/ }));
+    await waitFor(() => expect(a.getMonth).toHaveBeenLastCalledWith("2026-10"));
+    expect(await screen.findByText("Gasto de octubre")).toBeTruthy();
+    expect(screen.getByTestId("grafica-anual")).toBeTruthy();
+  });
+
+  it("una categoría desmedida sale cortada para que las demás se lean (024)", async () => {
+    const [comida, sin] = detalleMes().categories;
+    const categories = [
+      { ...comida, totalCents: 90000 },
+      { ...sin, totalCents: 20000 },
+    ];
+    const a = api({ "2026-11": detalleMes({ categories }) });
+    render(<MesScreen api={a} mes="2026-11" onBack={() => undefined} />);
+    await screen.findAllByTestId("mes-categoria");
+    expect(screen.getAllByTestId("barra-cortada")).toHaveLength(1);
   });
 
   it("023: «Entraron», cada categoría y cada detalle llevan a sus movimientos", async () => {

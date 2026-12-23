@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { setLoanHome } from "../../api";
 import { useSinServidor } from "../../conexion";
-import { Banda, Cristal, Pildora } from "../../cristal";
+import { Banda } from "../../cristal";
 
-/** «Esta deuda es de la vivienda» (P9): un interruptor con teclado y el enlace a la vivienda. */
+/** «Esta deuda es de la vivienda» (P9): un interruptor con teclado, dentro de «Configurar». */
 export function Vivienda({
   detail,
   onDone,
@@ -33,10 +33,8 @@ export function Vivienda({
     }
   }
   return (
-    <Cristal as="section" aria-labelledby="viv-t">
-      <div className="t-cab">
-        <h3 id="viv-t">Vivienda</h3>
-      </div>
+    <section className="hoja-zona" aria-labelledby="viv-t">
+      <h3 id="viv-t">Vivienda</h3>
       <label className="interruptor">
         <input
           type="checkbox"
@@ -54,13 +52,6 @@ export function Vivienda({
         {loanTexts.homeSwitchHelp}
       </p>
       {error && <Banda icono="info">{error}</Banda>}
-      {detail.securesHome && (
-        <div className="filters">
-          <Pildora mini href="#/vivienda">
-            {loanTexts.homeLink}
-          </Pildora>
-        </div>
-      )}
-    </Cristal>
+    </section>
   );
 }

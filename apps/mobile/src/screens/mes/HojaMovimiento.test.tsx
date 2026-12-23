@@ -1,3 +1,4 @@
+import { ENTRY_TEXTS } from "@finanzas/panel";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AccessibilityInfo } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,12 +73,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Abre una de las filas plegadas de la hoja (024). */
+async function desplegar(titulo: string) {
+  fireEvent.click(await screen.findByRole("button", { name: titulo }));
+}
+
 describe("la hoja de un movimiento (015)", () => {
   it("dice la categoría con su madre, por qué y la regla con cuántos usa", async () => {
     abrir(api());
     const hoja = plain((await screen.findByTestId("hoja-movimiento")).textContent);
     expect(hoja).toContain("8 nov · Cuenta inventada");
     await waitFor(() => expect(screen.getByText("Comida › Restaurantes")).toBeTruthy());
+    await desplegar(ENTRY_TEXTS.sections.rule);
     expect(plain((await screen.findByTestId("la-regla")).textContent)).toContain(
       "«CENA INVENTADA» → Restaurantes · la usan 4 movimientos.",
     );
@@ -145,6 +152,7 @@ describe("la hoja de un movimiento (015)", () => {
   it("cambiar la regla dice a cuántos toca y los cambia; quitarla avisa de que conservan la suya", async () => {
     const a = api();
     abrir(a);
+    await desplegar(ENTRY_TEXTS.sections.rule);
     await screen.findByTestId("la-regla");
     fireEvent.click(screen.getByText("Cambiar la regla"));
     expect(
@@ -187,6 +195,7 @@ describe("la hoja de un movimiento (015)", () => {
       ),
     });
     const onChanged = abrir(a);
+    await desplegar(ENTRY_TEXTS.sections.link);
     fireEvent.click(await screen.findByText("Es la devolución de un gasto"));
     expect(await screen.findByText("8 nov · −40,00 € · es la mitad")).toBeTruthy();
     fireEvent.click(screen.getByText("Atar"));
@@ -259,6 +268,7 @@ describe("la hoja de un movimiento (015)", () => {
 
     const b = api();
     abrir(b);
+    await desplegar(ENTRY_TEXTS.sections.link);
     fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
     // Sin otra pata posible, lo dice y deja marcar solo este.
     await screen.findByText(/No hay en tus otras cuentas/);
@@ -272,6 +282,7 @@ describe("la hoja de un movimiento (015)", () => {
   it("convertir en recibo con su periodo", async () => {
     const a = api();
     abrir(a);
+    await desplegar(ENTRY_TEXTS.sections.bill);
     fireEvent.click(await screen.findByText("Trimestral"));
     fireEvent.click(screen.getByText("Convertir en recibo"));
     await waitFor(() =>
@@ -378,6 +389,7 @@ describe("la hoja de un movimiento (015)", () => {
     const otra = { ...entry("e5", "2026-11-09", "TRASPASO INVENTADO", 4000), accountId: "ahorro" };
     const a = api({ getTransferCandidates: vi.fn(async () => ok({ candidates: [otra] })) });
     abrir(a);
+    await desplegar(ENTRY_TEXTS.sections.link);
     fireEvent.click(await screen.findByText("Es un traspaso entre mis cuentas"));
     expect(await screen.findByText(/Cuál es el otro movimiento/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Marcar los dos: este y TRASPASO INVENTADO"));
@@ -419,6 +431,7 @@ describe("la hoja de un movimiento (015)", () => {
   it("020: dejar fuera del análisis y volver a contarlo", async () => {
     const a = api();
     abrir(a);
+    await desplegar(ENTRY_TEXTS.sections.analysis);
     fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await waitFor(() => expect(a.setExcluded).toHaveBeenCalledWith("e1", true));
     expect((await screen.findByTestId("hoja-hecho")).textContent).toBe(
@@ -457,6 +470,7 @@ describe("la hoja desde el detalle del mes (015)", () => {
     );
     fireEvent.click(await screen.findByLabelText(/^Comida:/));
     fireEvent.click(screen.getByLabelText(/^CENA INVENTADA, 8 nov/));
+    await desplegar(ENTRY_TEXTS.sections.analysis);
     fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await waitFor(() => expect(getMonth).toHaveBeenCalledTimes(2));
     expect(onChanged).toHaveBeenCalledTimes(1);

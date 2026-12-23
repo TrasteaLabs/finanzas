@@ -10,7 +10,9 @@ import {
   avisosPanel,
   categorias,
   detalleMes,
+  filaRecibo,
   gasto,
+  mesRecibos,
   movimiento,
   panel,
   panelConFondo,
@@ -149,8 +151,7 @@ describe("Inicio en el móvil (013): saldo, cuentas y «cómo va el mes»", () =
     expect(screen.getByLabelText(/^16\.885,35\s€$/)).toBeTruthy();
     expect(hasText("768 € menos que el 31 oct")).toHaveLength(1);
     // las cuentas
-    expect(screen.getByText("Cuentas")).toBeTruthy();
-    const fichas = within(screen.getByTestId("fichas-cuentas")).getAllByRole("button");
+    const fichas = within(screen.getByTestId("cuentas-inicio")).getAllByRole("button");
     expect(fichas).toHaveLength(2);
     expect(screen.getByText("Cuenta inventada")).toBeTruthy();
     expect(screen.getByText("Caja de prueba")).toBeTruthy();
@@ -266,7 +267,7 @@ describe("Inicio: las cuentas (fichas)", () => {
     updatedAt: "2026-11-07T06:02:00.000Z",
     ...over,
   });
-  const fichasDe = () => within(screen.getByTestId("fichas-cuentas")).getAllByRole("button");
+  const fichasDe = () => within(screen.getByTestId("cuentas-inicio")).getAllByRole("button");
 
   it("lo que suman las fichas es el saldo total, y si viene `inTotalCents` es eso lo que dicen", async () => {
     // El saldo de cada cuenta no es lo que entra en el total (p. ej. una parte es de otra persona).
@@ -305,7 +306,7 @@ describe("Inicio: las cuentas (fichas)", () => {
     pintar(() => Promise.resolve(ok({ accounts: [] })));
     await screen.findByText("Aún no hay ninguna cuenta");
     expect(screen.getByText(/Se empieza en la web, desde el PC/)).toBeTruthy();
-    expect(screen.queryByTestId("fichas-cuentas")).toBeNull();
+    expect(screen.queryByTestId("cuentas-inicio")).toBeNull();
     expect(screen.queryByText("Cómo va noviembre")).toBeNull();
   });
 
@@ -459,28 +460,58 @@ describe("Inicio: la burbuja de avisos (013)", () => {
   });
 });
 
-describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuentas al final", () => {
+describe("Inicio en tres zonas (024): saldo con sus cuentas, gasto del mes y próximos recibos", () => {
   const conGasto = (over: Parameters<typeof gasto>[0] = {}) => ok({ spending: gasto(over) });
 
-  it("con el gasto del servidor: «Gasto de noviembre» y su gráfica, sin «Cómo va el mes»", async () => {
+  it("con el gasto del servidor: «Gasto de noviembre», sin «Cómo va el mes»", async () => {
     pintar(async () => conGasto());
     const g = await screen.findByTestId("gasto-mes");
     expect(plain(g.textContent)).toContain("Gasto de noviembre");
     expect(plain(g.textContent)).toContain("1.768,40 €");
     expect(plain(g.textContent)).toContain("Lo normal en un mes entero: 1.500 €");
-    expect(screen.getByTestId("grafica-anual")).toBeTruthy();
     expect(screen.queryByTestId("como-va")).toBeNull();
-    // Las cuentas van después del gasto y de la gráfica.
-    const orden = [
-      screen.getByTestId("gasto-mes"),
-      screen.getByTestId("grafica-anual"),
-      screen.getByTestId("fichas-cuentas"),
+    // La gráfica de 12 meses está en el detalle del mes (024); las cuentas, dentro del saldo.
+    expect(screen.queryByTestId("grafica-anual")).toBeNull();
+    const cuentas = screen.getByTestId("cuentas-inicio");
+    expect(cuentas.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("los próximos recibos (024): solo lo que falta, el retrasado primero, y llevan a Recibos", async () => {
+    const bills = [
+      filaRecibo({ id: "p", name: "Pagado inventado", status: "PAID" }),
+      filaRecibo({ id: "b", name: "Luz inventada", status: "PENDING", dueOn: "2026-11-20" }),
+      filaRecibo({ id: "a", name: "Agua inventada", status: "LATE", dueOn: "2026-11-02" }),
     ];
-    for (let i = 1; i < orden.length; i++) {
-      const a = orden[i - 1] as HTMLElement;
-      const b = orden[i] as HTMLElement;
-      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    const getBills = vi.fn(async () => ({
+      ok: true as const,
+      data: mesRecibos({ bills, loans: [], upcoming: [] }) as never,
+    }));
+    const ir = vi.fn();
+    const cargar = async () => conGasto();
+    render(<HomeScreen cargar={cargar} ir={ir} now={NOW} avisos={AVISOS} recibos={{ getBills }} />);
+    const zona = await screen.findByTestId("recibos-inicio");
+    const filas = await within(zona).findAllByRole("button", { name: /inventada/ });
+    expect(filas.map((f) => plain(f.getAttribute("aria-label")).split(",")[0])).toEqual([
+      "Agua inventada",
+      "Luz inventada",
+    ]);
+    expect(zona.textContent).toContain("Retrasado · 2 nov");
+    fireEvent.click(filas[0] as HTMLElement);
+    expect(ir).toHaveBeenCalledWith({ kind: "tab", tab: "bills" });
+  });
+
+  it("si los recibos no llegan, lo dice en su zona y deja reintentar", async () => {
+    const getBills = vi
+      .fn()
+      .mockResolvedValue({ ok: false, error: { kind: "REJECTED", message: "sin red" } });
+    const cargar = async () => conGasto();
+    render(
+      <HomeScreen cargar={cargar} ir={vi.fn()} now={NOW} avisos={AVISOS} recibos={{ getBills }} />,
+    );
+    const zona = await screen.findByTestId("recibos-inicio");
+    fireEvent.click(await within(zona).findByText("Reintentar"));
+    await waitFor(() => expect(getBills.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByTestId("gasto-mes")).toBeTruthy();
   });
 
   it("sin el gasto (un servidor anterior): «Cómo va el mes» de reserva", async () => {
@@ -632,6 +663,7 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     fireEvent.click(await screen.findByLabelText(/^Resto del gasto:/));
     fireEvent.click(await screen.findByLabelText(/^Comida:/));
     fireEvent.click(screen.getByLabelText(/^CENA INVENTADA, 8 nov/));
+    fireEvent.click(await screen.findByRole("button", { name: "Análisis" }));
     fireEvent.click(await screen.findByText("Dejar fuera del análisis"));
     await screen.findByTestId("hoja-hecho");
     expect(cargar).toHaveBeenCalledTimes(1);
@@ -641,13 +673,6 @@ describe("Inicio con el panel del PC (015): gasto del mes, del año y las cuenta
     // Sin «cargando»: el gasto sigue a la vista mientras llega lo nuevo.
     expect(screen.getByTestId("gasto-mes")).toBeTruthy();
     await waitFor(() => expect(cargar).toHaveBeenCalledTimes(2));
-  });
-
-  it("«Ver mes» de la gráfica abre el detalle", async () => {
-    pintar(async () => conGasto());
-    await screen.findByTestId("grafica-anual");
-    fireEvent.click(screen.getByRole("button", { name: /^Ver el detalle de noviembre/ }));
-    await screen.findByTestId("detalle-mes");
   });
 
   it("fichas a cero: sin préstamos no sale la ficha; sin suscripciones lo dice", async () => {

@@ -1,7 +1,7 @@
 import { formatCents, formatEuros, loanTexts, myDebt, spoken, TEXTS } from "@finanzas/panel";
 import type { LoanDetail, LoanRowState, SimulateRequest, SimulateResult } from "@finanzas/schema";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import {
   BARRA_ALTO,
   Banda,
@@ -18,7 +18,6 @@ import {
   LineaDatos,
   Pildora,
   Texto as Text,
-  Tocable,
   texto,
   useTema,
   useTituloFuera,
@@ -184,7 +183,7 @@ function Grafica({ detail }: { detail: LoanDetail }) {
   );
 }
 
-/** «¿Y si amortizo?», plegado: importe, bajar la cuota o acortar el plazo, y lo que cambia. */
+/** «¿Y si amortizo?», dentro de su hoja: importe, bajar la cuota o acortar el plazo, y lo que cambia. */
 function Simulador({
   detail,
   simular,
@@ -194,7 +193,6 @@ function Simulador({
 }) {
   const t = useTema();
   const tx = texto(t);
-  const [abierto, setAbierto] = useState(false);
   const [importe, setImporte] = useState("");
   const [modo, setModo] = useState<SimulateRequest["mode"]>("REDUCE_TERM");
   const [resultado, setResultado] = useState<SimulateResult | null>(null);
@@ -230,16 +228,9 @@ function Simulador({
     };
   }, [cents, next, modo, simular]);
 
-  if (!abierto) {
-    return (
-      <Cristal>
-        <Pildora label="¿Y si amortizo?" icono="trending_down" onPress={() => setAbierto(true)} />
-      </Cristal>
-    );
-  }
   const after = resultado?.after ?? null;
   return (
-    <Cristal titulo="¿Y si amortizo?">
+    <View style={styles.zona}>
       <Text style={tx.etiqueta}>Importe a amortizar (€)</Text>
       <TextInput
         {...campo(t)}
@@ -312,80 +303,22 @@ function Simulador({
         </View>
       )}
       <Text style={tx.pie}>{TEXTS.onlyCalc}</Text>
-    </Cristal>
-  );
-}
-
-/** El detalle de una cuota, en la hoja. */
-function HojaCuota({
-  row,
-  principal,
-  hasInterest,
-  onClose,
-}: {
-  row: LoanRowState;
-  principal: number;
-  hasInterest: boolean;
-  onClose: () => void;
-}) {
-  const pct = Math.min(
-    100,
-    Math.max(0, Math.round(((principal - row.pendingCents) * 100) / principal)),
-  );
-  return (
-    <Hoja
-      titulo={`Cuota ${row.n}`}
-      extra={<Importe>{formatCents(row.paymentCents)}</Importe>}
-      onClose={onClose}
-    >
-      <Linea a="Fecha" b={fecha(row.dueOn)} />
-      <Linea a="Capital (baja tu deuda)" b={formatCents(row.principalCents)} />
-      {hasInterest && <Linea a="Intereses (lo que cuesta)" b={formatCents(row.interestCents)} />}
-      <Linea a="Te queda por pagar" b={formatCents(row.pendingCents)} />
-      <Linea a="Estado" b={row.paid ? "Pagada" : row.next ? "Próxima" : "Pendiente"} />
-      <BarraPagado pct={pct} />
-    </Hoja>
-  );
-}
-
-/* La hoja va con las tintas del oscuro: los textos leen el tema dentro de ella. */
-function Importe({ children }: { children: string }) {
-  return <Text style={[texto(useTema()).fuerte, styles.cifra]}>{children}</Text>;
-}
-
-function Linea({ a, b }: { a: string; b: string }) {
-  const tx = texto(useTema());
-  return (
-    <View style={styles.linea}>
-      <Text style={tx.sub}>{a}</Text>
-      <Text style={[tx.cuerpo, styles.cifra]}>{b}</Text>
     </View>
   );
 }
 
-function FilaCuota({
-  row,
-  hasInterest,
-  onPress,
-}: {
-  row: LoanRowState;
-  hasInterest: boolean;
-  onPress: () => void;
-}) {
+/** Una cuota: su fecha y su estado, lo que pagas, el reparto y lo que queda después. */
+function FilaCuota({ row, hasInterest }: { row: LoanRowState; hasInterest: boolean }) {
   const t = useTema();
   const tx = texto(t);
   return (
-    <Tocable
-      onPress={onPress}
-      accessibilityLabel={spoken(rowLabel(row, hasInterest))}
-      style={styles.fila}
-    >
+    <View accessible accessibilityLabel={spoken(rowLabel(row, hasInterest))} style={styles.fila}>
       <View style={styles.filaArriba}>
         <Text style={[row.next ? tx.fuerte : tx.cuerpo, styles.cifra]}>{fecha(row.dueOn)}</Text>
         <View style={styles.estado}>
           {row.paid && <Icono name="check" color={t.c.ink2} size={16} />}
           {row.next && <View style={[styles.punto, { backgroundColor: t.c.jade }]} />}
-          <Text style={tx.sub}>{row.paid ? "Pagado" : row.next ? "Próxima" : ""}</Text>
+          <Text style={tx.sub}>{row.paid ? "Pagada" : row.next ? "Próxima" : ""}</Text>
         </View>
         <Text style={[tx.fuerte, styles.cifra]}>{formatCents(row.paymentCents)}</Text>
       </View>
@@ -393,22 +326,62 @@ function FilaCuota({
         capital {formatCents(row.principalCents)}
         {hasInterest ? ` · intereses ${formatCents(row.interestCents)}` : ""}
       </Text>
-    </Tocable>
+      <Text style={tx.pie}>quedan {formatCents(row.pendingCents)}</Text>
+    </View>
+  );
+}
+
+/** Cuántas cuotas se pintan de una vez: una hipoteca tiene cientos. */
+const TANDA = 48;
+
+/** «Todas las cuotas», en su hoja (024): empieza dos antes de la próxima y se alarga por tandas. */
+function Cuotas({ detail }: { detail: LoanDetail }) {
+  const tx = texto(useTema());
+  const { rows } = detail;
+  const [desde, setDesde] = useState(() => Math.max(0, rows.findIndex((r) => r.next) - 2));
+  const [hasta, setHasta] = useState(desde + TANDA);
+  const hasInterest = detail.interestPaidCents + detail.interestLeftCents > 0;
+  const faltan = rows.length - hasta;
+  return (
+    <View>
+      {desde > 0 && (
+        <Pildora
+          label={desde === 1 ? "Ver la anterior" : `Ver las ${desde} anteriores`}
+          onPress={() => setDesde(0)}
+          style={styles.izquierda}
+        />
+      )}
+      {rows.slice(desde, hasta).map((r) => (
+        <FilaCuota key={r.n} row={r} hasInterest={hasInterest} />
+      ))}
+      {faltan > 0 && (
+        <View style={styles.zona}>
+          <Text style={tx.pie}>{faltan === 1 ? "Queda 1 más." : `Quedan ${faltan} más.`}</Text>
+          <Pildora
+            label="Ver más cuotas"
+            onPress={() => setHasta(hasta + TANDA)}
+            style={styles.izquierda}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
 function Cabeza({
   detail,
   today,
-  simular,
   onBack,
   onOpenWorth,
+  onSimular,
+  onCuotas,
 }: {
   detail: LoanDetail;
   today: string;
-  simular: LoanScreenProps["simular"];
   onBack: () => void;
   onOpenWorth: () => void;
+  onSimular: () => void;
+  onCuotas: () => void;
 }) {
   const tx = texto(useTema());
   const debt = myDebt(detail);
@@ -498,18 +471,14 @@ function Cabeza({
             />
           </>
         )}
-        <Text style={tx.pie}>Cambiar el tipo o ajustar el saldo se hace en la web del PC.</Text>
-      </Cristal>
-
-      <Cristal titulo="Vivienda">
-        <FilaDato
-          icono="account_balance"
-          nombre={loanTexts.homeSwitch}
-          importe={detail.securesHome ? "Sí" : "No"}
-          lineas={2}
-        />
-        <Text style={tx.pie}>Marcarla o quitarla se hace en la web del PC.</Text>
-        {detail.securesHome && <Pildora label={loanTexts.homeLink} onPress={onOpenWorth} />}
+        <View style={styles.modos}>
+          {debt !== null && !paidOff && (
+            <Pildora label="¿Y si amortizo?" icono="trending_down" onPress={onSimular} />
+          )}
+          <Pildora label="Todas las cuotas" icono="receipt_long" onPress={onCuotas} />
+          {detail.securesHome && <Pildora label={loanTexts.homeLink} onPress={onOpenWorth} />}
+        </View>
+        <Text style={tx.pie}>Cambiar sus datos, el tipo o el saldo se hace en la web del PC.</Text>
       </Cristal>
 
       {hasInterest && debt !== null && !paidOff && (
@@ -517,8 +486,6 @@ function Cabeza({
           <Grafica detail={detail} />
         </Cristal>
       )}
-      {debt !== null && !paidOff && <Simulador detail={detail} simular={simular} />}
-      <Text style={tx.tituloHoja}>Todas las cuotas</Text>
     </View>
   );
 }
@@ -541,10 +508,9 @@ function Cargando() {
 }
 
 /**
- * La ficha de un préstamo en el móvil (encargo 006, P6; H9 y H10): lo que debes, lo pagado, cuota y
- * tipo, gráfica de capital frente a intereses, el simulador plegado y el cuadro como lista
- * perezosa. La pantalla entera es la lista (el cuadro de una hipoteca tiene cientos de filas).
- * Alta, cambio de tipo y ajuste de saldo se hacen en la web del PC.
+ * La ficha de un préstamo en el móvil (encargo 006, P6; H9 y H10; 024): lo que debes y lo pagado,
+ * la cuota y el tipo, y la gráfica de capital frente a intereses. «¿Y si amortizo?» y «Todas las
+ * cuotas» se abren en hojas. El alta y los cambios se hacen en la web del PC.
  */
 export function LoanScreen({
   cargar,
@@ -558,7 +524,7 @@ export function LoanScreen({
   const [estado, setEstado] = useState<
     { status: "loading" } | { status: "error"; cause: string } | { status: "ok"; d: LoanDetail }
   >({ status: "loading" });
-  const [fila, setFila] = useState<LoanRowState | null>(null);
+  const [hoja, setHoja] = useState<"simular" | "cuotas" | null>(null);
   const vez = useRef(0);
   const pedir = useCallback(() => {
     const esta = ++vez.current;
@@ -581,63 +547,55 @@ export function LoanScreen({
   const { fuera, alDesplazar } = useTituloFuera();
   const d = estado.status === "ok" ? estado.d : null;
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(now());
-  const hasInterest = d !== null && d.interestPaidCents + d.interestLeftCents > 0;
 
   return (
     <View style={styles.flex}>
-      <FlatList
+      <ScrollView
         testID="ficha-prestamo"
-        data={d?.rows ?? []}
-        keyExtractor={(r) => String(r.n)}
-        initialNumToRender={12}
-        windowSize={7}
         onScroll={alDesplazar}
         scrollEventThrottle={16}
         contentContainerStyle={styles.lista}
-        ListHeaderComponent={
+      >
+        {estado.status === "loading" && (
           <>
-            {estado.status === "loading" && (
-              <>
-                <Pildora label="Volver" onPress={onBack} style={styles.izquierda} />
-                <Cargando />
-              </>
-            )}
-            {estado.status === "error" && (
-              <View style={styles.cabeza}>
-                <Pildora label="Volver" onPress={onBack} style={styles.izquierda} />
-                <Cristal>
-                  <EstadoCentro icono="cloud_off" titulo={TEXTS.errorTitle} alerta>
-                    <Text style={[tx.sub, styles.centrado]}>
-                      {TEXTS.errorText} ({estado.cause})
-                    </Text>
-                    <Pildora label={TEXTS.retry} variante="prim" onPress={pedir} />
-                  </EstadoCentro>
-                </Cristal>
-              </View>
-            )}
-            {d && (
-              <Cabeza
-                detail={d}
-                today={today}
-                simular={simular}
-                onBack={onBack}
-                onOpenWorth={onOpenWorth}
-              />
-            )}
+            <Pildora label="Volver" onPress={onBack} style={styles.izquierda} />
+            <Cargando />
           </>
-        }
-        renderItem={({ item }) => (
-          <FilaCuota row={item} hasInterest={hasInterest} onPress={() => setFila(item)} />
         )}
-      />
+        {estado.status === "error" && (
+          <View style={styles.cabeza}>
+            <Pildora label="Volver" onPress={onBack} style={styles.izquierda} />
+            <Cristal>
+              <EstadoCentro icono="cloud_off" titulo={TEXTS.errorTitle} alerta>
+                <Text style={[tx.sub, styles.centrado]}>
+                  {TEXTS.errorText} ({estado.cause})
+                </Text>
+                <Pildora label={TEXTS.retry} variante="prim" onPress={pedir} />
+              </EstadoCentro>
+            </Cristal>
+          </View>
+        )}
+        {d && (
+          <Cabeza
+            detail={d}
+            today={today}
+            onBack={onBack}
+            onOpenWorth={onOpenWorth}
+            onSimular={() => setHoja("simular")}
+            onCuotas={() => setHoja("cuotas")}
+          />
+        )}
+      </ScrollView>
       <BarraSuperior titulo={d?.name ?? "Préstamo"} visible={fuera} />
-      {fila && d && (
-        <HojaCuota
-          row={fila}
-          principal={d.terms.principalCents}
-          hasInterest={hasInterest}
-          onClose={() => setFila(null)}
-        />
+      {hoja === "simular" && d && (
+        <Hoja titulo="¿Y si amortizo?" onClose={() => setHoja(null)}>
+          <Simulador detail={d} simular={simular} />
+        </Hoja>
+      )}
+      {hoja === "cuotas" && d && (
+        <Hoja titulo="Todas las cuotas" onClose={() => setHoja(null)}>
+          <Cuotas detail={d} />
+        </Hoja>
       )}
     </View>
   );
@@ -670,5 +628,5 @@ const styles = StyleSheet.create({
   estado: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
   punto: { width: 8, height: 8, borderRadius: 4 },
   cifra: { fontVariant: ["tabular-nums"] },
-  linea: { flexDirection: "row", justifyContent: "space-between", gap: 12, minHeight: 32 },
+  zona: { gap: 8 },
 });

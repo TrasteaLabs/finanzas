@@ -32,7 +32,7 @@ export const OPEN_ALERTS = "finanzas:abrir-avisos";
 /**
  * «Gasto de <mes>» (014): la cifra neta del mes con «lo normal» y sus tres fichas (préstamos,
  * suscripciones y el resto), cada una a la página que la explica. Debajo, si hay un aviso
- * importante, una franja con el primero.
+ * importante, una franja con el primero. Las fichas son filas, no cajas dentro de la caja (024).
  */
 export function GastoMes({
   view,
@@ -75,15 +75,15 @@ export function GastoMes({
       {view.range && <p className="gm-rango">{view.range}</p>}
       <ul className="gm-fichas">
         {view.cards.map((c) => (
-          <li key={c.target} className="ex-caja ficha-chip">
+          <li key={c.target} className="gm-fila">
             <a
               className="gm-ficha t"
               href={c.entries ?? SPENDING_HREF[c.goesTo]}
               data-testid={`ficha-${c.target}`}
             >
               <span className="gm-ficha-n">{c.title}</span>
-              <span className="gm-ficha-v">{c.amount}</span>
               <span className="gm-ficha-s">{c.line}</span>
+              <span className="gm-ficha-v">{c.amount}</span>
             </a>
             <Explica e={explica.ficha(c.target)} />
           </li>
@@ -111,10 +111,10 @@ const pct = (part: number, whole: number) =>
 
 /**
  * «Gasto de los últimos 12 meses» (014): barras apiladas por categoría de los últimos 12 meses, con el mes en curso
- * marcado y la media punteada. Al pasar el ratón o con el foco, el desglose del mes; al hacer clic,
- * su detalle. Una tabla oculta repite las cifras para el lector de pantalla.
+ * marcado y la media punteada. Vive en el detalle del mes (024): `mes` es el que se ve. Al pasar el
+ * ratón o con el foco, el desglose del mes; al hacer clic, su detalle. Una tabla oculta repite las cifras para el lector de pantalla.
  */
-export function GastoAno({ chart }: { chart: YearChartView }) {
+export function GastoAno({ chart, mes }: { chart: YearChartView; mes?: string }) {
   const [activo, setActivo] = useState<number | null>(null);
   const top = chart.axis.topCents;
   const conDatos = chart.months.filter((m) => !m.noData);
@@ -172,7 +172,11 @@ export function GastoAno({ chart }: { chart: YearChartView }) {
                 {chart.months.map((m, i) => (
                   <li
                     key={m.month}
-                    className={[m.current && "hoy", i >= chart.months.length - 3 && "der"]
+                    className={[
+                      m.current && "hoy",
+                      m.month === mes && "visto",
+                      i >= chart.months.length - 3 && "der",
+                    ]
                       .filter(Boolean)
                       .join(" ")}
                   >
@@ -182,6 +186,7 @@ export function GastoAno({ chart }: { chart: YearChartView }) {
                       <button
                         type="button"
                         className="anual-col"
+                        aria-current={m.month === mes ? "true" : undefined}
                         aria-label={spoken(
                           `${m.title}${m.segments.length > 0 ? `: ${m.segments.map((s) => `${s.name} ${s.text}`).join(", ")}` : ""}. Abrir el detalle del mes`,
                         )}

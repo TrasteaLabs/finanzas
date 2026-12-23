@@ -46,6 +46,7 @@ vi.mock("react-native-svg", () => {
 });
 
 import { plan } from "../home/fixtures";
+import { PrivacyProvider } from "../privacy";
 import { SettingsScreen } from "./SettingsScreen";
 
 beforeEach(() => {
@@ -120,7 +121,7 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
       "Categorías y reglas",
       "El mes y el techo",
       "Avisos",
-      "Privacidad",
+      "Modo privado",
       "Asistente",
       "Servidor",
     ];
@@ -132,7 +133,6 @@ describe("Ajustes del móvil: la portada, como la web (021)", () => {
     // Cada entrada dice su estado.
     expect(screen.getByText("BBVA hasta el 12 feb")).toBeTruthy();
 
-    expect(screen.getByText("Modo privado apagado")).toBeTruthy();
     expect(await screen.findByText("Notificaciones activadas")).toBeTruthy();
   });
 
@@ -278,10 +278,23 @@ describe("Ajustes del móvil: el mes y la privacidad (010, P2)", () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith({ monthStart: "DAY_1" }));
   });
 
-  it("«Privacidad» ofrece el interruptor del modo privado", async () => {
-    render(<SettingsScreen onChanged={() => undefined} />);
-    await entrar("Privacidad");
-    expect(await screen.findByRole("button", { name: "Ocultar importes" })).toBeTruthy();
+  it("«Modo privado» es un interruptor en la portada, sin página propia (024)", async () => {
+    render(
+      <PrivacyProvider>
+        <SettingsScreen onChanged={() => undefined} />
+      </PrivacyProvider>,
+    );
+    const interruptor = () =>
+      screen.getByRole("switch", { name: "Modo privado" }) as HTMLInputElement;
+    await screen.findByRole("switch", { name: "Modo privado" });
+    expect(interruptor().checked).toBe(false);
+    fireEvent.click(interruptor());
+    await waitFor(() => expect(interruptor().checked).toBe(true));
+    fireEvent.click(screen.getByText("Modo privado"));
+    expect(screen.queryByRole("button", { name: "Volver a Ajustes" })).toBeNull();
+    // Se deja como estaba: el modo es global.
+    fireEvent.click(interruptor());
+    await waitFor(() => expect(interruptor().checked).toBe(false));
   });
 });
 
@@ -379,17 +392,20 @@ describe("Ajustes del móvil: cuenta común y objetivos (013; antes en Inicio, 0
     expect(a.getPlan).toHaveBeenCalled();
   });
 
-  it("sin `plan` no sale; si el plan falla, tampoco", async () => {
+  it("sin `plan` no sale; si el plan falla, dice la causa y «Reintentar» (024)", async () => {
     render(<SettingsScreen onChanged={() => undefined} />);
-    expect(await screen.findByText("Privacidad")).toBeTruthy();
+    expect(await screen.findByText("Modo privado")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Viaje: / })).toBeNull();
     expect(screen.queryByText("0 de 1 conseguidos")).toBeNull();
     cleanup();
     const a = api({ getPlan: vi.fn(async () => Promise.reject(new Error("sin red"))) });
     await pintarPlan(a);
-    await waitFor(() => expect(a.getPlan).toHaveBeenCalled());
-    expect(screen.getByRole("button", { name: "Volver a Ajustes" })).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("sin red");
     expect(screen.queryByRole("button", { name: /Viaje: / })).toBeNull();
+    a.getPlan.mockImplementation(async () => res(plan()));
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: /Viaje: .*15 %/ })).toBeTruthy();
   });
 
   it("apartar manda el importe en céntimos; si no cabe, sale la frase del servidor", async () => {
