@@ -957,6 +957,16 @@ button.enlace::after {
   will-change: transform;
   animation: avisoEntra 0.15s var(--curva-entrada);
 }
+/* Dentro de una hoja va arriba, en su ancho (024): la hoja ya es estrecha y no cuenta el raíl. */
+.hoja .toast {
+  position: sticky;
+  left: auto;
+  bottom: auto;
+  top: 0;
+  transform: none;
+  max-width: none;
+  animation-name: funde;
+}
 /* Salida del aviso de M3: un fundido de 75 ms (Aviso.tsx lo espera antes de quitarlo). */
 .toast.sale {
   opacity: 0;

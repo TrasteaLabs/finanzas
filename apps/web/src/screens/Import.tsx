@@ -175,18 +175,23 @@ export function ImportReport({
             {report.accounts.map((a) => (
               <tr key={a.accountId}>
                 <td>{accName(a.accountId)}</td>
-                <td className="num">{a.newCount} nuevos</td>
+                <td className="num">
+                  {a.newCount} {a.newCount === 1 ? "nuevo" : "nuevos"}
+                </td>
                 <td className="num">
                   {a.duplicateCount} ya {a.duplicateCount === 1 ? "estaba" : "estaban"}
                 </td>
-                <td className="num">{a.ignoredCount} ignorados</td>
+                <td className="num">
+                  {a.ignoredCount} {a.ignoredCount === 1 ? "ignorado" : "ignorados"}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p>
-        {report.categorizedCount} categorizados por reglas
+        {report.categorizedCount} {report.categorizedCount === 1 ? "categorizado" : "categorizados"}{" "}
+        por reglas
         {report.transfersProposed > 0 && (
           <>
             {" · "}

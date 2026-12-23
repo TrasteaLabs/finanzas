@@ -180,7 +180,7 @@ describe("estado de la cola", () => {
     const s = controller.getState();
     expect(calls).toContain("/api/review/e1/correct");
     expect(s.message).toBe(
-      "Hecho: «MERCADONA» → Supermercado. Regla creada; 1 movimientos más categorizados.",
+      "Hecho: «MERCADONA» → Supermercado. Regla creada; 1 movimiento más categorizado.",
     );
     expect(s.review?.uncategorized).toEqual([]);
     expect(s.busy).toBe(false);

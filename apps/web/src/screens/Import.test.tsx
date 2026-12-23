@@ -46,7 +46,7 @@ describe("Importar", () => {
     const rep = await screen.findByTestId("report");
     expect(rep.textContent).toContain("8 nuevos");
     expect(rep.textContent).toContain("1 ya estaba");
-    expect(rep.textContent).toContain("1 ignorados");
+    expect(rep.textContent).toContain("1 ignorado");
     expect(rep.textContent).toContain("Un movimiento con importe 0");
     const form = calls.find((c) => c.key === "POST /api/imports")?.body as FormData;
     expect(form.get("accountId")).toBe("myinvestor");

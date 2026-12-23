@@ -548,7 +548,8 @@ function Fila(props: {
           sub={ultimo ? `${n} · ${shortDate(ultimo)}` : n}
           importe={formatCents(group.totalCents)}
           lineas={2}
-          onPress={() => props.onElegir(group)}
+          // Con otra decisión guardándose, lo que se eligiera aquí se perdería.
+          {...(busy ? {} : { onPress: () => props.onElegir(group) })}
         />
       );
     }

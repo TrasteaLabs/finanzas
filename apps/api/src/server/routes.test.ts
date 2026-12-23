@@ -902,6 +902,11 @@ describe("préstamos (encargo 006, P2)", () => {
     const after = LoanDetail.parse((await loans.get(url)).body);
     expect(after.name).toBe("Casa");
     expect(after.rows.find((r) => r.next)?.dueOn).toBe(seen.after.nextOn);
+    // El saldo puesto sigue tras la misma cuota: lo que se paga cada mes no cambia.
+    expect(after.pendingCents).toBe(created.pendingCents);
+    const left = (d: LoanDetail) =>
+      d.rows.filter((r) => r.n > 10).map((r) => [r.n, r.paymentCents]);
+    expect(left(after)).toEqual(left(created));
     expect((await loans.patch(url, {})).status).toBe(400);
     expect((await loans.patch("/api/loans/no-existe", { name: "X" })).status).toBe(404);
   });

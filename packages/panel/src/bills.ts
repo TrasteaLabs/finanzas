@@ -28,6 +28,8 @@ export const BILL_TEXTS = {
   onlyLoansMonth: "Este mes solo tienes cuotas de préstamo, ningún recibo más.",
   proposalsTitle: "Posibles recibos",
   /** Cómo se añade uno que no se ha propuesto (024). */
+  /** «Reactivar» uno que se paró solo, no la persona: no hay nada que quitar. */
+  stillStopped: "Está parado porque hace tiempo que no llega. Volverá solo con su próximo cargo.",
   addHint: "¿Falta alguno? Abre su cargo en Movimientos y toca «Convertir en recibo».",
   noProposals: "No he visto nada nuevo que se repita.",
   tooLittle:

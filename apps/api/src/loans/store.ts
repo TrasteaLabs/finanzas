@@ -200,9 +200,27 @@ export function installmentPayments(
     .all(loanId) as Array<{ installment: number; on: string }>;
 }
 
+const dayBefore = (iso: string) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * La fecha de un saldo puesto o de una amortización cuando las cuotas pasan de `before` a `after`.
+ * El cuadro los coloca por fecha entre dos cuotas: si la suya los dejaría entre otras dos (y una
+ * cuota se descontaría dos veces), pasa a la más cercana que los deja donde estaban.
+ */
+export function keepPlace(on: string, before: readonly string[], after: readonly string[]): string {
+  const next = before.findIndex((d) => d > on);
+  const from = after[(next === -1 ? before.length : next) - 1];
+  const to = next === -1 ? undefined : after[next];
+  if (from !== undefined && on < from) return from;
+  if (to !== undefined && on >= to) return dayBefore(to);
+  return on;
+}
+
 /**
  * Las fechas de las cuotas pasan de `before` a `after` (mismo orden) en lo ya apuntado: los pagos,
- * los cambios de tipo y los avisos resueltos de «no ha llegado». Los que seguían abiertos se quitan:
+ * los cambios de tipo, los saldos puestos y las amortizaciones que cambiarían de sitio
+ * (`keepPlace`) y los avisos resueltos de «no ha llegado». Los que seguían abiertos se quitan:
  * quien llama vuelve a buscarlos con las fechas nuevas.
  */
 export function moveDueDates(
@@ -232,6 +250,16 @@ export function moveDueDates(
     movePayment.run(on, loanId, i + 1);
     moveRate.run(on, loanId, i + 1);
   });
+  const dated = db
+    .prepare(
+      "SELECT rowid AS row, effective_on AS day FROM loan_events WHERE loan_id = ? AND kind <> 'RATE_CHANGE'",
+    )
+    .all(loanId) as Array<{ row: number; day: string }>;
+  const moveEvent = db.prepare("UPDATE loan_events SET effective_on = ? WHERE rowid = ?");
+  for (const e of dated) {
+    const on = keepPlace(e.day, before, after);
+    if (on !== e.day) moveEvent.run(on, e.row);
+  }
 }
 
 /** Da el préstamo por pagado el día `closedOn`, o lo reabre con `null`. */

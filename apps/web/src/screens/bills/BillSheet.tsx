@@ -239,7 +239,12 @@ function Contenido({
       {editing && (
         <Cambiar
           d={d}
-          onSave={(change) => run(() => patchBill(api, d.id, change), false)}
+          onSave={(change) =>
+            run(async () => {
+              await patchBill(api, d.id, change);
+              setEditing(false);
+            }, false)
+          }
           onCancel={() => setEditing(false)}
         />
       )}
@@ -248,7 +253,12 @@ function Contenido({
         <Pildora
           icono={stopped ? "refresh" : "schedule"}
           escribe
-          onClick={() => run(() => patchBill(api, d.id, { paused: !stopped }))}
+          onClick={() =>
+            run(async () => {
+              const now = await patchBill(api, d.id, { paused: !stopped });
+              if (stopped && now.status === "STOPPED") throw new Error(BILL_TEXTS.stillStopped);
+            })
+          }
         >
           {stopped ? "Reactivar" : "Parar recibo"}
         </Pildora>

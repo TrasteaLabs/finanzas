@@ -7,12 +7,18 @@ import type { EditLoanRequest } from "@finanzas/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Db, openDb } from "../db/db";
 import { loadEntries, loadEntry } from "../import/ledger";
-import { changeRate, createLoan } from "./create";
+import { changeRate, createLoan, setBalance } from "./create";
 import { loanDetail } from "./detail";
 import { editLoan, moveDueDay } from "./edit";
 import { loanDebtCents } from "./ledger";
 import { checkMissedInstallments } from "./payments";
-import { addReviewItem, loanPayments, openReviewItems, resolveReviewItem } from "./store";
+import {
+  addReviewItem,
+  keepPlace,
+  loanPayments,
+  openReviewItems,
+  resolveReviewItem,
+} from "./store";
 import { addBank, addMovement, ctx, loanInput, NOW, TERMS_A, TODAY } from "./test-support";
 
 let db: Db;
@@ -158,6 +164,34 @@ describe("editar el día de cobro con historial", () => {
     edit({ due: { rule: "EOM", day: null } });
     expect(loanDetail(db, ID, TODAY)).toEqual(before);
     expect(() => editLoan(db, "otro", { name: "x", confirm: true }, ctx())).toThrow(/No existe/);
+  });
+});
+
+describe("los saldos puestos y las amortizaciones siguen entre las mismas dos cuotas", () => {
+  const before = ["2026-01-31", "2026-02-28", "2026-03-31"];
+  const dayFive = ["2026-02-05", "2026-03-05", "2026-04-05"];
+  const dayTwenty = ["2026-01-20", "2026-02-20", "2026-03-20"];
+
+  it.each([
+    ["2026-02-10", dayFive, "2026-02-10", "ya está en su sitio"],
+    ["2026-01-31", dayFive, "2026-02-05", "no antes de la cuota que ya llevaba dentro"],
+    ["2026-02-25", dayTwenty, "2026-02-19", "ni después de la que aún no"],
+    ["2026-01-10", dayFive, "2026-01-10", "antes de la primera, sin suelo"],
+    ["2026-03-31", dayFive, "2026-04-05", "tras la última, sin techo"],
+    ["2026-05-01", dayFive, "2026-05-01", "tras la última y ya en su sitio"],
+  ])("%s → %s (%s)", (on, after, expected) => {
+    expect(keepPlace(on, before, after)).toBe(expected);
+  });
+
+  it("con cuotas ya cobradas, el saldo puesto entre el día viejo y el nuevo no se descuenta dos veces", () => {
+    const day = { ...PLAIN, dueRule: "DAY" as const, dueDay: 1, firstDueOn: "2026-02-01" };
+    const pending = (buildSchedule(day)[3]?.pendingCents ?? 0) - 10_000;
+    withHistory({ terms: day });
+    setBalance(db, ID, { on: "2026-05-03", pendingCents: pending, confirm: true }, ctx());
+    const rows = () => loanDetail(db, ID, TODAY).rows.map((r) => [r.paymentCents, r.pendingCents]);
+    const old = rows();
+    edit({ due: { rule: "DAY", day: 5 } });
+    expect(rows()).toEqual(old);
   });
 });
 

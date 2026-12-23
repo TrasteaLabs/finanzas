@@ -21,7 +21,6 @@ import {
   texto,
   useTema,
 } from "../../cristal";
-import type { Result } from "../../http";
 import type { BillsApi } from "../BillsScreen";
 import { ConTinta } from "./ConTinta";
 import { causa, useCarga } from "./carga";
@@ -121,8 +120,12 @@ export function CuerpoRecibo({
   const parado = row.status === "STOPPED";
   async function cambiar(cambio: Parameters<BillsApi["patchBill"]>[1]) {
     setError(null);
-    const r: Result<unknown> = await api.patchBill(row.id, cambio);
+    const r = await api.patchBill(row.id, cambio);
     if (r.ok) {
+      if (cambio.paused === false && r.data.status === "STOPPED") {
+        setError(BILL_TEXTS.stillStopped);
+        return;
+      }
       onCambiado();
       onClose();
     } else setError(causa(r));

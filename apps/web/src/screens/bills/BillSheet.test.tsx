@@ -74,9 +74,9 @@ describe("hoja de un recibo (H3, H5, H6)", () => {
     await user.click(guardar);
     await waitFor(() => expect(t.onChanged).toHaveBeenCalledTimes(1));
     const campo = () => screen.findByLabelText("Nombre");
-    if (!screen.queryByLabelText("Nombre")) {
-      await user.click(await screen.findByRole("button", { name: "Cambiar" }));
-    }
+    // Guardado: el formulario se cierra y la hoja sigue.
+    await waitFor(() => expect(screen.queryByLabelText("Nombre")).toBeNull());
+    await user.click(await screen.findByRole("button", { name: "Cambiar" }));
     await user.clear(await campo());
     expect((screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -100,6 +100,17 @@ describe("hoja de un recibo (H3, H5, H6)", () => {
     });
     await user.click(await screen.findByRole("button", { name: "Reactivar" }));
     expect(t.calls.find((c) => c.key === "PATCH /api/bills/tel")?.body).toEqual({ paused: false });
+  });
+
+  it("Reactivar uno que se paró solo dice por qué sigue parado y no cierra la hoja (024)", async () => {
+    const user = userEvent.setup();
+    const t = open(phone({ status: "STOPPED" }), {
+      "GET /api/bills/tel": detail({ status: "STOPPED" }),
+      "PATCH /api/bills/tel": detail({ status: "STOPPED" }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Reactivar" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("hace tiempo que no llega");
+    expect(t.onClose).not.toHaveBeenCalled();
   });
 
   it("«No es un recibo» lo quita y lo descarta", async () => {
