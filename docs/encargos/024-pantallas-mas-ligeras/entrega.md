@@ -1,6 +1,6 @@
 # 024 · Entrega
 
-2026-12-23 · en `main` (@@HASH@@) · vuelta atrás: etiqueta `antes-024`
+2026-12-23 · en `main` (bb19587) · vuelta atrás: etiqueta `antes-024`
 
 ## Qué hace ahora
 - **Cada pantalla, con una cifra arriba y lo secundario en hojas**, en la web y en el móvil. Inicio son tres zonas, con las cuentas junto a su saldo, y la gráfica del año pasa al detalle del mes.
