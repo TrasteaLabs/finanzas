@@ -78,9 +78,10 @@ export const GRUPOS_AJUSTES: readonly GrupoAjustes[] = [
       },
       {
         id: "privacidad",
-        titulo: "Privacidad",
+        // Sin página (024): la portada la pinta como una fila con interruptor.
+        titulo: "Modo privado",
         icono: "visibility_off",
-        texto: "El modo privado tapa los importes.",
+        texto: "Tapa los importes de todas las pantallas.",
       },
       {
         id: "asistente",
@@ -145,9 +146,4 @@ export function estadoAvisos(ajustes: {
   const encendidos = todos.filter(Boolean).length;
   if (encendidos === 0) return "Todos apagados";
   return `${encendidos} de ${todos.length} encendidos, de ${ajustes.window.from} a ${ajustes.window.to}`;
-}
-
-/** El modo privado, en palabras. */
-export function estadoPrivacidad(oculto: boolean): string {
-  return oculto ? "Modo privado encendido" : "Modo privado apagado";
 }

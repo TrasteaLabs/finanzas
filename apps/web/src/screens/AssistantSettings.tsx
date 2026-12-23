@@ -52,6 +52,7 @@ function Editor({ initial }: { initial: AssistantProfile }) {
     <Grupo
       titulo="Lo que sabe Claude de ti"
       texto="Cuéntale a Claude lo que le ayuda a entenderte (a qué te dedicas, qué quieres conseguir, cómo cobras). Lo ve cada vez que empieza a hablar de tus finanzas. No escribas contraseñas."
+      vaciar
       onReset={() => change("")}
     >
       <Campo label="Lo que quieres que sepa Claude" error={error ?? undefined}>

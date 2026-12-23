@@ -7,7 +7,6 @@ export {
   estadoAvisos,
   estadoBancos,
   estadoCuentas,
-  estadoPrivacidad,
   GRUPOS_AJUSTES,
   type GrupoAjustes,
 } from "./ajustes";

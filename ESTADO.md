@@ -3,7 +3,7 @@
 Actualizado: 2026-12-22 (024 en construcción).
 
 ## Encargo en curso
-024-pantallas-mas-ligeras · fase: construcción (bloque 5 de 6)
+024-pantallas-mas-ligeras · fase: construcción (bloque 6 de 6)
 Tercero y último de los que salen de la revisión del 2026-12-22, después del [022](docs/encargos/022-cifras-que-cuadran/entrega.md) y el [023](docs/encargos/023-encontrar-las-cosas/entrega.md). [Plan](docs/encargos/024-pantallas-mas-ligeras/plan.md); vuelta atrás, la etiqueta `antes-024`.
 El servidor de casa y la app del móvil siguen en el 021 (desde el 2026-12-14): el 022 y el 023 están sin desplegar. El servidor va antes que la app.
 Los encargos anteriores al 018 no son públicos.

@@ -221,6 +221,34 @@ describe("App", () => {
     expect(tokenStore.get()).toBeNull();
   });
 
+  it("dice dónde está el token y, mientras lo comprueba, «Comprobando…» sin dejar repetir (024)", async () => {
+    let calls = 0;
+    const lenta = () =>
+      ({
+        get: () => {
+          calls++;
+          return new Promise(() => {});
+        },
+      }) as unknown as Api;
+    render(<App apiFactory={lenta} />);
+    expect(screen.getByText("FINANZAS_TOKEN")).toBeTruthy();
+    const input = screen.getByLabelText("Token de acceso");
+    fireEvent.change(input, { target: { value: "bueno" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    const boton = screen.getByRole("button", { name: "Comprobando…" }) as HTMLButtonElement;
+    expect(boton.disabled).toBe(true);
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+    expect(calls).toBe(1);
+  });
+
+  it("#/ajustes/privacidad (ya sin página) lleva a la portada de Ajustes (024)", async () => {
+    tokenStore.set("bueno");
+    window.location.hash = "#/ajustes/privacidad";
+    render(<App apiFactory={factoryWith("bueno")} />);
+    await waitFor(() => expect(window.location.hash).toBe("#/ajustes"));
+    expect(await screen.findByRole("switch", { name: /Modo privado/ })).toBeTruthy();
+  });
+
   it("un token bueno se guarda y muestra la navegación", async () => {
     render(<App apiFactory={factoryWith("bueno")} />);
     fireEvent.change(screen.getByLabelText("Token de acceso"), { target: { value: "bueno" } });
@@ -344,7 +372,6 @@ describe("App", () => {
       ["#/ajustes/cuentas", "Cuentas", "Ajustes"],
       ["#/ajustes/plan", "El mes y el techo", "Ajustes"],
       ["#/ajustes/avisos", "Avisos", "Ajustes"],
-      ["#/ajustes/privacidad", "Privacidad", "Ajustes"],
       ["#/ajustes/asistente", "Asistente", "Ajustes"],
       ["#/mes", "Gasto del mes", "Inicio"],
     ] as const) {

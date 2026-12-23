@@ -24,7 +24,6 @@ import {
   AjustesAvisos,
   AjustesCuentas,
   AjustesPlan,
-  AjustesPrivacidad,
   Settings,
 } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
@@ -33,7 +32,7 @@ import { Worth } from "./screens/Worth";
 // El raíl (013, 023): cinco secciones, las mismas y en el mismo orden que en el móvil. Lo demás son
 // páginas a las que se llega desde ellas: el detalle del mes desde Inicio; Inversión, la vivienda y
 // los PIAS desde Patrimonio; desde la portada de Ajustes (021), cada una de sus entradas (Cuentas,
-// Bancos, Importar, Categorías, el mes y el techo, Avisos, Privacidad y Asistente). Cada una
+// Bancos, Importar, Categorías, el mes y el techo, Avisos y Asistente). Cada una
 // enciende en el raíl la sección de la que cuelga (`parent`).
 const ROUTES = [
   { path: "inicio", label: "Inicio", icono: "dashboard", view: Home },
@@ -56,7 +55,6 @@ const HIDDEN: readonly { path: string; parent: RailPath; view: () => ReactNode }
   { path: "ajustes/cuentas", parent: "ajustes", view: AjustesCuentas },
   { path: "ajustes/plan", parent: "ajustes", view: AjustesPlan },
   { path: "ajustes/avisos", parent: "ajustes", view: AjustesAvisos },
-  { path: "ajustes/privacidad", parent: "ajustes", view: AjustesPrivacidad },
   { path: "ajustes/asistente", parent: "ajustes", view: AjustesAsistente },
 ];
 /**
@@ -70,6 +68,8 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   inversion: "patrimonio/inversion",
   // Revisión es «Por decidir», arriba de Movimientos (023).
   cola: DECIDE_HREF.replace("#/", ""),
+  // El modo privado es una fila de la portada, sin página (024).
+  "ajustes/privacidad": "ajustes",
 };
 
 /** Suma uno cada vez que llega `event` a la ventana: con él, un contador se vuelve a pedir. */
@@ -238,7 +238,7 @@ export function App({ apiFactory = createApi }: { apiFactory?: typeof createApi 
     return (
       <>
         <Escena />
-        <Login onSubmit={login} error={checking ? null : loginError} />
+        <Login onSubmit={login} checking={checking} error={checking ? null : loginError} />
       </>
     );
 

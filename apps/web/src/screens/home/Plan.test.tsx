@@ -65,10 +65,19 @@ const show = (routes: Record<string, unknown>) => {
 };
 
 describe("Cuenta común en Ajustes", () => {
-  it("si el plan no carga, no sale la tarjeta", async () => {
-    const { calls } = show({});
-    await waitFor(() => expect(calls).toHaveLength(1));
+  it("si el plan no carga, dice la causa y «Reintentar» vuelve a pedir (024)", async () => {
+    let fail = true;
+    show({
+      "GET /api/plan": () => {
+        if (!fail) return plan();
+        fail = false;
+        return new Error("No se pudo leer el plan");
+      },
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain("No se pudo leer el plan");
     expect(screen.queryByTestId("cuenta-comun")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByTestId("cuenta-comun")).toBeTruthy();
   });
 });
 

@@ -9,16 +9,10 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiRequestError } from "../api";
+import { PrivacyProvider } from "../privacy";
 import { fakeApi, renderWithApi } from "../testUtils";
 import { month, payday } from "./bills/test-data";
-import {
-  AjustesAsistente,
-  AjustesAvisos,
-  AjustesCuentas,
-  AjustesPlan,
-  AjustesPrivacidad,
-  Settings,
-} from "./Settings";
+import { AjustesAsistente, AjustesAvisos, AjustesCuentas, AjustesPlan, Settings } from "./Settings";
 
 const mine = (over: Partial<AlertSettings> = {}): AlertSettings => ({
   ...DEFAULT_ALERT_SETTINGS,
@@ -133,7 +127,7 @@ describe("Ajustes de avisos", () => {
     expect(pace.textContent).toContain("Activado");
   });
 
-  it("apagar un tipo con el teclado y guardar manda los ajustes completos", async () => {
+  it("apagar un tipo con el teclado guarda al momento los ajustes completos, sin botón (024)", async () => {
     const { api, calls } = fakeApi({
       ...ASSISTANT,
       ...PERIODO,
@@ -145,12 +139,12 @@ describe("Ajustes de avisos", () => {
     pace.focus();
     await userEvent.keyboard(" ");
     expect(pace.getAttribute("aria-checked")).toBe("false");
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
     const put = calls.find((c) => c.key === "PUT /api/alerts/settings");
     expect(saved(put?.body).enabled.PACE).toBe(false);
     expect(saved(put?.body).enabled.BILL_LATE).toBe(true);
     expect(saved(put?.body).maxPerDay).toBe(DEFAULT_ALERT_SETTINGS.maxPerDay);
     await screen.findByText("Guardado");
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
   });
 
   it("una ventana vacía se rechaza con su frase y no se manda", async () => {
@@ -162,7 +156,7 @@ describe("Ajustes de avisos", () => {
     renderWithApi(<AjustesAvisos />, api);
     const to = await screen.findByLabelText("Hasta");
     fireEvent.change(to, { target: { value: "08:00" } });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.blur(to);
     expect(await screen.findByText(/La ventana está vacía/)).toBeTruthy();
     expect(to.getAttribute("aria-invalid")).toBe("true");
     expect(calls.some((c) => c.key.startsWith("PUT"))).toBe(false);
@@ -177,7 +171,7 @@ describe("Ajustes de avisos", () => {
     renderWithApi(<AjustesAvisos />, api);
     const amount = await screen.findByLabelText(/Importe mínimo/);
     fireEvent.change(amount, { target: { value: "0" } });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.blur(amount);
     expect(await screen.findByText(/El importe tiene que ser mayor que 0/)).toBeTruthy();
     expect(calls.some((c) => c.key.startsWith("PUT"))).toBe(false);
   });
@@ -193,7 +187,7 @@ describe("Ajustes de avisos", () => {
     const amount = await screen.findByLabelText(/Importe mínimo/);
     expect((amount as HTMLInputElement).value).toBe("5000");
     fireEvent.change(amount, { target: { value: "7500,50" } });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.blur(amount);
     const put = calls.find((c) => c.key === "PUT /api/alerts/settings");
     expect(saved(put?.body).idle.minCents).toBe(750_050);
   });
@@ -208,7 +202,7 @@ describe("Ajustes de avisos", () => {
     renderWithApi(<AjustesAvisos />, api);
     const amount = await screen.findByLabelText(/Importe mínimo/);
     fireEvent.change(amount, { target: { value: "7.500" } });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.blur(amount);
     const put = calls.find((c) => c.key === "PUT /api/alerts/settings");
     expect(saved(put?.body).idle.minCents).toBe(750_000);
   });
@@ -243,10 +237,11 @@ describe("Ajustes de avisos", () => {
         }),
     });
     renderWithApi(<AjustesAvisos />, api);
-    await screen.findByRole("switch", { name: /Resumen de la semana/ });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const resumen = await screen.findByRole("switch", { name: /Resumen de la semana/ });
+    await userEvent.click(resumen);
     expect(await screen.findByText(/La hora del resumen tiene que caer dentro/)).toBeTruthy();
     expect(screen.queryByText("Guardado")).toBeNull();
+    expect(resumen.getAttribute("aria-checked")).toBe("true");
   });
 
   it("si falla el guardado sin campos, lo dice y no pierde lo escrito", async () => {
@@ -260,7 +255,7 @@ describe("Ajustes de avisos", () => {
     renderWithApi(<AjustesAvisos />, api);
     const max = (await screen.findByLabelText(/Máximo al día/)) as HTMLInputElement;
     fireEvent.change(max, { target: { value: "2" } });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.blur(max);
     expect((await screen.findByRole("alert")).textContent).toContain("No se puede conectar");
     expect(max.value).toBe("2");
   });
@@ -275,9 +270,73 @@ describe("Ajustes de avisos", () => {
     const pcts = await screen.findByLabelText(/Porcentajes de préstamo/);
     expect((pcts as HTMLInputElement).value).toBe("25, 50, 75, 100");
     fireEvent.change(pcts, { target: { value: "25, 25" } });
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.blur(pcts);
     expect(await screen.findByText(/no pueden repetirse/)).toBeTruthy();
     expect(calls.some((c) => c.key.startsWith("PUT"))).toBe(false);
+  });
+
+  const montar = (put: unknown = (b: unknown) => b) => {
+    const f = fakeApi({
+      ...ASSISTANT,
+      ...PERIODO,
+      "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
+      "PUT /api/alerts/settings": put,
+    });
+    renderWithApi(<AjustesAvisos />, f.api);
+    const puts = () => f.calls.filter((c) => c.key === "PUT /api/alerts/settings");
+    return { puts };
+  };
+
+  it("si falla el servidor, dice la causa y el interruptor vuelve a lo guardado (024)", async () => {
+    montar(new ApiRequestError(500, "El servidor no pudo guardar."));
+    const pace = await screen.findByRole("switch", { name: /Gasto fuera de ritmo/ });
+    await userEvent.click(pace);
+    expect((await screen.findByRole("alert")).textContent).toContain("no pudo guardar");
+    expect(pace.getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByText("Guardado")).toBeNull();
+  });
+
+  it("un campo a medias que no vale no impide guardar un interruptor (024)", async () => {
+    const { puts } = montar();
+    const max = await screen.findByLabelText(/Máximo al día/);
+    fireEvent.change(max, { target: { value: "9" } });
+    fireEvent.blur(max);
+    expect(await screen.findByText("Entre 1 y 5 avisos al día.")).toBeTruthy();
+    expect(puts()).toHaveLength(0);
+    await userEvent.click(screen.getByRole("switch", { name: /Gasto fuera de ritmo/ }));
+    expect(puts()).toHaveLength(1);
+    expect(saved(puts()[0]?.body).enabled.PACE).toBe(false);
+    expect(saved(puts()[0]?.body).maxPerDay).toBe(DEFAULT_ALERT_SETTINGS.maxPerDay);
+    expect(screen.getByText("Entre 1 y 5 avisos al día.")).toBeTruthy();
+  });
+
+  it("salir de un campo sin cambiarlo no manda nada; Enter guarda (024)", async () => {
+    const { puts } = montar();
+    const max = await screen.findByLabelText(/Máximo al día/);
+    fireEvent.blur(max);
+    expect(puts()).toHaveLength(0);
+    fireEvent.change(max, { target: { value: "4" } });
+    expect(puts()).toHaveLength(0);
+    fireEvent.keyDown(max, { key: "Enter" });
+    expect(puts()).toHaveLength(1);
+    expect(saved(puts()[0]?.body).maxPerDay).toBe(4);
+  });
+
+  it("los guardados van de uno en uno y gana el último estado (024)", async () => {
+    const soltar: (() => void)[] = [];
+    const { puts } = montar((b: unknown) => new Promise((ok) => soltar.push(() => ok(b))));
+    const pace = await screen.findByRole("switch", { name: /Gasto fuera de ritmo/ });
+    await userEvent.click(pace);
+    await userEvent.click(screen.getByRole("switch", { name: /Dinero parado/ }));
+    await userEvent.click(pace);
+    expect(puts()).toHaveLength(1);
+    soltar[0]?.();
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(saved(puts()[1]?.body).enabled.PACE).toBe(true);
+    expect(saved(puts()[1]?.body).enabled.IDLE_MONEY).toBe(false);
+    soltar[1]?.();
+    expect(await screen.findByText("Guardado")).toBeTruthy();
+    expect(puts()).toHaveLength(2);
   });
 
   it("el día del resumen es una lista con los siete días", async () => {
@@ -302,23 +361,31 @@ describe("Ajustes de avisos", () => {
   });
 });
 
-describe("Ajustes: «El mes empieza» y «Privacidad» (010, H22)", () => {
+describe("Ajustes: «El mes empieza» y «Modo privado» (010, H22)", () => {
   const routes = {
     ...ASSISTANT,
     ...PERIODO,
     "GET /api/alerts/settings": DEFAULT_ALERT_SETTINGS,
   };
 
-  it("enseña los dos grupos, y el modo privado es un interruptor con su palabra", async () => {
+  it("el modo privado es una fila con interruptor en la portada, sin página (024)", async () => {
     const { api } = fakeApi(routes);
     const plan = renderWithApi(<AjustesPlan />, api);
     expect(await screen.findByRole("region", { name: "El mes empieza" })).toBeTruthy();
     plan.unmount();
-    renderWithApi(<AjustesPrivacidad />, api);
-    expect(screen.getByRole("region", { name: "Modo privado" })).toBeTruthy();
+    renderWithApi(
+      <PrivacyProvider>
+        <Settings />
+      </PrivacyProvider>,
+      api,
+    );
     const modo = screen.getByRole("switch", { name: /Modo privado/ });
     expect(modo.getAttribute("aria-checked")).toBe("false");
     expect(modo.textContent).toContain("Apagado");
+    await userEvent.click(modo);
+    expect(modo.getAttribute("aria-checked")).toBe("true");
+    expect(modo.textContent).toContain("Activado");
+    await userEvent.click(modo);
   });
 
   it("cambiar a «El día que cobro» guarda y vuelve a leer el mes", async () => {
@@ -449,7 +516,6 @@ describe("Ajustes: la portada (021)", () => {
       "#/categorias",
       "#/ajustes/plan",
       "#/ajustes/avisos",
-      "#/ajustes/privacidad",
       "#/ajustes/asistente",
     ]);
     expect(screen.getByTestId("estado-cuentas").textContent).toBe("2 cuentas");
@@ -460,7 +526,6 @@ describe("Ajustes: la portada (021)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("estado-avisos").textContent).toMatch(/encendidos, de/),
     );
-    expect(screen.getByTestId("estado-privacidad").textContent).toBe("Modo privado apagado");
     const bancos = screen.getByRole("navigation", { name: "Tu dinero" });
     expect(within(bancos).getByRole("link", { name: /Bancos/ })).toBeTruthy();
   });
@@ -505,7 +570,6 @@ describe("Ajustes: la portada (021)", () => {
         "Avisos",
         ["Qué te aviso", "Cuándo te aviso", "Dinero parado", "Hitos", "Resumen de la semana"],
       ],
-      [<AjustesPrivacidad key="v" />, "Privacidad", ["Modo privado"]],
     ];
     for (const [ui, titulo, regiones] of paginas) {
       const view = renderWithApi(ui, api);

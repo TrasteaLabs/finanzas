@@ -3099,7 +3099,7 @@ a.fila-cuenta .ficha-v {
   cursor: pointer;
   color: var(--ink-2);
   font-size: var(--t-labelMedium);
-  min-height: 32px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
 }
@@ -3261,7 +3261,7 @@ a.fila-cuenta .ficha-v {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 32px;
+  min-height: 40px;
   cursor: pointer;
   list-style: none;
 }
@@ -3748,4 +3748,42 @@ a.ex-parte > span:first-child {
 .pat-lado b {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* Avisos en una sola tarjeta, un apartado detrás de otro (024). */
+.ajustes-junta {
+  gap: 24px;
+}
+.ajuste-apartado {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ajuste-apartado + .ajuste-apartado {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+/* «Modo privado» en la portada: fila de Ajustes con su interruptor (024). */
+.portada-ajustes .fila-d.fila-privado {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  margin: 0;
+  padding-inline: 0;
+  border-radius: 12px;
+  border-top: 1px solid var(--line);
+}
+.fila-privado > span {
+  min-width: 0;
+}
+.fila-privado .n,
+.fila-privado .s {
+  display: block;
+}
+/* En el móvil, «Usar la media…» parte línea en vez de salirse (024). */
+.techo-acciones .pildora {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  white-space: normal;
 }

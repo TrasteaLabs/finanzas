@@ -59,7 +59,6 @@ export function MesEmpieza({ api, onChanged }: { api: MesApi; onChanged?: () => 
     <ConTinta>
       {(tx) => (
         <View style={styles.bloque}>
-          <Text style={tx.etiqueta}>El mes empieza</Text>
           <View style={styles.opciones}>
             {OPCIONES.map((o) => (
               <Pildora

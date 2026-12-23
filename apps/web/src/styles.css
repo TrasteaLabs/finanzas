@@ -870,3 +870,16 @@ button.fila-banco[aria-pressed="true"] {
   display: grid;
   gap: 10px;
 }
+
+/* Bancos: el motivo de un fallo, bajo el resultado de la ejecución (024). */
+.tabla td .motivo {
+  display: block;
+  font-size: var(--t-bodySmall);
+  line-height: var(--l-bodySmall);
+  color: var(--ink-2);
+  white-space: normal;
+  min-width: 160px;
+}
+.tabla td .motivo:empty {
+  display: none;
+}

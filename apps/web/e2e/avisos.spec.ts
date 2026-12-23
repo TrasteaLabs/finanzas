@@ -136,7 +136,7 @@ test("Inicio con avisos: axe no ve fallos, ni con la hoja de avisos abierta", as
   ).toEqual([]);
 });
 
-test("Ajustes: apagar un tipo con el teclado, guardar y que siga apagado al recargar", async ({
+test("Ajustes: apagar un tipo con el teclado se guarda solo y sigue apagado al recargar", async ({
   page,
 }) => {
   await entrar(page);
@@ -150,7 +150,6 @@ test("Ajustes: apagar un tipo con el teclado, guardar y que siga apagado al reca
   await pulsar(page, /Dinero parado/, "switch");
   await expect(idle).toHaveAttribute("aria-checked", "false");
   await expect(idle).toContainText("Apagado");
-  await pulsar(page, /^Guardar$/);
   await expect(page.getByText("Guardado")).toBeVisible();
 
   await page.reload();

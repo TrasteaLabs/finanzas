@@ -4,7 +4,6 @@ import {
   estadoAvisos,
   estadoBancos,
   estadoCuentas,
-  estadoPrivacidad,
   GRUPOS_AJUSTES,
 } from "./ajustes";
 
@@ -18,7 +17,7 @@ describe("la portada de Ajustes", () => {
       "Categorías y reglas",
       "El mes y el techo",
       "Avisos",
-      "Privacidad",
+      "Modo privado",
       "Asistente",
     ]);
     expect(new Set(ENTRADAS_AJUSTES.map((e) => e.id)).size).toBe(ENTRADAS_AJUSTES.length);
@@ -51,7 +50,7 @@ describe("estados de la portada", () => {
     );
   });
 
-  it("avisos y privacidad", () => {
+  it("avisos", () => {
     expect(
       estadoAvisos({
         enabled: { A: true, B: false, C: true },
@@ -61,7 +60,5 @@ describe("estados de la portada", () => {
     expect(estadoAvisos({ enabled: { A: false }, window: { from: "09:00", to: "21:00" } })).toBe(
       "Todos apagados",
     );
-    expect(estadoPrivacidad(true)).toBe("Modo privado encendido");
-    expect(estadoPrivacidad(false)).toBe("Modo privado apagado");
   });
 });
