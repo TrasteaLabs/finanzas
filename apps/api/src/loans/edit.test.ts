@@ -11,10 +11,12 @@ import { changeRate, createLoan, setBalance } from "./create";
 import { loanDetail } from "./detail";
 import { editLoan, moveDueDay } from "./edit";
 import { loanDebtCents } from "./ledger";
-import { checkMissedInstallments } from "./payments";
+import { checkMissedInstallments, classifyLoanMovements } from "./payments";
 import {
+  addLoanEvent,
   addReviewItem,
   keepPlace,
+  loanEvents,
   loanPayments,
   openReviewItems,
   resolveReviewItem,
@@ -183,14 +185,83 @@ describe("los saldos puestos y las amortizaciones siguen entre las mismas dos cu
     expect(keepPlace(on, before, after)).toBe(expected);
   });
 
-  it("con cuotas ya cobradas, el saldo puesto entre el día viejo y el nuevo no se descuenta dos veces", () => {
-    const day = { ...PLAIN, dueRule: "DAY" as const, dueDay: 1, firstDueOn: "2026-02-01" };
-    const pending = (buildSchedule(day)[3]?.pendingCents ?? 0) - 10_000;
-    withHistory({ terms: day });
-    setBalance(db, ID, { on: "2026-05-03", pendingCents: pending, confirm: true }, ctx());
-    const rows = () => loanDetail(db, ID, TODAY).rows.map((r) => [r.paymentCents, r.pendingCents]);
+  const paid = [
+    { installment: 2, on: "2026-02-27" },
+    { installment: 3, on: "2026-04-01" },
+  ];
+  it.each([
+    ["2026-03-01", dayFive, paid, "2026-03-05", "tras la última cobrada hasta ese día"],
+    ["2026-03-31", dayTwenty, paid, "2026-03-19", "antes de la primera cobrada después"],
+    ["2026-02-01", dayFive, paid, "2026-02-05", "el historial empieza después: la 1 ya iba dentro"],
+    ["2026-02-10", dayFive, paid, "2026-02-10", "y ya en su sitio"],
+    ["2026-04-03", dayFive, paid, "2026-04-05", "sin cargos después, solo cuenta el suelo"],
+    ["2026-05-10", dayFive, paid, "2026-05-10", "y sin techo"],
+  ])("con cargos, %s → %s", (on, after, payments, expected) => {
+    expect(keepPlace(on, before, after, payments)).toBe(expected);
+  });
+
+  const DAY_ONE = { ...PLAIN, dueRule: "DAY" as const, dueDay: 1, firstDueOn: "2026-02-01" };
+  const rows = () => loanDetail(db, ID, TODAY).rows.map((r) => [r.paymentCents, r.pendingCents]);
+
+  it("un saldo puesto tras cobrarse una cuota no la descuenta dos veces al pasar a un día posterior", () => {
+    withHistory({ terms: DAY_ONE });
+    const pendingCents = (buildSchedule(DAY_ONE)[2]?.pendingCents ?? 0) - 10_000;
+    // La cuota 3 se cobró el 1 de abril: el saldo del 3 ya la lleva dentro.
+    setBalance(db, ID, { on: "2026-04-03", pendingCents, confirm: true }, ctx());
     const old = rows();
     edit({ due: { rule: "DAY", day: 5 } });
+    expect(rows()).toEqual(old);
+  });
+
+  it("corregir un día mal puesto deja el saldo en su fecha y el cargo siguiente casa solo", () => {
+    // El banco cobra el 5; se dio de alta con el día 1 y con el saldo de antes del cargo de mayo.
+    const real = buildSchedule({ ...DAY_ONE, dueDay: 5, firstDueOn: "2026-02-05" });
+    ["2026-02-05", "2026-03-05", "2026-04-06"].forEach((date, i) => {
+      addMovement(db, { id: `r${i}`, date, cents: -51_577, description: "PRESTAMO 0001 CUOTA" });
+    });
+    const cents = real[2]?.pendingCents ?? 0;
+    createLoan(
+      db,
+      loanInput({ terms: DAY_ONE, statedPending: { on: "2026-05-02", cents } }),
+      ctx(),
+    );
+    edit({ due: { rule: "DAY", day: 5 } });
+    expect(loanEvents(db, ID)).toMatchObject([{ kind: "BALANCE_SET", on: "2026-05-02" }]);
+    expect(Math.abs((rows()[3]?.[0] ?? 0) - (real[3]?.paymentCents ?? 0))).toBeLessThanOrEqual(1);
+
+    addMovement(db, {
+      id: "mayo",
+      date: "2026-05-05",
+      cents: -51_577,
+      description: "PRESTAMO 0001 CUOTA",
+    });
+    classifyLoanMovements(db, { newEntryIds: new Set(["mayo"]), now: NOW, newId: ctx().newId });
+    expect(installments()).toContainEqual(["mayo", 4, "2026-05-05"]);
+  });
+
+  it("dos apuntes que acaban el mismo día conservan su orden aunque se apuntaran al revés", () => {
+    withHistory({ terms: DAY_ONE });
+    setBalance(db, ID, { on: "2026-04-03", pendingCents: 900_000, confirm: true }, ctx());
+    addLoanEvent(db, {
+      id: "antes",
+      loanId: ID,
+      effectiveOn: "2026-04-02",
+      event: {
+        kind: "PREPAYMENT",
+        on: "2026-04-02",
+        amountCents: 100_000,
+        mode: "REDUCE_PAYMENT",
+      },
+      entryId: null,
+      createdAt: NOW,
+    });
+    const old = rows();
+    edit({ due: { rule: "DAY", day: 5 } });
+    expect(loanEvents(db, ID).map((e) => e.kind)).toEqual([
+      "BALANCE_SET",
+      "PREPAYMENT",
+      "BALANCE_SET",
+    ]);
     expect(rows()).toEqual(old);
   });
 });

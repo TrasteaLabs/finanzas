@@ -182,9 +182,17 @@ const styles = StyleSheet.create({
   },
   // El hueco del gesto del sistema queda debajo de las 80 dp de la barra.
   dentro: { height: ALTO_M3, flexDirection: "row", paddingTop: 12, paddingHorizontal: 2 },
-  // Sin espaciado extra: a 360 dp «Movimientos» no cabía por él (024).
   rotulo: { letterSpacing: 0 },
-  tab: { flex: 1, alignItems: "center", gap: 4, borderRadius: 16 },
+  // Cada pestaña parte del ancho de su nombre y se reparten lo que sobra: con cinco iguales, a
+  // 360 dp «Movimientos» no cabía (024).
+  tab: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 16,
+  },
   indicador: { width: 56, height: 32, alignItems: "center", justifyContent: "center" },
   pildora: { ...StyleSheet.absoluteFill, borderRadius: 16, backgroundColor: PILDORA_NAV },
   insignia: {

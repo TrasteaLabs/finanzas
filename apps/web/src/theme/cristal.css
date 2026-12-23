@@ -958,11 +958,11 @@ button.enlace::after {
   will-change: transform;
   animation: avisoEntra 0.15s var(--curva-entrada);
 }
-/* Dentro de una hoja va arriba, en su ancho (024): la hoja ya es estrecha y no cuenta el raíl. */
+/* Dentro de una hoja, en su ancho y siempre a la vista (024): pegado arriba o abajo, según dónde vaya. */
 .hoja .toast {
   position: sticky;
   left: auto;
-  bottom: auto;
+  bottom: 0;
   top: 0;
   transform: none;
   max-width: none;

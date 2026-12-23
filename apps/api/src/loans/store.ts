@@ -206,12 +206,30 @@ const dayBefore = (iso: string) =>
 /**
  * La fecha de un saldo puesto o de una amortización cuando las cuotas pasan de `before` a `after`.
  * El cuadro los coloca por fecha entre dos cuotas: si la suya los dejaría entre otras dos (y una
- * cuota se descontaría dos veces), pasa a la más cercana que los deja donde estaban.
+ * cuota se descontaría dos veces), pasa a la más cercana que los deja en su sitio.
+ *
+ * El sitio lo dicen los cargos reconocidos: va tras la última cuota cobrada hasta ese día y antes de
+ * la primera cobrada después. Las fechas viejas no valen, que pueden ser justo lo que se corrige;
+ * solo cuentan cuando no hay ningún cargo.
  */
-export function keepPlace(on: string, before: readonly string[], after: readonly string[]): string {
-  const next = before.findIndex((d) => d > on);
-  const from = after[(next === -1 ? before.length : next) - 1];
-  const to = next === -1 ? undefined : after[next];
+export function keepPlace(
+  on: string,
+  before: readonly string[],
+  after: readonly string[],
+  payments: ReadonlyArray<{ installment: number; on: string }> = [],
+): string {
+  // Cuántas cuotas van antes: al menos `min` y, si se sabe, como mucho `max`.
+  let min = before.filter((d) => d <= on).length;
+  let max: number | undefined = min;
+  if (payments.length > 0) {
+    const paid = payments.filter((p) => p.on <= on).map((p) => p.installment);
+    const later = payments.filter((p) => p.on > on).map((p) => p.installment);
+    max = later.length > 0 ? Math.min(...later) - 1 : undefined;
+    // Sin cargos de antes, el historial empieza después: las cuotas anteriores ya iban dentro.
+    min = paid.length > 0 ? Math.max(...paid) : (max as number);
+  }
+  const from = after[min - 1];
+  const to = max === undefined ? undefined : after[max];
   if (from !== undefined && on < from) return from;
   if (to !== undefined && on >= to) return dayBefore(to);
   return on;
@@ -255,11 +273,26 @@ export function moveDueDates(
       "SELECT rowid AS row, effective_on AS day FROM loan_events WHERE loan_id = ? AND kind <> 'RATE_CHANGE'",
     )
     .all(loanId) as Array<{ row: number; day: string }>;
+  const payments = installmentPayments(db, loanId);
   const moveEvent = db.prepare("UPDATE loan_events SET effective_on = ? WHERE rowid = ?");
-  for (const e of dated) {
-    const on = keepPlace(e.day, before, after);
-    if (on !== e.day) moveEvent.run(on, e.row);
-  }
+  const placed = dated
+    .map((e) => ({ ...e, on: keepPlace(e.day, before, after, payments) }))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.row - b.row);
+  for (const e of placed) if (e.on !== e.day) moveEvent.run(e.on, e.row);
+
+  // Dos que eran de días distintos pueden acabar el mismo día, y ahí manda el orden de apuntado: si
+  // va al revés que sus fechas de antes, se reordenan (o una amortización se restaría dos veces).
+  const swapped = placed.some((e, i) => {
+    const prev = placed[i - 1];
+    return prev !== undefined && prev.on === e.on && prev.row > e.row;
+  });
+  if (!swapped) return;
+  const renumber = db.prepare("UPDATE loan_events SET rowid = ? WHERE rowid = ?");
+  const rows = placed.map((e) => e.row).sort((a, b) => a - b);
+  for (const e of placed) renumber.run(-e.row, e.row);
+  placed.forEach((e, i) => {
+    renumber.run(rows[i] as number, -e.row);
+  });
 }
 
 /** Da el préstamo por pagado el día `closedOn`, o lo reabre con `null`. */

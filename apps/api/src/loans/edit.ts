@@ -6,8 +6,9 @@
  *   para que cada cuota siga siendo la misma: el que mejor casa con los cargos ya reconocidos o, sin
  *   ninguno, el más cercano a la fecha que había. Así, de «fin de mes» al día 1, la cuota del 30 de
  *   noviembre pasa al 1 de diciembre y no al 1 de noviembre (que dejaría una cuota de más sin pagar).
- *   Los saldos puestos y las amortizaciones siguen entre las mismas dos cuotas: si no, la cuota
- *   mensual cambiaría sola. Sin cargos reconocidos, se prefiere el mes que ya los deja en su sitio.
+ *   Los saldos puestos y las amortizaciones van entre las cuotas que dicen los cargos reconocidos,
+ *   para que ninguna se descuente dos veces. Sin cargos, siguen entre las mismas dos y se prefiere
+ *   el mes que ya los deja en su sitio.
  * - **Concepto**: los cargos que ya están en el libro, posteriores al último saldo puesto, que con el
  *   texto nuevo casan con una cuota sin pagar pasan a ser esa cuota. Los de antes ya van dentro del
  *   saldo; los que no casan se quedan como están.
