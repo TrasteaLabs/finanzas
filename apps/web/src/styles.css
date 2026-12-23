@@ -371,35 +371,55 @@ button:disabled {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.tree,
-.rules {
+/* Categorías y reglas (024): filas que abren su hoja. */
+.tree {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.tree li,
-.rules li {
-  padding: 8px 0;
+.tree li + li {
   border-top: 1px solid var(--line);
 }
-.tree li button,
-.rules li button {
-  height: 40px;
-  padding: 0 12px;
-  font-size: var(--t-labelLarge);
-  margin-left: 4px;
+.lista-cats {
+  display: grid;
+  gap: 24px;
 }
-.tree li:first-child,
-.rules li:first-child {
-  border-top: 0;
+.lista-cats h3 {
+  margin: 0 0 4px;
 }
-.tree ul {
-  list-style: none;
-  padding-left: 20px;
+.fila-cat {
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.archived {
-  opacity: 0.7;
-  text-decoration: line-through;
+.fila-cat:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.punto-cat {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.confirmar {
+  display: grid;
+  gap: 8px;
+}
+.confirmar p {
+  margin: 0;
 }
 @media (max-width: 40rem) {
   .bars li {
@@ -635,30 +655,7 @@ button.fila-banco[aria-pressed="true"] {
   gap: 8px;
 }
 
-/* Limpieza de Revisión (014): un bloque por categoría propuesta, desplegable. */
-.bloque-limpieza {
-  border-top: 1px solid var(--line);
-  padding: 12px 0;
-}
-.bloque-limpieza:first-of-type {
-  border-top: 0;
-}
-.bloque-limpieza > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  cursor: pointer;
-  padding: 6px 0;
-}
-.bloque-limpieza > summary .titulo {
-  font-weight: var(--w-titleMedium);
-  font-size: var(--t-titleMedium);
-}
-.bloque-limpieza > .acc {
-  margin: 8px 0 4px;
-}
-.bloque-limpieza .marca {
+.group .marca {
   margin-right: 8px;
   vertical-align: middle;
 }

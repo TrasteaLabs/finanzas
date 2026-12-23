@@ -1,4 +1,4 @@
-import { SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { Category } from "@finanzas/schema";
 import {
   AcceptProposalResponse,
@@ -13,10 +13,10 @@ import type { z } from "zod";
 import { useApi } from "../../ApiContext";
 import { categoryLabel } from "../../CategoryPicker";
 import { useSinServidor } from "../../conexion";
-import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
 import { useLoad } from "../../useLoad";
+import { Decision, nombres } from "./Decision";
 import type { Act } from "./tipos";
 
 const OPERATORS: Record<RuleProposal["match"]["operator"], string> = {
@@ -62,8 +62,14 @@ export function ClaudeProposals({
     });
   const id = encodeURIComponent;
   return (
-    <Cristal>
-      <h3>Propuestas de Claude ({data.entries.length + data.rules.length})</h3>
+    <Decision
+      clave="claude"
+      titulo={`Propuestas de Claude (${data.entries.length + data.rules.length})`}
+      sub={nombres([
+        ...data.entries.map((p) => maskText(p.entry.description)),
+        ...data.rules.map((r) => `regla «${maskText(r.match.value)}»`),
+      ])}
+    >
       <ul className="groups">
         {data.entries.map((p: McpEntryProposal) => (
           <li key={p.id} className="group" data-testid="claude-proposal">
@@ -150,6 +156,6 @@ export function ClaudeProposals({
           </li>
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

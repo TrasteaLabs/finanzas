@@ -1,11 +1,11 @@
 /**
  * La limpieza de Revisión (encargo 014): lo que está sin categoría, agrupado por la categoría que
- * propone la IA, con «Aceptar todo el grupo» de un clic (ese clic es la confirmación humana); un
- * grupo «Sin propuesta» donde se marcan varios comercios y se les pone categoría a la vez; y la
- * zona de Bizum y transferencias de personas: los recibidos se atan a un gasto y los
+ * propone la IA, con «Aceptar» de un clic (ese clic es la confirmación humana); los que no tienen
+ * propuesta, donde se marcan varios comercios y se les pone categoría a la vez; y los Bizum y
+ * transferencias de personas: los recibidos se atan a un gasto y los
  * enviados se categorizan sin regla.
  */
-import { ENTRY_TEXTS, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
+import { ENTRY_TEXTS, maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import type { Category } from "@finanzas/schema";
 import {
   AcceptBatchResponse,
@@ -21,9 +21,10 @@ import { useState } from "react";
 import { useApi } from "../../ApiContext";
 import { CategoryPicker, categoryLabel } from "../../CategoryPicker";
 import { useSinServidor } from "../../conexion";
-import { Cristal, Pildora } from "../../cristal";
+import { Pildora } from "../../cristal";
 import { formatDate } from "../../format";
-import { Empty, Money } from "../../ui";
+import { Money } from "../../ui";
+import { Decision, nombres } from "./Decision";
 import { ProposalNote } from "./ProposalNote";
 import type { Act } from "./tipos";
 
@@ -37,7 +38,8 @@ type Props = {
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const nameOf = (g: UncategorizedGroup) => g.merchant || g.entries[0]?.description || "este grupo";
+const nameOf = (g: UncategorizedGroup) =>
+  maskText(g.merchant || g.entries[0]?.description || "este grupo");
 
 /** Bloques por categoría propuesta, los de más comercios primero; «Sin propuesta» aparte. */
 export function blocksOf(groups: readonly UncategorizedGroup[]) {
@@ -83,41 +85,9 @@ function MerchantRow({
 }) {
   const api = useApi();
   const sinServidor = useSinServidor();
-  return (
-    <li className="group" data-testid="group">
-      <div>
-        {check && (
-          <input
-            type="checkbox"
-            className="marca"
-            aria-label={`Marcar ${nameOf(g)}`}
-            checked={check.checked}
-            onChange={(e) => check.onChange(e.target.checked)}
-          />
-        )}
-        <strong>{g.merchant || "(sin comercio)"}</strong>
-        <span className="muted">
-          {" "}
-          · {plural(g.count, "movimiento", "movimientos")} · <Money cents={g.totalCents} />
-        </span>
-      </div>
-      <div className="muted small">
-        {g.entries
-          .slice(0, 3)
-          .map((e) => `${formatDate(e.effectiveDate)} ${e.description}`)
-          .join(" · ")}
-      </div>
-      {g.proposal && <ProposalNote proposal={g.proposal} categories={categories} />}
-      {g.proposal && g.proposal.categoryId !== null && (
-        <button
-          type="button"
-          disabled={busy || sinServidor}
-          title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
-          onClick={() => g.proposal && accept(g, g.proposal)}
-        >
-          Aceptar
-        </button>
-      )}
+  const propuesta = g.proposal != null && g.proposal.categoryId !== null;
+  const otra = (
+    <>
       <CategoryPicker
         categories={categories}
         amountCents={signOf(g.entries)}
@@ -143,6 +113,51 @@ function MerchantRow({
       >
         Dejar sin categoría
       </button>
+    </>
+  );
+  return (
+    <li className="group" data-testid="group">
+      <div>
+        {check && (
+          <input
+            type="checkbox"
+            className="marca"
+            aria-label={`Marcar ${nameOf(g)}`}
+            checked={check.checked}
+            onChange={(e) => check.onChange(e.target.checked)}
+          />
+        )}
+        <strong>{g.merchant || "(sin comercio)"}</strong>
+        <span className="muted">
+          {" "}
+          · {plural(g.count, "movimiento", "movimientos")} · <Money cents={g.totalCents} />
+        </span>
+      </div>
+      <div className="muted small">
+        {g.entries
+          .slice(0, 3)
+          .map((e) => `${formatDate(e.effectiveDate)} ${e.description}`)
+          .join(" · ")}
+      </div>
+      {g.proposal && <ProposalNote proposal={g.proposal} categories={categories} />}
+      {propuesta && (
+        <button
+          type="button"
+          disabled={busy || sinServidor}
+          title={sinServidor ? SIN_CONEXION_ESCRIBIR : undefined}
+          onClick={() => g.proposal && accept(g, g.proposal)}
+        >
+          Aceptar
+        </button>
+      )}
+      {propuesta ? (
+        <details className="otra-cosa">
+          <summary>Es otra cosa</summary>
+          <div className="acc">{otra}</div>
+        </details>
+      ) : (
+        otra
+      )}
     </li>
   );
 }
@@ -173,31 +188,36 @@ function ProposalBlock({
   const acceptBatch = useAcceptBatch(act);
   const category = categories.find((c) => c.id === block.categoryId);
   const label = category ? categoryLabel(category, categories) : "la categoría propuesta";
+  const aceptar = () =>
+    acceptBatch(
+      block.groups.map((group) => ({ group, categoryId: block.categoryId })),
+      label,
+    );
   return (
-    <details className="bloque-limpieza" data-testid="cleanup-block">
-      <summary>
-        <span className="titulo">{label}</span>
-        <span className="muted">
-          {plural(block.groups.length, "comercio", "comercios")} ·{" "}
-          {plural(block.count, "movimiento", "movimientos")} · <Money cents={block.totalCents} />
-        </span>
-      </summary>
-      <div className="acc">
+    <Decision
+      clave={`propuesta-${block.categoryId}`}
+      testid="cleanup-block"
+      titulo={`¿${label}?`}
+      sub={`${nombres(block.groups.map(nameOf))} · ${plural(block.count, "movimiento", "movimientos")}`}
+      cents={block.totalCents}
+      accion={
         <Pildora
-          variante="prim"
+          mini
           escribe
           disabled={busy}
-          onClick={() =>
-            acceptBatch(
-              block.groups.map((group) => ({ group, categoryId: block.categoryId })),
-              label,
-            )
-          }
+          aria-label={`Aceptar ${label} para ${plural(block.groups.length, "comercio", "comercios")}`}
+          onClick={aceptar}
         >
+          Aceptar
+        </Pildora>
+      }
+    >
+      <div className="acc">
+        <Pildora variante="prim" escribe disabled={busy} onClick={aceptar}>
           Aceptar todo el grupo
         </Pildora>
         <span className="muted small">
-          Si alguno no es de {label}, cámbialo antes con su selector.
+          Si alguno no es de {label}, cámbialo antes en «Es otra cosa».
         </span>
       </div>
       <ul className="groups">
@@ -205,7 +225,7 @@ function ProposalBlock({
           <MerchantRow key={g.entries[0]?.id ?? g.merchant} g={g} {...rest} />
         ))}
       </ul>
-    </details>
+    </Decision>
   );
 }
 
@@ -227,11 +247,12 @@ function NoProposalBlock({
       return next;
     });
   return (
-    <details className="bloque-limpieza" data-testid="cleanup-none" open>
-      <summary>
-        <span className="titulo">Sin propuesta</span>
-        <span className="muted">{plural(groups.length, "comercio", "comercios")}</span>
-      </summary>
+    <Decision
+      clave="sin-propuesta"
+      testid="cleanup-none"
+      titulo={`Elegir categoría (${plural(groups.length, "comercio", "comercios")})`}
+      sub={nombres(groups.map(nameOf))}
+    >
       <div className="acc">
         <button
           type="button"
@@ -267,7 +288,7 @@ function NoProposalBlock({
           />
         ))}
       </ul>
-    </details>
+    </Decision>
   );
 }
 
@@ -425,8 +446,11 @@ function PeopleSection({
   const received = entries.filter((e) => e.amountCents > 0);
   const sent = entries.filter((e) => e.amountCents < 0);
   return (
-    <Cristal>
-      <h3>Bizum y transferencias de personas</h3>
+    <Decision
+      clave="personas"
+      titulo={`Bizum y transferencias de personas (${entries.length})`}
+      sub={nombres(entries.map((e) => maskText(e.description)))}
+    >
       <p className="muted small">
         Lo que te devolvieron se ata a su gasto (no cuenta como ingreso y el gasto baja). Lo que
         mandaste es un gasto: dale categoría.
@@ -451,31 +475,21 @@ function PeopleSection({
           </ul>
         </>
       )}
-    </Cristal>
+    </Decision>
   );
 }
 
+/** Lo que está sin categoría, en filas de «Por decidir»: cada propuesta, lo demás y las personas. */
 export function UncategorizedSection(props: Props) {
   const { uncategorized, ...rest } = props;
   const people = uncategorized.filter((g) => g.person);
-  const merchants = uncategorized.filter((g) => !g.person);
-  const { blocks, none } = blocksOf(merchants);
+  const { blocks, none } = blocksOf(uncategorized.filter((g) => !g.person));
   return (
     <>
-      <Cristal>
-        <h3>Sin categoría ({merchants.length} comercios)</h3>
-        {merchants.length === 0 && <Empty>Ningún comercio sin categoría.</Empty>}
-        {blocks.length > 0 && (
-          <p className="muted small">
-            Agrupados por lo que propone la IA. Abre un grupo para ver sus comercios; «Aceptar todo
-            el grupo» los apunta y crea su regla.
-          </p>
-        )}
-        {blocks.map((b) => (
-          <ProposalBlock key={b.categoryId} block={b} {...rest} />
-        ))}
-        {none.length > 0 && <NoProposalBlock groups={none} {...rest} />}
-      </Cristal>
+      {blocks.map((b) => (
+        <ProposalBlock key={b.categoryId} block={b} {...rest} />
+      ))}
+      {none.length > 0 && <NoProposalBlock groups={none} {...rest} />}
       {people.length > 0 && (
         <PeopleSection
           groups={people}

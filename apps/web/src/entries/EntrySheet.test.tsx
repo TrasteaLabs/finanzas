@@ -139,7 +139,7 @@ describe("la hoja de un movimiento", () => {
     expect(input.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(input);
     expect(input.getAttribute("aria-expanded")).toBe("true");
-    const grupos = screen.getAllByRole("group").map((g) => g.getAttribute("aria-labelledby"));
+    const grupos = document.querySelectorAll('[role="group"][aria-labelledby]');
     expect(grupos).toHaveLength(2);
     expect(screen.getByRole("group", { name: "De ingreso" })).toBeTruthy();
     const devol = screen.getByRole("group", { name: "Es la devolución de un gasto de…" });

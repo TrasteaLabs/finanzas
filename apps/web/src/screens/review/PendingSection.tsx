@@ -1,9 +1,9 @@
 import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { type EntrySummary, IgnoreResponse, ReviewEntryResponse } from "@finanzas/schema/api";
 import { useSinServidor } from "../../conexion";
-import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
+import { Decision, nombres } from "./Decision";
 import type { Post } from "./tipos";
 
 /** «Pendientes de confirmar»: movimientos a la espera de un sí o un no. */
@@ -18,8 +18,11 @@ export function PendingSection({
 }) {
   const sinServidor = useSinServidor();
   return (
-    <Cristal>
-      <h3>Pendientes de confirmar</h3>
+    <Decision
+      clave="pendientes"
+      titulo={`Confirmar ${pending.length === 1 ? "1 movimiento" : `${pending.length} movimientos`}`}
+      sub={nombres(pending.map((e) => maskText(e.description)))}
+    >
       <ul className="groups">
         {pending.map((e: EntrySummary) => (
           <li key={e.id} className="group">
@@ -59,6 +62,6 @@ export function PendingSection({
           </li>
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

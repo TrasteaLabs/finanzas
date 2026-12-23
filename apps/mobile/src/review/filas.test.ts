@@ -48,7 +48,7 @@ describe("filasDeRevision", () => {
     expect(secciones).toEqual([
       "¿Es el mismo pago? (2)",
       "Transferencias entre tus cuentas (1)",
-      "Sin categoría (2 grupos)",
+      "Sin categoría (2)",
       "Pendientes de confirmar (1)",
       "Notificaciones en espera (1)",
     ]);

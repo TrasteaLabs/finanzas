@@ -2,9 +2,9 @@ import { maskText, SIN_CONEXION_ESCRIBIR } from "@finanzas/panel";
 import { IngestStatusResponse, OkResponse, type ReviewNotification } from "@finanzas/schema/api";
 import { useApi } from "../../ApiContext";
 import { useSinServidor } from "../../conexion";
-import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { useLoad } from "../../useLoad";
+import { Decision, nombres } from "./Decision";
 import type { Post } from "./tipos";
 
 const REASONS: Record<ReviewNotification["reason"], string> = {
@@ -39,8 +39,11 @@ export function NotificationsSection({
 }) {
   const sinServidor = useSinServidor();
   return (
-    <Cristal>
-      <h3>Notificaciones en espera ({notifications.length})</h3>
+    <Decision
+      clave="notificaciones"
+      titulo={`Notificaciones en espera (${notifications.length})`}
+      sub={nombres(notifications.map((n) => REASONS[n.reason]))}
+    >
       <ul className="groups">
         {notifications.map((n: ReviewNotification) => (
           <li key={n.eventId} className="group" data-testid="notification">
@@ -73,6 +76,6 @@ export function NotificationsSection({
           </li>
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

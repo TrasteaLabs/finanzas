@@ -178,6 +178,7 @@ export function pairLine(other: {
 export const ENTRY_TEXTS = {
   sections: {
     category: "Categoría",
+    rule: "La regla que la puso",
     link: "Atar con otro movimiento",
     analysis: "Análisis",
     bill: "Recibo",

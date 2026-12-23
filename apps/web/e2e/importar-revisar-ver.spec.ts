@@ -40,7 +40,12 @@ test("importar → revisar → ver", async ({ page }) => {
   ).toBeVisible();
   await decidir.click();
   await expect(page).toHaveURL(/#\/movimientos\?decidir=1$/);
+  // Una lista corta de decisiones: el detalle de cada una, en su hoja (024).
+  const elegir = page.getByRole("button", { name: /^Elegir categoría/ });
   const groups = page.getByTestId("group");
+  await expect(elegir).toBeVisible();
+  await expect(groups).toHaveCount(0);
+  await elegir.click();
   await expect(groups.first()).toBeVisible();
   const before = await groups.count();
   expect(before).toBeGreaterThan(0);
@@ -51,6 +56,8 @@ test("importar → revisar → ver", async ({ page }) => {
   );
   if (!sample) throw new Error("El grupo no enseña ninguna fecha");
   const month = `${sample[3]}-${sample[2]}`;
+  await page.keyboard.press("Escape");
+  await expect(groups).toHaveCount(0);
 
   // Filtro por mes: cada mes cuenta sus decisiones (un comercio de dos meses está en los dos) y, al
   // elegir uno, solo salen sus fechas.
@@ -66,6 +73,7 @@ test("importar → revisar → ver", async ({ page }) => {
   const filtered = page.waitForResponse((r) => r.url().endsWith(`/api/review?month=${month}`));
   await select.selectOption(month);
   await filtered;
+  await elegir.click();
   await expect(groups.first()).toBeVisible();
   // Cada grupo enseña "dd/mm/aaaa descripción · dd/mm/aaaa descripción…": solo vale la fecha inicial.
   await expect
@@ -78,7 +86,9 @@ test("importar → revisar → ver", async ({ page }) => {
       return [...new Set(months)];
     })
     .toEqual([month]);
+  await page.keyboard.press("Escape");
   await select.selectOption("");
+  await elegir.click();
   await expect(groups).toHaveCount(before);
 
   // Corregir el primero: escribir y Enter.
@@ -90,6 +100,7 @@ test("importar → revisar → ver", async ({ page }) => {
 
   // La regla aparece en Categorías y reglas.
   await page.goto("/#/categorias");
+  await page.getByRole("button", { name: /^Reglas/ }).click();
   await expect(page.getByTestId("rule")).toHaveCount(1);
   await expect(page.getByTestId("rule").first()).toContainText("Ocio");
 
@@ -160,6 +171,7 @@ test("notificaciones → pareja dudosa → confirmar en la web", async ({ page, 
 
   // «Por decidir» enseña la pareja (por la ruta de antes, que sigue valiendo).
   await page.goto("/#/cola");
+  await page.getByRole("button", { name: /¿Es el mismo pago\?/ }).click();
   const match = page.getByTestId("match");
   await expect(match).toHaveCount(1);
   await expect(match).toContainText("Librería Central");

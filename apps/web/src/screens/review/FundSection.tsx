@@ -3,9 +3,9 @@ import type { ReviewFundItem } from "@finanzas/schema/api";
 import { useApi } from "../../ApiContext";
 import { acceptFundItem, rejectFundItem } from "../../api";
 import { useSinServidor } from "../../conexion";
-import { Cristal } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
+import { Decision, nombres } from "./Decision";
 import type { Act } from "./tipos";
 
 /** «Compras del fondo»: avisos de aportaciones al fondo con sus respuestas. */
@@ -21,8 +21,13 @@ export function FundSection({
   const api = useApi();
   const sinServidor = useSinServidor();
   return (
-    <Cristal>
-      <h3>Compras del fondo ({fund.length})</h3>
+    <Decision
+      clave="fondo"
+      titulo={`Compras del fondo (${fund.length})`}
+      sub={nombres(
+        fund.map((f) => (f.entry ? maskText(f.entry.description) : "Aportación prevista")),
+      )}
+    >
       <ul className="groups">
         {fund.map((f: ReviewFundItem) => (
           <li key={f.id} className="group" data-testid="fund-item">
@@ -88,6 +93,6 @@ export function FundSection({
           </li>
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

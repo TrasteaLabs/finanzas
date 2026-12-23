@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { AccessibilityInfo } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReviewState } from "../review/controller";
@@ -11,23 +12,33 @@ vi.mock("react-native-svg", () => {
   const vacio = () => null;
   return { default: vacio, Svg: vacio, Path: vacio, Circle: vacio, Line: vacio };
 });
-// La hoja de categorías es nativa: aquí solo cuenta que se abre al pulsar «Elegir categoría».
+// La hoja de categorías es nativa: aquí solo cuenta que se abre al pulsar un grupo.
 vi.mock("../cristal/Hoja", () => ({
-  Hoja: ({ titulo }: { titulo: string }) => <div data-testid="hoja">{titulo}</div>,
+  Hoja: ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+    <div data-testid="hoja">
+      <h1>{titulo}</h1>
+      {children}
+    </div>
+  ),
   HojaLista: undefined,
 }));
 vi.mock("../cristal", async (original) => {
   const real = await original<typeof import("../cristal")>();
   return {
     ...real,
-    Hoja: ({ titulo }: { titulo: string }) => <div data-testid="hoja">{titulo}</div>,
+    Hoja: ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+      <div data-testid="hoja">
+        <h1>{titulo}</h1>
+        {children}
+      </div>
+    ),
   };
 });
 
 const estado = vi.hoisted(() => ({ actual: null as unknown }));
 vi.mock("../review/useReview", () => ({
   useReview: () => ({
-    controller: new Proxy({}, { get: () => () => Promise.resolve() }),
+    controller: new Proxy({}, { get: () => () => Promise.resolve({ ok: false, error: { message: "" } }) }),
     state: estado.actual,
   }),
 }));
@@ -76,19 +87,23 @@ describe("ReviewScreen (lista virtualizada)", () => {
     });
     render(<ReviewScreen />);
     expect(screen.getByText("¿Es el mismo pago? (1)")).toBeTruthy();
-    expect(screen.getByText("Sin categoría (1 grupos)")).toBeTruthy();
+    expect(screen.getByText("Sin categoría (1)")).toBeTruthy();
     expect(screen.getByText("Pendientes de confirmar (1)")).toBeTruthy();
     expect(screen.getByText("MERCADONA")).toBeTruthy();
     expect(screen.getByText("Es el mismo")).toBeTruthy();
     expect(screen.getByText("Confirmar")).toBeTruthy();
   });
 
-  it("«Elegir categoría» abre la hoja del grupo", () => {
+  it("un grupo es una fila que abre su hoja, con sus respuestas (024)", () => {
     estado.actual = listo({ ...emptyReview, uncategorized: [group] });
     render(<ReviewScreen />);
     expect(screen.queryByTestId("hoja")).toBeNull();
-    fireEvent.click(screen.getByText("Elegir categoría"));
+    expect(screen.queryByText("Dejar sin categoría")).toBeNull();
+    fireEvent.click(screen.getByText("MERCADONA"));
     expect(screen.getByTestId("hoja").textContent).toContain("MERCADONA");
+    expect(screen.getByText("Dejar sin categoría")).toBeTruthy();
+    // Un grupo de gastos no ofrece atarlo a otro gasto.
+    expect(screen.queryByText("Es la devolución de un gasto")).toBeNull();
   });
 
   it("020: «Confirmar la exacta» con un traspaso exacto, y atar un ingreso desde su grupo", () => {
@@ -111,10 +126,12 @@ describe("ReviewScreen (lista virtualizada)", () => {
     estado.actual = listo({ ...emptyReview, transfers: [exacta], uncategorized: [group, bizum] });
     render(<ReviewScreen />);
     expect(screen.getByText("Confirmar la exacta")).toBeTruthy();
-    // Solo el grupo con un ingreso ofrece atarlo; el de gastos, no.
-    expect(screen.getAllByText("Es la devolución de un gasto")).toHaveLength(1);
+    fireEvent.click(screen.getByText("BIZUM INVENTADO"));
     fireEvent.click(screen.getByText("Es la devolución de un gasto"));
-    expect(screen.getByTestId("hoja").textContent).toBe("Es la devolución de un gasto");
+    // La del grupo se ha cerrado: solo queda la de atar.
+    expect(screen.getAllByTestId("hoja")).toHaveLength(1);
+    expect(screen.getByTestId("hoja").textContent).toContain("Es la devolución de un gasto");
+    expect(screen.queryByText("Dejar sin categoría")).toBeNull();
   });
 
   it("023: lo que se puede deshacer sale en un aviso con «Deshacer»; lo demás, sin él", () => {

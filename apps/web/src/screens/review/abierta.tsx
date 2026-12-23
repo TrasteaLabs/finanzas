@@ -1,4 +1,5 @@
 /** Solo para tests: «Por decidir» abierta, y una API falsa que cuenta como el servidor. */
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { fakeApi } from "../../testUtils";
 import { PorDecidir } from "../Review";
 
@@ -32,4 +33,17 @@ export function fakeCola(routes: Record<string, unknown>) {
       return { ...r, total: todo instanceof Error ? 0 : contar(todo) };
     },
   });
+}
+
+/** Abre la hoja de una decisión (024): la que tiene ese texto o, sin él, la primera de la lista. */
+export async function abrirDecision(texto: RegExp = /./): Promise<HTMLElement> {
+  const fila = await waitFor(() => {
+    const f = Array.from(document.querySelectorAll<HTMLElement>(".decision-abrir")).find((b) =>
+      texto.test(b.textContent ?? ""),
+    );
+    if (!f) throw new Error(`No hay ninguna decisión con ${texto}`);
+    return f;
+  });
+  fireEvent.click(fila);
+  return screen.findByRole("dialog");
 }

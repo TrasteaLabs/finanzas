@@ -3,7 +3,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithApi } from "../../testUtils";
-import { Abierta, fakeCola as fakeApi } from "./abierta";
+import { Abierta, abrirDecision, fakeCola as fakeApi } from "./abierta";
 
 const entry = (id: string, description: string, amountCents: number) => ({
   id,
@@ -89,15 +89,22 @@ describe("limpieza de «Por decidir»", () => {
     renderWithApi(<Abierta />, api);
     const blocks = await screen.findAllByTestId("cleanup-block");
     const text = (b: HTMLElement) =>
-      (b.querySelector("summary")?.textContent ?? "").replace(/\s+/g, " ");
+      Array.from(b.querySelectorAll(".decision-abrir > span"), (x) =>
+        x.textContent?.replace(/\s/g, " "),
+      );
     expect(blocks.map(text)).toEqual([
-      "Comida › Restaurantes2 comercios · 3 movimientos · −30,00 €",
-      "Compras1 comercio · 1 movimiento · −30,00 €",
+      ["¿Comida › Restaurantes?", "BAR UNO y BAR DOS · 3 movimientos", "−30,00 €"],
+      ["¿Compras?", "TIENDA · 1 movimiento", "−30,00 €"],
     ]);
-    expect(screen.getByText("Sin categoría (5 comercios)")).toBeTruthy();
+    expect(screen.getByText("Elegir categoría (2 comercios)")).toBeTruthy();
+    expect(screen.getByText("RARO UNO y RARO DOS")).toBeTruthy();
+    // Una fila por decisión: los comercios, en su hoja (024).
+    expect(screen.queryByTestId("group")).toBeNull();
+    const hoja = await abrirDecision(/Restaurantes/);
+    expect(within(hoja).getAllByTestId("group")).toHaveLength(2);
   });
 
-  it("«Aceptar todo el grupo» manda sus comercios de un clic, y nada antes del clic", async () => {
+  it("«Aceptar» en la fila manda sus comercios de un clic, y nada antes del clic", async () => {
     const { api, calls } = fakeApi({
       "GET /api/review": queue,
       "GET /api/categories": cats,
@@ -108,7 +115,9 @@ describe("limpieza de «Por decidir»", () => {
     const [restaurantes] = await screen.findAllByTestId("cleanup-block");
     expect(calls.some((c) => c.key === "POST /api/review/accept-batch")).toBe(false);
     fireEvent.click(
-      within(restaurantes as HTMLElement).getByRole("button", { name: "Aceptar todo el grupo" }),
+      within(restaurantes as HTMLElement).getByRole("button", {
+        name: "Aceptar Comida › Restaurantes para 2 comercios",
+      }),
     );
     await screen.findByText(/Apuntados en Comida › Restaurantes: 2 comercios y 3 movimientos/);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
@@ -128,7 +137,7 @@ describe("limpieza de «Por decidir»", () => {
       "POST /api/review/accept-batch": batch,
     });
     renderWithApi(<Abierta />, api);
-    const none = await screen.findByTestId("cleanup-none");
+    const none = await abrirDecision(/Elegir categoría/);
     const picker = within(none).getByLabelText("Categoría para los marcados (0)");
     expect((picker as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(within(none).getByLabelText("Marcar RARO UNO"));
@@ -168,6 +177,7 @@ describe("limpieza de «Por decidir»", () => {
       },
     });
     renderWithApi(<Abierta />, api);
+    await abrirDecision(/Bizum/);
     const received = await screen.findByTestId("person-received");
     fireEvent.click(within(received).getByRole("button", { name: "Es la devolución de un gasto" }));
     expect(await within(received).findByText(/es un cuarto/)).toBeTruthy();
@@ -191,6 +201,7 @@ describe("limpieza de «Por decidir»", () => {
       },
     });
     renderWithApi(<Abierta />, api);
+    await abrirDecision(/Bizum/);
     const sent = await screen.findByTestId("person-sent");
     const input = within(sent).getByLabelText("Categoría para BIZUM A LUIS");
     fireEvent.change(input, { target: { value: "compras" } });
@@ -223,6 +234,7 @@ describe("limpieza de «Por decidir»", () => {
       "POST /api/review/transfers/confirm-exact": { confirmed: 2 },
     });
     renderWithApi(<Abierta />, api);
+    await abrirDecision();
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar las 2 exactas" }));
     await screen.findByText("Confirmadas las 2 transferencias que casaban exactas.");
     expect(calls.some((c) => c.key === "POST /api/review/transfers/confirm-exact")).toBe(true);

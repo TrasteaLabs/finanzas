@@ -355,7 +355,7 @@ describe("Movimientos: «Convertir en recibo» (007, P3)", () => {
 });
 
 describe("Movimientos: por días (014)", () => {
-  it("una cabecera por día con su total, del más reciente al más antiguo", async () => {
+  it("una cabecera por día, con su total si hay más de uno, del más reciente al más antiguo", async () => {
     const e = (id: string, date: string, amountCents: number) => ({
       ...base,
       id,
@@ -382,7 +382,8 @@ describe("Movimientos: por días (014)", () => {
     const dias = screen.getAllByRole("heading", { level: 3 });
     expect(dias.map((d) => d.textContent?.replace(/ /g, " "))).toEqual([
       "martes 3 nov−15,00 €",
-      "domingo 1 nov+20,00 €",
+      // Con uno solo, el total ya está en su fila (024).
+      "domingo 1 nov",
     ]);
     expect(screen.getAllByTestId("fila-mov")[0]?.textContent).toContain("Sin categoría");
   });

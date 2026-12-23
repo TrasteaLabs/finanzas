@@ -58,7 +58,7 @@ export function filasDeRevision(review: ReviewResponse): FilaRevision[] {
     filas.push({
       tipo: "seccion",
       clave: unica("seccion-sin-categoria"),
-      titulo: `Sin categoría (${review.uncategorized.length} grupos)`,
+      titulo: `Sin categoría (${review.uncategorized.length})`,
     });
     for (const grupo of review.uncategorized)
       filas.push({

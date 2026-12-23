@@ -4,9 +4,10 @@ import type { ReviewLoanItem } from "@finanzas/schema/api";
 import { useState } from "react";
 import type { z } from "zod";
 import { useSinServidor } from "../../conexion";
-import { Cristal, Pildora } from "../../cristal";
+import { Pildora } from "../../cristal";
 import { formatDate } from "../../format";
 import { Money } from "../../ui";
+import { Decision, nombres } from "./Decision";
 
 type Resolve = (item: ReviewLoanItem, r: z.input<typeof ResolveLoanItem>, text: string) => void;
 
@@ -158,13 +159,16 @@ export function LoansSection({
   resolve: Resolve;
 }) {
   return (
-    <Cristal>
-      <h3>Pagos de préstamo ({loans.length})</h3>
+    <Decision
+      clave="prestamos"
+      titulo={`Pagos de préstamo (${loans.length})`}
+      sub={nombres(loans.map((l) => l.loanName))}
+    >
       <ul className="groups">
         {loans.map((l: ReviewLoanItem) => (
           <LoanItem key={l.id} item={l} busy={busy} resolve={resolve} />
         ))}
       </ul>
-    </Cristal>
+    </Decision>
   );
 }

@@ -246,7 +246,7 @@ test("«Tienes N cosas por decidir» está en la hoja de avisos y las abre en Mo
   await expect(
     page.getByRole("link", { name: new RegExp(`^Movimientos ?, ${n} por decidir`) }),
   ).toBeVisible();
-  await expect(page.getByTestId("group").first()).toBeVisible();
+  await expect(page.locator(".decision").first()).toBeVisible();
 });
 
 for (const modo of MODOS) {
