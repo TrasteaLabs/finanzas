@@ -55,7 +55,7 @@ Cristal aplicado a esta app. El manual completo es `estilo/cristal.md` del plugi
 - Web: `Saldo`, `Gasto.tsx` y `RecibosTabla.tsx` de Inicio (`screens/home/`), `Mes` (detalle del mes: categorías que se abren en su sitio), la hoja de un movimiento (`entries/EntrySheet.tsx`, la categoría arriba y lo demás en filas plegadas (024): su regla, atar con otro movimiento, análisis, recibo y texto original; abiertas solo si ya tienen algo puesto), burbuja y hoja de avisos (`home/Alerts.tsx`), `GraficaLinea`, `Flujo`, `FilaGrupo`, `Hoja`, raíl. Filas que llevan a otra pantalla: `a.fila-d`. Móvil: `cristal/` (`Cifra`, `Cristal`, `Pildora`, `FilaDato`, `Hoja`, `Aviso`, `Banda`, `BarraPestanas`, `GraficaApilada`, `Logo`), `BurbujaAvisos`, `MesScreen` (selector de mes, categorías que se abren en su sitio) y la hoja de un movimiento (`screens/mes/HojaMovimiento.tsx`, lo mismo que la de la web con los textos de `packages/panel/src/entrysheet.ts`; el selector de categoría (`screens/SelectorCategoria.tsx`) va dentro de la hoja, porque no hay hojas dentro de hojas).
 - Títulos de zona en `titleMedium` (las zonas de Ajustes, `titleLarge` sobre la escena); apoyo en `ink2`; sin pies ni subtítulos que repitan el título.
 - Cada pantalla tiene cargando (esqueletos del tamaño de lo que viene), vacío (una frase y un paso), sin conexión y error con causa y salida.
-- Avisos del banco: banda amarilla `#F4C20D` con texto `#2A1804`.
+- Avisos del banco: banda amarilla `#F4C20D` con texto `#2A1804`, dentro de Bancos. Los que salen en todas las pantallas (sin conexión con el servidor, el banco) van en una línea discreta, pequeña y sin fondo, que se toca para ir a arreglarlo.
 
 ## Lo que no hacemos
 - Gastos en rojo, cifras sin referencia, datos sin hora.

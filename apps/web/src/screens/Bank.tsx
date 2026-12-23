@@ -101,11 +101,11 @@ export function BankBanner({
   return (
     <Banda
       icono="warning"
-      amarilla
+      discreta
       accion={
-        <Pildora mini href="#/banco">
+        <a className="banda-accion" href="#/banco">
           {lines.length > 0 ? "Renovar" : "Ver"}
-        </Pildora>
+        </a>
       }
     >
       <ul>

@@ -1,7 +1,6 @@
 import { textoSinConexion } from "@finanzas/panel";
 import { comprobarServidor, useConexion } from "../conexion";
 import { Banda } from "./Banda";
-import { Pildora } from "./Pildora";
 
 /**
  * Sin servidor (019): la banda que dice que lo que se ve es lo último guardado y de cuándo. Se va
@@ -13,11 +12,11 @@ export function BandaSinConexion({ now = () => new Date() }: { now?: () => Date 
   return (
     <Banda
       icono="cloud_off"
-      amarilla
+      discreta
       accion={
-        <Pildora mini onClick={() => void comprobarServidor()}>
+        <button type="button" className="banda-accion" onClick={() => void comprobarServidor()}>
           Reintentar
-        </Pildora>
+        </button>
       }
     >
       <span data-testid="sin-conexion">{textoSinConexion(estado.desde, now())}</span>

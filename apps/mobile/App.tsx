@@ -32,7 +32,6 @@ import {
   EjeX,
   Escena,
   type IconoName,
-  Pildora,
   TemaContext,
   tema,
   useDesenfoque,
@@ -73,13 +72,6 @@ import { normalizeBaseUrl } from "./src/sync/connection";
 import { type Notice, noticePage } from "./src/sync/notices";
 import { useOverview } from "./src/useOverview";
 import { syncWidgets } from "./src/widgets";
-
-/** Avisos de la app: lo del banco y lo que pide actuar, en la banda amarilla; lo demás, en cristal. */
-const BANDAS: Record<Notice["level"], { tipo: "aviso" | "cristal"; icono: IconoName }> = {
-  info: { tipo: "cristal", icono: "info" },
-  warning: { tipo: "aviso", icono: "warning" },
-  error: { tipo: "aviso", icono: "error" },
-};
 
 // Sin servidor (019): las últimas respuestas se guardan en un fichero privado de la app.
 usarAlmacen(almacenFichero);
@@ -378,30 +370,24 @@ function Contenido() {
             <View style={styles.notices}>
               {estado.offline && (
                 <Banda
-                  tipo="aviso"
+                  tipo="discreta"
                   icono="cloud_off"
                   texto={textoSinConexion(estado.desde, new Date())}
-                >
-                  <Pildora
-                    mini
-                    variante="prim"
-                    label="Reintentar"
-                    style={styles.reintentar}
-                    onPress={() => void comprobarServidor()}
-                  />
-                </Banda>
+                  accion="Reintentar"
+                  onPress={() => void comprobarServidor()}
+                />
               )}
               {bandas.map((notice) => (
-                <Banda key={notice.id} texto={notice.text} {...BANDAS[notice.level]}>
-                  <Pildora
-                    mini
-                    label={noticePage(notice.id) === "bancos" ? "Ir a Bancos" : "Ir a Servidor"}
-                    style={styles.reintentar}
-                    onPress={() =>
-                      setPaseo((p) => irA(p, { tab: "settings", abrir: noticePage(notice.id) }))
-                    }
-                  />
-                </Banda>
+                <Banda
+                  key={notice.id}
+                  tipo="discreta"
+                  icono={notice.level === "info" ? "info" : "warning"}
+                  texto={notice.text}
+                  accion="Ver"
+                  onPress={() =>
+                    setPaseo((p) => irA(p, { tab: "settings", abrir: noticePage(notice.id) }))
+                  }
+                />
               ))}
             </View>
           )}
@@ -610,11 +596,9 @@ function FadeThrough({
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingTop: 48 },
-  /** A la derecha deja sitio al ojo (44 px + 8 + 8), que se pinta encima de la primera banda. */
-  notices: { paddingLeft: 16, paddingRight: 60, gap: 8, paddingBottom: 8 },
+  /** Avisos de todas las pantallas, en líneas discretas. A la derecha dejan sitio al ojo (44 + 8 + 8). */
+  notices: { paddingLeft: 20, paddingRight: 60, gap: 2, paddingBottom: 4 },
   screen: { flex: 1 },
   /** El ojo, en la esquina de cada pantalla (con la ficha de un préstamo también). */
   ojo: { position: "absolute", top: 48, right: 8, zIndex: 10 },
-  /** Debajo de la frase, alineada con ella (el icono mide 24 y deja 10 de hueco). */
-  reintentar: { alignSelf: "flex-start", marginLeft: 34 },
 });
