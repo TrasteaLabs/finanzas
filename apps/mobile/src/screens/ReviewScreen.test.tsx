@@ -38,7 +38,10 @@ vi.mock("../cristal", async (original) => {
 const estado = vi.hoisted(() => ({ actual: null as unknown }));
 vi.mock("../review/useReview", () => ({
   useReview: () => ({
-    controller: new Proxy({}, { get: () => () => Promise.resolve({ ok: false, error: { message: "" } }) }),
+    controller: new Proxy(
+      {},
+      { get: () => () => Promise.resolve({ ok: false, error: { message: "" } }) },
+    ),
     state: estado.actual,
   }),
 }));
