@@ -21,7 +21,6 @@ Los encargos anteriores al 018 no son públicos.
 - Instalación para cualquiera en `docs/setup.md`; datos de prueba inventados en `fixtures/inventados/`.
 
 ## Del usuario
-- [oppo] Con la app del 024 ya instalada, mira los dos widgets y toca una notificación cuando llegue, que es lo que no se pudo probar · ¿Van bien? Sí / No · 024 · 2026-12-23
 - [pc] A fin de diciembre, mira que los recibos de enero pasan solos a pagados y que el ingreso fijo cae el último día hábil · 007 · 2026-11-16
 
 ## Pendiente
